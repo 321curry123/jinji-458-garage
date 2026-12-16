@@ -13,3 +13,5 @@
 在 Settings → Pages 选择 GitHub Actions。将 site/ 内的修改提交并推送到 main，Actions 自动部署。也可在 Actions 中手动运行 Publish garage to GitHub Pages。仅发布 site/ 目录。请使用相对资源路径，避免把任何密钥或私有文件放在公开仓库内。
 
 本仓库与 ChatGPT Site 互相独立。修改原站点不会同步更新此仓库。
+
+RX-7 车模以 models/rx7.glb.gz 保存。Actions 在发布前自动解压并核对 models/rx7.sha256。首次本地预览请在仓库根目录执行 `gzip -dc models/rx7.glb.gz > site/rx7.glb`。

@@ -406,16 +406,73 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
   if(keys[e.code]&&!paused&&!done&&(keys[e.code]!=='boost'||tune.nitro)){e.preventDefault();input(e.code,keys[e.code])}
  })
  window.addEventListener('keyup',e=>{if(open)input(e.code)})
+ // Edvvc, Ferrari 458 Italia (Goodwood 2010), CC BY-SA 3.0
+ // https://commons.wikimedia.org/wiki/File:Ferrari_458_Italia.ogg
+ // Trim, downmix and overlap once. Only the two mono loops survive decoding.
+ let v8Load,v8Loops,v8Voices,lastGear=0,shiftEnd=0
+ function engineLoop(recording,start,seconds){
+  const hz=recording.sampleRate,n=Math.round(seconds*hz),offset=Math.round(start*hz),fade=Math.round(.085*hz)
+  const loop=ac.createBuffer(1,n,hz),out=loop.getChannelData(0)
+  for(let ch=0;ch<recording.numberOfChannels;ch++){
+   const data=recording.getChannelData(ch)
+   for(let i=0;i<n;i++){
+    const w=i<fade?.5+.5*Math.cos(Math.PI*i/fade):0
+    out[i]+=((1-w)*data[offset+i]+w*data[offset+n+i])/recording.numberOfChannels
+   }
+  }
+  return loop
+ }
+ function prepareV8(){
+  if(mazda||bull||muted||v8Load||v8Loops)return
+  v8Load=fetch(new URL('./458-italia.mp3',import.meta.url))
+   .then(r=>{if(!r.ok)throw Error(r.status);return r.arrayBuffer()})
+   .then(bytes=>ac.decodeAudioData(bytes))
+   .then(b=>{
+    if(b.duration<4.9)throw Error('Short 458 sample')
+    v8Loops=[engineLoop(b,.82,.96),engineLoop(b,3.87,.87)]
+   }).catch(()=>{v8Load=null})
+ }
+ function stopV8(){
+  if(!v8Voices)return
+  for(const {src,amp} of v8Voices){
+   amp.gain.setTargetAtTime(0,ac.currentTime,.012)
+   src.stop(ac.currentTime+.07)
+  }
+  v8Voices=null;lastGear=shiftEnd=0
+ }
+ function playV8(t,rpm,gear,cut,gas,auto,slide){
+  if(!v8Voices){
+   gain.gain.setTargetAtTime(0,t,.025)
+   v8Voices=v8Loops.map(buffer=>{
+    const src=ac.createBufferSource(),amp=ac.createGain()
+    src.buffer=buffer;src.loop=true;amp.gain.value=0
+    src.connect(amp);amp.connect(ac.destination);src.start(t)
+    return {src,amp}
+   })
+  }
+  if(lastGear&&gear>lastGear)shiftEnd=t+.092
+  lastGear=gear
+  const shifting=cut>0||t<shiftEnd
+  const speedRatio=auto&&gear>1?.56+.44*rpm:rpm
+  const rev=clamp(Math.max(speedRatio,gas?.24:0)+(gas?.15*slide:0),0,1)
+  const mix=clamp((rev-.28)/.32,0,1)
+  const load=shifting?.32:gas?1:.37
+  const low=v8Voices[0],high=v8Voices[1]
+  low.src.playbackRate.setTargetAtTime(.49+2.46*rev,t,.08)
+  high.src.playbackRate.setTargetAtTime(.166+.834*rev,t,.08)
+  low.amp.gain.setTargetAtTime((.41+.56*rev)*load*Math.cos(mix*Math.PI/2),t,.04)
+  high.amp.gain.setTargetAtTime((.24+.15*rev)*load*Math.sin(mix*Math.PI/2),t,.04)
+ }
  function audio(){
   try{
    if(!ac){ac=new AudioContext();gain=ac.createGain();gain.gain.value=0;gain.connect(ac.destination)
     osc=ac.createOscillator();osc.type='triangle';osc.connect(gain);osc.start();tireAudio()
     const second=ac.createOscillator();second.type='sine';second.frequency.value=49;second.connect(gain);second.start()
    }
-   ac.resume().catch(()=>{})
+   ac.resume().catch(()=>{});prepareV8()
   }catch{}
  }
- function quiet(){if(wind)wind.gain.setTargetAtTime(0,ac.currentTime,.015);if(skid)skid.gain.setTargetAtTime(0,ac.currentTime,.015);if(gain)gain.gain.setTargetAtTime(0,ac.currentTime,.015)}
+ function quiet(){stopV8();if(wind)wind.gain.setTargetAtTime(0,ac.currentTime,.015);if(skid)skid.gain.setTargetAtTime(0,ac.currentTime,.015);if(gain)gain.gain.setTargetAtTime(0,ac.currentTime,.015)}
  $('mute').onclick=()=>{muted=!muted;document.body.dataset.mute=muted?'1':'0';$('mute').textContent=muted?'×':'♫';if(muted)quiet();else audio()}
  const page=$('overlay')
  function modal(title,stats){
@@ -499,7 +556,7 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
  }
  new ResizeObserver(size).observe(root)
  function start(mode,rx,id){
-  bull=id===2;mazda=id===4;free=mode==='free';cruise.value=+free
+  stopV8();bull=id===2;mazda=id===4;free=mode==='free';cruise.value=+free
   if(rxModel!==rx){
    if(rxModel)racerc.remove(rxModel)
    if(rx){rx.rotation.y=-Math.PI/2;racerc.add(rx)}
@@ -603,7 +660,14 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
    $('nitro').classList.toggle('cooling',drive.cooldown>0)
   }
   if(wind&&!muted&&!done)wind.gain.setTargetAtTime(.13*pace*pace,ac.currentTime,.18)
-  if(ac&&gain&&!muted&&!done){gain.gain.setTargetAtTime(cut>0?.025:(down('gas')||drive.boosting)?.064:.031,ac.currentTime,.07);osc.frequency.setTargetAtTime((mazda?82:bull?68:54)+rpm*(mazda?138:bull?118:94)+vel,ac.currentTime,.06)}
+  if(ac&&gain&&!muted&&!done){
+   const gas=down('gas')||drive.boosting
+   if(!mazda&&!bull&&v8Load){if(v8Loops)playV8(ac.currentTime,rpm,shown,cut,gas,driftAuto,clamp(angle/35,0,1))}
+   else {
+    gain.gain.setTargetAtTime(cut>0?.025:gas?.064:.031,ac.currentTime,.07)
+    osc.frequency.setTargetAtTime((mazda?82:bull?68:54)+rpm*(mazda?138:bull?118:94)+vel,ac.currentTime,.06)
+   }
+  }
   $('speed').textContent=String(Math.round(vel*3.6)).padStart(3,'0');$('gear').textContent=(tune.manual?'M':'')+shown
   $('rpm').style.transform='scaleX('+(.2+rpm*.8)+')'
   if(free){

@@ -55,17 +55,18 @@ test('invalid cache falls back field by field', () => {
 })
 
 for (const drift of [true,false]) {
-  test('nitro charge, recovery, brake priority and restart, drift=' + drift, () => {
+  test('no passive refill, brake priority and restart, drift=' + drift, () => {
     const d = new Drivetrain(2, {nitro:true}, drift)
-    const stock = new Drivetrain(2, {}, drift)
+    const stock = new Drivetrain(2, {nitro:false}, drift)
     assert.ok(run(d, 1, 0, true) > run(stock, 1, 0, true))
     assert.equal(stock.charge, 1)
     run(d, 2.1, 0, true)
     assert.ok(d.charge < .02 && d.cooldown > 0 && !d.boosting)
     assert.ok(d.step(.01, 20, true, true, true, 0) < 20)
     run(d, 10)
-    assert.equal(d.charge, 1)
+    assert.equal(d.charge, 0)
     run(d, 1, 0, true)
+    assert.equal(d.boosting, false)
     d.reset()
     assert.equal(d.charge, 1)
     assert.equal(d.boosting, false)
@@ -80,3 +81,40 @@ for (const drift of [true,false]) {
     assert.equal(d.step(.1, 0, false, false, false, 0), 0)
   })
 }
+
+for (const id of [0,2,4]) for (const manual of [false,true]) {
+  test('3.2 km sprint and boost, car '+id+', manual='+manual, () => {
+    const d = new Drivetrain(id,{limit:300,manual})
+    assert.equal(d.tune.nitro,true)
+    let v=0, meters=0
+    for(let tick=0;tick<5400 && v*3.6<300;tick++){
+      if(manual && v >= d.gears[d.gear-1]/3.6) d.shift(1,v)
+      v=d.step(1/90,v,true,false,false,0)
+      meters+=v/90
+    }
+    assert.equal(v,300/3.6)
+    assert.equal(d.gear,d.gears.length)
+    assert.ok(meters<2450)
+    assert.equal(d.needsShift(v),false)
+    const peak=run(d,2.5,v,true)
+    assert.equal(peak,360/3.6)
+    const after = d.step(1/90,peak,true,false,false,0)
+    assert.ok(after<peak && after>peak-.15)
+    assert.equal(run(d,5,after),v)
+    const stopping=d.step(.1,peak,true,true,true,0)
+    assert.ok(stopping<peak-1.5 && !d.boosting)
+    assert.ok(meters + 3*peak + peak*peak/(2*18)<3200)
+  })
+}
+
+test('manual redline prompts an upshift, boost does not bypass first gear',()=>{
+  const d=new Drivetrain(0,{limit:400,manual:true})
+  assert.equal(d.needsShift(0),false)
+  const v=run(d,6)
+  assert.equal(Math.round(v*3.6),91)
+  assert.ok(d.needsShift(v))
+  assert.equal(run(d,.5,v,true),v)
+  d.shift(1,v)
+  assert.ok(!d.needsShift(v))
+  assert.ok(run(d,.5,v,true)>v)
+})

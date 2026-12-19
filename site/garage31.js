@@ -3886,7 +3886,13 @@ for(const {group} of U)group.traverse(mesh=>{
 let M=new Set;w.traverse(F=>{if(F.isMesh)for(let J of[F.material].flat())M.add(J)});for(let F of M)/_ext$/.test(F.name)&&(F.roughnessMap=null,F.roughness=.36,F.metalness=.29,F.color.setRGB(.88,.7,.7),"clearcoat"in F&&(F.clearcoat=.14)),/windows/.test(F.name)&&(F.roughnessMap=null,F.roughness=.39,F.metalness=.12,F.color.setRGB(.35,.41,.47));
 for(const mat of M){
  const kind=mat.name.split('_').pop();
- if(kind==='windows'||kind==='glazing'){mat.transparent=false;mat.opacity=1;mat.depthWrite=true;mat.alphaTest=0}
+ if(kind==='windows'||kind==='glazing'){
+  mat.transparent=false;mat.opacity=1;mat.depthWrite=true;mat.alphaTest=0;
+  // Both use opaque reflective shaders. Avoid rendering an unused refraction pass.
+  if('transmission' in mat){mat.transmission=0;mat.transmissionMap=null}
+ }
+ const finish=({ext:'body',glazing:'glass',wheel:'rim',tyre:'tyre',rotor:'brake'})[kind];
+ if(finish){driverFinish(mat,0,finish);continue}
  mat.customProgramCacheKey=()=>kind;
  mat.onBeforeCompile=shader=>{
  shader.vertexShader='varying vec3 partWorld;varying vec3 panelPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n panelPos=position;partWorld=(modelMatrix*vec4(position,1.)).xyz;');
@@ -3901,99 +3907,47 @@ for(const mat of M){
  float edge=pow(1.-abs(dot(N,normalize(vViewPosition))),3.);
  float light=dot(W,normalize(vec3(-.35,.94,.13)))+.012*ink;
  vec3 c=gl_FragColor.rgb;
- #ifdef PAINT
- if(diffuseColor.r>diffuseColor.g*1.6 && diffuseColor.r>.045){
- float band=light+.16*N.x;
- vec3 paint=mix(vec3(.115,.052,.059),vec3(.33,.044,.057),smoothstep(-.52,.64,band));
- paint+=vec3(.14,.014,.008)*smoothstep(.135,.245,band);
- paint=mix(paint,vec3(.85,.045,.085),.92*smoothstep(.52,.64,band));
- paint*=1.-.54*smoothstep(.77,.80,band)*(1.-smoothstep(.944,.96,band));
- paint+=vec3(.21,.072,.06)*edge;
- paint+=vec3(.46,.27,.115)*smoothstep(.89,.99,dot(N,normalize(vec3(.68,.62,.37))));
- paint+=vec3(.20,.055,.025)*step(.965,dot(N,normalize(vec3(-.53,.8,.33))));
- c=paint*(.78+.25*c.r)+ink*.02;
- }else c=c*.65+.035;
- #elif defined(CABIN)
+ #ifdef CABIN
  c=c*vec3(1.18,1.13,1.08)+vec3(.065,.063,.06)+.055*edge;
- #elif defined(GLAZING)
- vec3 incident=normalize(partWorld-cameraPosition);
- vec3 Rw=reflect(incident,W);
- float grazing=pow(1.-clamp(abs(dot(incident,W)),0.,1.),3.);
- // Compress the skyline vertically to suit the steep rake of the glass.
- float el=asin(clamp(Rw.y,-1.,1.));
- float skyHeight=.033+.147*(el-.86);
- vec3 lakeColor=lakeView(Rw,skyHeight);
- vec3 clouds=lakeView(Rw,el);
- vec3 tint=mix(vec3(.045,.066,.103),vec3(.073,.136,.175),smoothstep(-.4,.9,Rw.y));
- vec3 sheen=sqrt(max(lakeColor,vec3(0.)))*vec3(.67,.86,.96);
- float ribbon=Rw.y+.19*Rw.x-.13*Rw.z;
- float glint=smoothstep(.82,.841,ribbon)*(1.-smoothstep(.853,.91,ribbon));
- float pink=exp(-48.*abs(Rw.x+.27*Rw.z-.44));
- c=tint+(.58+.35*grazing)*sheen+.29*sqrt(max(clouds,vec3(0.)));
- c+=vec3(.072,.185,.206)*glint+vec3(.124,.057,.126)*pink+grazing*vec3(.11,.18,.21)+ink*.009;
- c=mix(c,tint+.11*grazing,study*.79);
  #elif defined(GLASS)
- c=vec3(.088,.073,.078)+vec3(.015,.064,.084)*step(.05,N.y+N.x*.33+ink*.03)+edge*.1+ink*.014+vec3(.014,.035,.062)*smoothstep(.1,.62,W.y);
- #elif defined(RIM) || defined(RUBBER) || defined(DISC458) || defined(CAL458)
- // Local YZ is the wheel face. Keep brush marks attached to the rubber.
+ // The remaining 458 window atlas is the pair of headlight lenses.
+ vec2 lens=vec2(abs(P.x),P.y);
+ float optic=length((lens-vec2(.667,1.921))*vec2(1.,.60));
+ float beamEdge=abs(lens.x-(.808-.217*(lens.y-1.47)));
+ float flare=max(.0015,fwidth(optic));
+ float bezel=1.-smoothstep(.002,.003+flare,abs(optic-.054));
+ float lightGuide=(1.-smoothstep(.006,.012+flare,beamEdge))*(1.-smoothstep(1.83,1.86,lens.y));
+ float facets=.52+.48*cos(lens.y*167.)*(1.-smoothstep(.007,.022,fwidth(lens.y)));
+ vec3 lensR=inverseTransformDirection(reflect(-normalize(vViewPosition),N),viewMatrix);
+ c=vec3(.038,.053,.077)+vec3(.084,.129,.182)*smoothstep(-.54,.38,lensR.y);
+ c+=vec3(.49,.61,.69)*(bezel*.77+lightGuide*facets);
+ c+=vec3(.33,.48,.57)*(1.-smoothstep(.0,.043,optic))+.18*edge;
+ c+=vec3(.28,.35,.41)*pow(max(0.,dot(lensR,normalize(vec3(.5,.8,-.3)))),22.);
+ #elif defined(CAL458)
  vec2 wheelFace=vec2(P.y,-P.z);
  float radius458=length(wheelFace);
  vec2 arc458=wheelFace/max(radius458,.001);
  vec3 albedo458=sqrt(max(diffuseColor.rgb,vec3(0.)));
  float key458=light+.23*N.x+.21*arc458.y-.09*arc458.x;
- float width458=clamp(fwidth(key458)*.55,.014,.08);
- vec3 bounce458=mix(vec3(.092,.039,.135),vec3(.018,.158,.184),smoothstep(-.3,.5,arc458.y-.41*arc458.x));
- #ifdef RIM
- float silver=albedo458.g;
- vec3 metal458=vec3(.105,.104,.15);
- metal458=mix(metal458,vec3(.295,.293,.343),smoothstep(-.24-width458,-.24+width458,key458));
- metal458=mix(metal458,vec3(.614,.627,.655),smoothstep(.075-width458,.075+width458,key458));
- metal458=mix(metal458,vec3(.924,.928,.897),smoothstep(.55-width458,.55+width458,key458));
- float flash458=dot(N,normalize(vec3(-.39,.66,.71)));
- metal458+=.14*smoothstep(.915,.942,flash458)+bounce458*(.37+.58*edge);
- metal458*=.55+.54*smoothstep(.23,.78,silver);
- c=mix(c*.69,metal458+.013*ink,smoothstep(.12,.43,silver));
- if(albedo458.r>albedo458.b*1.7&&albedo458.g>.37)c=albedo458;
- #elif defined(RUBBER)
- float side458=smoothstep(.58,.89,abs(W.z));
- float groove=clamp(albedo458.g*7.,0.,1.);
- float crown=smoothstep(.39,.46,key458);
- c=vec3(.026,.024,.043)+vec3(.049,.048,.061)*groove;
- c+=bounce458*(.09+.26*crown+.23*edge)+.028*crown+.012*ink;
- float sweep=radius458+.0028*arc458.x+.0018*sin(12.*arc458.x);
- float feather=clamp(fwidth(sweep),.0006,.012);
- float brush=(1.-smoothstep(.0006,.0015+feather,abs(sweep-.272)))*min(1.,.003/feather);
- brush*=smoothstep(.28,.74,sin(17.*arc458.x+5.*arc458.y+1.7*sin(6.*arc458.x))+.42*arc458.y);
- c+=side458*brush*(bounce458+.066);
- #elif defined(DISC458)
- float ring458=smoothstep(.18,.52,albedo458.g);
- c=mix(vec3(.104,.098,.125),vec3(.261,.259,.291),ring458);
- c+=ring458*(.081*smoothstep(.08,.14,key458)+.045*albedo458.g)+bounce458*.19;
- #else
  if(albedo458.r>albedo458.g*1.55&&albedo458.r>.19){
  c=mix(vec3(.47,.019,.047),vec3(.843,.045,.077),smoothstep(-.04,.035,key458));
  c+=vec3(.09,.131,.083)*smoothstep(.6,.68,key458);
  c*=.58+.49*smoothstep(.19,.72,albedo458.r);
  }else c*=.71;
- #endif
  #else
  c=floor(c*13.+.5)/13.*vec3(.74,.74,.72)+vec3(.043,.038,.035)+ink*.014;
  #ifdef LAMP
  if(W.x<-.15 && light>.26)c=mix(c,vec3(.22,.27,.32),.61);
  #endif
  #endif
- #if defined(GLASS) || defined(LAMP)
+ #if defined(LAMP)
  if(partWorld.x < -1.42 && abs(partWorld.z)>.53 && abs(partWorld.y)>.28 && abs(partWorld.y)<.86){
  float shine=smoothstep(.28,.72,abs(W.y)+.18*N.x);
  c=mix(vec3(.08,.097,.11),vec3(.41,.54,.61),shine);}
  #endif
  gl_FragColor.rgb=c;
  `);
- if(kind==='ext')finishPaint(shader);if(kind==='glazing'){
-   Object.assign(shader.uniforms,sky.material.uniforms);
-   shader.fragmentShader=lakeShader+'\n'+shader.fragmentShader;
- }
- if(kind==='windows'||kind==='lights')lampShader(shader,0);shader.defines={...shader.defines,[({ext:'PAINT',windows:'GLASS',glazing:'GLAZING',cab:'CABIN',wheel:'RIM',tyre:'RUBBER',rotor:'DISC458',caliper:'CAL458',lights:'LAMP'})[kind]||'OTHER']:1};
+ if(kind==='windows'||kind==='lights')lampShader(shader,0);shader.defines={...shader.defines,[({windows:'GLASS',cab:'CABIN',caliper:'CAL458',lights:'LAMP'})[kind]||'OTHER']:1};
  }
 }
 const study={value:0},brakes=[],liners=[],lid=new bt,deck=new bt;
@@ -4014,15 +3968,14 @@ const hoodRails=brakes.splice(brakes.findIndex(g=>g.name==="HoodRails"),1)[0],de
 for(const group of brakes)group.traverse(mesh=>{
  if(!mesh.isMesh)return;
  const mat=mesh.material=mesh.material.clone();
- const red=mat.color.r>mat.color.g*2;
- mat.customProgramCacheKey=()=>red?'458-study-red':'458-study-steel';
+ if(mat.color.r<=mat.color.g*2){driverFinish(mat,0,'brake',mesh.matrixWorld.clone());return}
+ mat.customProgramCacheKey=()=>'458-study-red';
  mat.onBeforeCompile=shader=>{
   shader.fragmentShader=shader.fragmentShader.replace('#include <colorspace_fragment>',`
    #include <colorspace_fragment>
    vec3 axis458=inverseTransformDirection(normalize(normal),viewMatrix);
    float k458=dot(axis458,normalize(vec3(-.35,.94,.13)));
-   ${red?'gl_FragColor.rgb=mix(vec3(.47,.019,.047),vec3(.843,.045,.077),smoothstep(-.04,.035,k458))+vec3(.09,.131,.083)*smoothstep(.6,.68,k458);':
-   'gl_FragColor.rgb=mix(gl_FragColor.rgb*.46,sqrt(diffuseColor.rgb)*.55,.54)+vec3(.038,.036,.065)+vec3(.057,.094,.113)*smoothstep(.31,.38,k458);'}
+   gl_FragColor.rgb=mix(vec3(.47,.019,.047),vec3(.843,.045,.077),smoothstep(-.04,.035,k458))+vec3(.09,.131,.083)*smoothstep(.6,.68,k458);
   `);
  };
 });
@@ -5097,7 +5050,7 @@ pad(shell,.423,.908,.39*s,.036,.178,.352,dark,-.14,.017)
  const rim=obj.userData.rim;
  ring([[0,-.15],[.224,-.15],[.224,-.015],[.223,-.004],[.216,.002],[.211,0],[.207,-.014],[.202,-.027]],rim)
  ring([[0,-.064],[.199,-.064],[.202,-.017]],new Zt({color:0x17161b,side:2}))
- ring([[0,-.061],[.153,-.061],[.165,-.065]],new Zt({color:0x37353a,side:2})).userData.innerBrake=true
+ ring([[0,-.061],[.153,-.061],[.165,-.065]],driverFinish(new vi({color:0x37353a,side:2}),4,'brake')).userData.innerBrake=true
  const padFD=pad(wheel,.133*sign,.028,-.045,.057,.128,.024,0xb8131b,.17*sign,.011);
  padFD.userData.innerBrake=true;padFD.material.emissiveIntensity=.61;
  ring([[0,-.002],[.045,-.002],[.07,-.009],[.085,-.026]],rim)
@@ -5163,6 +5116,15 @@ function rigCar(shell,obj,id,pad){
   }
   g.computeVertexNormals();const part=new _t(g,metal.get(color));parent.add(part);part.position.copy(A);part.quaternion.setFromUnitVectors(_r(0,0,1),d.normalize());return part
  }
+ // The FD mesh ends at the bumper. Give it one rolled steel exhaust tip.
+ if(rx){
+  const mouth=[2.086,.277,.47]
+  tube(body,[1.63,.25,.47],[2.02,.277,.47],.049,iron,.059)
+  tube(body,[1.955,.277,.47],mouth,.06,0x747e87,.066)
+  Object.assign(metal.get(0x747e87),{metalness:.82,roughness:.27,emissiveIntensity:.04})
+  tube(body,mouth,[2.088,.277,.47],.054,0x06080b)
+  shell.userData.outlet=mouth
+ }
  // Schematic service components scaled to the axle positions of each car.
  const hardware=[group(2,stops[0]),group(2,stops[1])];
  for(const side of [-1,1]){
@@ -5171,7 +5133,8 @@ function rigCar(shell,obj,id,pad){
   for(const x of [front,rear]){
    const radius=rx?.144:suv?.204:.185;
    if(id!==2){
-    tube(hub,[x,height,z-.034*side],[x,height,z],radius,steel);
+    const disc=tube(hub,[x,height,z-.034*side],[x,height,z],radius,steel);
+    if(rx)disc.material=driverFinish(disc.material.clone(),4,'brake');
     tube(hub,[x,height,z],[x,height,z+.023*side],radius*.53,iron);
     if(!suv)pad(hub,x+.78*radius,height,z,.072,.188,.087,red,.13);
     for(let j=0;j<16;j++){
@@ -5307,6 +5270,163 @@ function setPaint(id){
  lastFrame=''
 }
 document.querySelectorAll('[data-paint]').forEach((b,j)=>b.onclick=()=>setPaint(j))
+
+// Driving and display share the material objects. Position detail in the
+// unposed model, but compute reflection and gloss from the current camera.
+// Limit these shaders to the 458, Huracán and FD. The SF90 and Urus keep
+// their own paint and lighting paths.
+function driverFinish(m,id,kind,rest=null){
+ const paint=kind==='body',glass=kind==='glass',coated=paint||glass;
+ const original458=id===0&&!rest;
+ const key=['driverFinish40',id,kind,Boolean(rest)].join(':');
+ m.customProgramCacheKey=()=>key;
+ m.roughness=paint?.26:glass?.12:kind==='tyre'?.9:kind==='brake'?.44:.28;
+ m.metalness=paint?.36:glass||kind==='tyre'?0:.88;
+ m.onBeforeCompile=h=>{
+  if(coated)Object.assign(h.uniforms,sky.material.uniforms);
+  if(paint)h.uniforms.driverColor=lacquer;
+  if(rest)h.uniforms.driverRest={value:rest};
+  const local='varying vec3 driverPoint;\n';
+  h.vertexShader=local+(rest?'uniform mat4 driverRest;\n':'')+h.vertexShader.replace(
+   '#include <begin_vertex>',
+   '#include <begin_vertex>\n driverPoint='+(rest?'(driverRest*vec4(position,1.)).xyz':'position')+';');
+  // Composite in linear light, upstream of Three's tone map and sRGB output.
+  h.fragmentShader=local+(coated?lakeShader+'\n':'')+(paint?'uniform vec3 driverColor;\n':'')+
+   h.fragmentShader.replace('#include <opaque_fragment>',`
+   {
+    vec3 N=normalize(normal),V=normalize(vViewPosition);
+    vec3 W=inverseTransformDirection(N,viewMatrix);
+    vec3 R=inverseTransformDirection(reflect(-V,N),viewMatrix);
+    vec3 P=driverPoint;
+    float facing=clamp(abs(dot(N,V)),0.,1.);
+    float rimLight=pow(1.-facing,4.);
+    float keyLight=dot(W,normalize(vec3(-.43,.86,.41)));
+    ${coated?clearFinish(id,glass):wheelFinish(id,kind,original458)}
+   }
+   #include <opaque_fragment>`);
+ };
+ return m
+}
+
+function clearFinish(id,glass){
+ // One panorama sample per surface. Compress its elevation to put the
+ // skyline across the shoulder, and use a soft horizon below it.
+ return `
+  float skyY=R.y+.12*R.x-.075*R.z;
+  float skyWeight=smoothstep(-.21,.15,skyY);
+  vec3 skyColor=lakeView(R,${glass?'-.063+.143*skyY':'-.023+.126*skyY'});
+  vec3 env=mix(vec3(.012,.014,.021),vec3(.088,.123,.164),skyWeight);
+  float skyDetail=1.-smoothstep(.024,.14,length(fwidth(R)));
+  env+=skyColor*(1.-.8*study)*mix(.48,2.15,skyWeight)*(.16+.84*skyDetail);
+  float softbox=abs(skyY-.52);
+  float blur=clamp(fwidth(skyY),.003,.20);
+  float strip=(1.-smoothstep(.002,.035+blur,softbox))*.022/(.022+blur);
+  float sunSpot=pow(max(0.,dot(R,normalize(vec3(.53,.77,-.37)))),150.);
+  vec3 lamps=vec3(.66,.83,1.)*strip+vec3(1.,.82,.57)*sunSpot*3.;
+  ${glass?`
+    vec3 tint=vec3(.004,.010,.018)+vec3(.005,.009,.012)*skyWeight;
+    outgoingLight=tint+(env*vec3(.66,.87,1.)+lamps*.46)*(.14+.38*rimLight);
+    ${id===4?'if(P.x < -1.35)outgoingLight+=vec3(.49,.043,.002)*smoothstep(.48,.53,abs(P.z));':''}
+  `:`
+    vec3 factoryColor=${id===0?'vec3(.93,.052,.071)':id===2?'vec3(1.,.634,.012)':'vec3(.318,.235,.345)'};
+    vec3 base=driverColor.r>=0.?driverColor:factoryColor;
+    base=pow(base,vec3(2.2));
+    vec2 flakeUV=vec2(P.x+.63*P.z,P.y+.34*P.x-.58*P.z)*510.;
+    vec2 pixelSpan=fwidth(flakeUV);
+    float detail=1.-smoothstep(.45,1.65,max(pixelSpan.x,pixelSpan.y));
+    vec3 seed=fract(floor(flakeUV.xyx)*vec3(.1031,.1030,.0973));
+    seed+=dot(seed,seed.yzx+33.33);
+    float flakes=(fract((seed.x+seed.y)*seed.z)-.5)*detail;
+    float flakeLight=pow(max(0.,dot(R,normalize(vec3(-.72,.63,.19)))),9.);
+    float crown=smoothstep(-.68,.88,keyLight);
+    float heightFade=smoothstep(.12,.85,${id===0?'-P.z':'P.y'});
+    float upward=smoothstep(-.18,.74,W.y+.09*keyLight);
+    float shade=.064+(.048+.234*crown+.51*upward)*(.46+.54*heightFade);
+    float gloss=.044+.41*rimLight;
+    vec3 coat=(env+lamps*1.75)*gloss;
+    vec3 color=base*(shade+.29*flakeLight+flakes*(.042+.32*flakeLight));
+    color+=sqrt(base)*(.19*env+.061*flakeLight);
+    color+=min(reflectedLight.directSpecular,vec3(1.5))*.19;
+    color=coat+color*(1.-gloss);
+    ${id===0?`
+      // The 458 atlas also contains unpainted grilles, seams and trim.
+      float paintMask=smoothstep(.022,.076,diffuseColor.r-1.48*diffuseColor.g);
+      color*=.66+.34*smoothstep(.04,.57,diffuseColor.r);
+      outgoingLight=mix(outgoingLight*.59,color,paintMask);
+    `:id===2?`
+      if(P.y<.15||(P.y<.22&&P.x>1.5))color*=vec3(.15,.17,.21);
+      outgoingLight=color;
+    `:`
+      if(P.x< -1.72&&P.y<.49&&P.y>.415&&abs(P.z)>.36&&abs(P.z)<.62)
+        color=mix(vec3(.012,.01,.009),vec3(.53,.096,.004),smoothstep(.48,.535,abs(P.z)));
+      outgoingLight=color;
+    `}
+  `}
+ `
+}
+
+// Wheel dimensions are in the local coordinates of each asset. The 458
+// rotates around X, the RX-7 uses separate procedural rims. Huracán and
+// RX-7 tyres each share a single mesh across their four wheel wells.
+function wheelFinish(id,kind,original458){
+ const rubber=kind==='tyre',disc=kind==='brake';
+ const hub=original458?'vec2(P.y,-P.z)':id===0?'P.xy-vec2(P.x<0.?-1.16:1.50,.38)':
+   id===2?'P.xy-vec2(P.x<0.?-1.1916:1.5009,.3457)':rubber?
+   'P.xy-(P.x<0.?vec2(-1.2433,.3423):vec2(1.1324,.3487))':'P.xy';
+ return `
+  vec2 face=${hub};
+  float radius=length(face);
+  ${rubber?`
+   float wheelRadius=${original458?'.299':id===2?'(P.x<0.?.3054:.3207)':'(P.x<0.?.3174:.3198)'};
+   float widthAt=${original458?'(P.x+.108)/.101':id===2?'(abs(P.z)-(P.x<0.?.8767:.8622))/(P.x<0.?.137:.174)':'(abs(P.z)-(P.x<0.?.7174:.706))/.162'};
+   float shoulder=radius/wheelRadius;
+   float tread=smoothstep(.95,.989,shoulder)*(1.-smoothstep(.72,.99,abs(widthAt)));
+   float phase=atan(face.y,face.x)*9.549297+1.24*abs(widthAt);
+   float longitudinal=abs(fract(widthAt*2.68)-.5);
+   float slant=abs(fract(phase)-.5);
+   float cuts=(1.-smoothstep(.048,.093,longitudinal))*(1.-smoothstep(.12,.64,fwidth(widthAt)*2.68));
+   cuts=max(cuts,(1.-smoothstep(.034,.098,slant))*(1.-smoothstep(.17,.67,fwidth(phase))));
+   float ridges=.5+.5*cos(shoulder*410.);
+   float bead=(1.-smoothstep(.003,.012,abs(shoulder-.91)))*.34+ridges*.086;
+   bead*=1.-smoothstep(.004,.017,fwidth(shoulder));
+   float ambient=.55+.45*smoothstep(-.61,.82,keyLight);
+   vec3 rubberColor=vec3(.018,.020,.024)*(ambient+bead*(1.-tread));
+   rubberColor+=vec3(.013,.016,.019)*rimLight+vec3(.004,.005,.007)*max(W.y,0.);
+   ${original458?'rubberColor*=.76+.52*clamp(diffuseColor.g*24.,0.,1.);':''}
+   outgoingLight=rubberColor*(1.-.83*tread*cuts);
+  `:`
+   // Derive the anisotropic highlight axis from the actual surface
+   // gradients, including models without tangent attributes.
+   float groove=${disc?'radius':'dot(face,vec2(.82,.572))+.13*P.z'};
+   float grainAA=1.-smoothstep(.0006,.0036,fwidth(groove));
+   float grain=(.63*sin(groove*1723.)+.37*sin(groove*2689.))*grainAA;
+   vec3 T=dFdx(vViewPosition)*dFdy(groove)-dFdy(vViewPosition)*dFdx(groove);
+   T*=inversesqrt(max(dot(T,T),1.e-19));
+   vec3 H=V+mat3(viewMatrix)*normalize(vec3(-.36,.78,.51));
+   H*=inversesqrt(max(dot(H,H),1.e-8));
+   float along=dot(T,H),across=dot(cross(N,T),H);
+   float sheen=exp(-62.*along*along-4.8*across*across)*max(0.,dot(N,H));
+   float reflection=.09+.45*smoothstep(-.21,.11,R.y)+.30*max(0.,R.y);
+   vec3 skyTint=mix(vec3(.68,.62,.63),vec3(.75,.86,1.),smoothstep(-.52,.46,R.y));
+   vec3 alloy=skyTint*reflection*(.43+.26*keyLight)+vec3(.92,.88,.79)*sheen*.59;
+   alloy+=.18*min(reflectedLight.directSpecular,vec3(1.8))+.044*rimLight;
+   alloy*=1.+grain*.22;
+   ${disc?`
+     float band=smoothstep(.076,.106,radius);
+     vec3 steel=alloy*(.21+.28*band)+vec3(.019,.019,.022)*band;
+     ${original458?'steel*=.42+.64*smoothstep(.02,.31,diffuseColor.g);':''}
+     outgoingLight=steel;
+   `:original458?`
+     float silver=smoothstep(.014,.20,diffuseColor.g);
+     outgoingLight=(diffuseColor.r>diffuseColor.b*2.8&&diffuseColor.g>.13)?
+       diffuseColor.rgb:mix(outgoingLight,alloy,silver);
+   `:`
+     outgoingLight=alloy*${id===2?'.57':'.86'};
+   `}
+  `}
+ `
+}
+
 function finishPaint(h){
  h.uniforms.lacquer=lacquer;
  const i=h.fragmentShader.lastIndexOf('}')
@@ -5435,6 +5555,10 @@ function finishCoachwork(obj,id){
   m.map=null;m.roughness=rubber?.81:.39;m.metalness=rubber?0:.33;m.transparent=false;m.depthWrite=true;m.alphaTest=0;m.opacity=1;
   if(body||glass||fd)m.side=2;
   if(isFDWheel)obj.userData.rim=m;
+  if(!suv&&(body||glass||metal||rubber||kind==='brake')){
+   driverFinish(m,id,kind,isFDWheel?null:rest);
+   return;
+  }
   m.customProgramCacheKey=()=>['brush21',id,kind,trim].join('-');
   m.onBeforeCompile=h=>{
    if(body||glass)Object.assign(h.uniforms,sky.material.uniforms);
@@ -6088,12 +6212,15 @@ w.updateMatrixWorld(true);
 w.traverseVisible(m=>{
  if(!m.isMesh)return;
  const copy=new _t(m.geometry,m.material);
+ const kind=m.material.name.split('_').pop()
+ if(['tyre','wheel','rotor','caliper'].includes(kind))copy.userData.wheelPart=kind
  copy.applyMatrix4(m.matrixWorld);copy.renderOrder=m.renderOrder;garageCar.add(copy)
 });
 const launch=Ot('goRace');Ot('challenge').disabled=false;
 const raceCars=new Map()
 function buildDriver(id){
  const shell=loaded.get(id),out=new bt()
+ out.userData.outlet=shell.userData.outlet
  setDoor(0,true);shell.userData.explode(0,0,0,0)
  shell.updateWorldMatrix(true,true)
  const inverse=w.matrixWorld.clone().invert()
@@ -6101,6 +6228,20 @@ function buildDriver(id){
   if(!m.isMesh)return
   const copy=new _t(m.geometry,m.material)
   copy.applyMatrix4(inverse.clone().multiply(m.matrixWorld));copy.renderOrder=m.renderOrder
+  const name=m.material.name
+  if(id===2){
+   // rigCar splits these by side and preserves their source materials.
+   if(/^(Profiel02|Tyre_Side)$/.test(name))copy.userData.wheelPart='tyre'
+   if(/^(M_0136_Charcoal|M_0129_WhiteSmoke|material_30)$/.test(name))copy.userData.wheelPart='wheel'
+   if(/^(disc|material_33)$/.test(name))copy.userData.wheelPart='rotor'
+   if(/^(material_31|material_34)$/.test(name))copy.userData.wheelPart='caliper'
+  }else if(id===4){
+   if(/Pneu/.test(name))copy.userData.wheelPart='tyre'
+   for(let p=m.parent;p&&p!==shell;p=p.parent)if(p.userData.rolling){
+    copy.userData.wheelPart=m.userData.innerBrake?'caliper':'wheel'
+    break
+   }
+  }
   if(m.material.uniforms?.power){
    copy.material=m.material.clone();copy.material.uniforms.power.value=1
   }
@@ -6109,6 +6250,7 @@ function buildDriver(id){
  // Batch only small rigid, untextured parts that share one material.
  const bins=new Map()
  for(const part of out.children){
+  if(part.userData.wheelPart)continue
   const mat=part.material,geo=part.geometry
   if(!mat.isMeshStandardMaterial||mat.map||mat.transparent||mat.vertexColors||part.renderOrder||mat.onBeforeCompile!==vi.prototype.onBeforeCompile||!geo.attributes.normal||geo.attributes.position.count>2000)continue
   if(!bins.has(mat))bins.set(mat,[])
@@ -6149,8 +6291,8 @@ launch.onclick=async()=>{
   if(driver&&!raceCars.has(driver))raceCars.set(driver,buildDriver(driver))
   if(!raceModule){
    launch.textContent='载入赛道 …';
-   const {createRace}=await import('./race.js?v=39');
-   raceModule=createRace({s,car:garageCar,waterfront,eastbank,shadow:d,phone,budget:pixelBudget,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
+   const {createRace}=await import('./race.js?v=43');
+   raceModule=await createRace({s,car:garageCar,waterfront,eastbank,shadow:d,phone,budget:pixelBudget,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
     setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;lastFrame='';q();launch.disabled=false;Ot('challenge').focus({preventScroll:true})
    }})
   }

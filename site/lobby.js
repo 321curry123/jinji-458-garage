@@ -62,8 +62,23 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
   }catch{}
  }
  function isMuted(){return document.body.dataset.mute==='1'}
- const outline=document.querySelector('#outline'),points=[[-143,7],[-107,-63],[-46,-98],[-7,-64],[-35,-21],[10,-7],[68,-86],[125,-92],[162,-45],[146,18],[80,8],[27,79],[-42,89],[-98,48],[-160,80],[-177,36]]
- window.driftRoute=points
+ const outline=document.querySelector('#outline')
+ const routes=import('./course.mjs?v=43')
+ async function preview(mode){
+  const {course,courseMap}=await routes
+  if(mode!==menu.dataset.choice)return
+  const drift=mode==='drift', {L,check}=course(drift)
+  const rule=mode==='free'?'不限圈数':drift?'连续漂移得分':(check.length-1)+' 个检查点'
+  document.querySelector('#rule').textContent=(L/1000).toFixed(2)+' km　·　'+rule
+  const {points}=courseMap(drift,800,670,72)
+  const svg=outline.ownerSVGElement
+  svg.setAttribute('viewBox','0 0 800 670')
+  svg.setAttribute('aria-label',drift?'滨水漂移赛道':'金鸡湖高速环湖赛道')
+  outline.setAttribute('d','M'+points.map(v=>Math.round(v.x)+' '+Math.round(v.y)).join('L')+'Z')
+  const start=points[0],arrow=outline.nextElementSibling
+  arrow.setAttribute('d','M0 -55L40 45 0 24 -40 45Z')
+  arrow.setAttribute('transform','translate('+start.x+' '+start.y+') rotate('+(start.h*180/Math.PI)+')')
+ }
  function select(mode){
   const drift=mode==='drift',free=mode==='free',go=document.querySelector('#goRace')
   go.disabled=false
@@ -71,19 +86,7 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
   menu.dataset.choice=mode
   options.forEach(a=>a.setAttribute('aria-pressed',String(a.dataset.mode===mode)))
   document.querySelector('#courseTitle').textContent=free?'金鸡湖　/　自由驾驶':drift?'滨水赛道　/　90 SEC':'金鸡湖　/　1 LAP'
-  document.querySelector('#rule').textContent=free?'湖滨大道　·　不限圈数':drift?'1.15 km　·　连续漂移得分':'1.79 km　 ·　 3 个检查点'
-  let d='M'
-  for(let i=0;i<128;i++){
-   const a=i*Math.PI/64,r=294+28*Math.cos(3*a)+14*Math.sin(5*a)+8*Math.cos(7*a)
-   d+=Math.round(-r*Math.cos(a))+' '+Math.round(-r*Math.sin(a)*.86)+' '
-  }
-  if(drift){
-   d='M'
-   points.forEach(([x,y],i)=>{const [X,Y]=points[(i+1)%points.length];d+=(x+X)+' '+(y+Y)+' Q'+2*X+' '+2*Y+' '})
-   d+=points[0].map((v,i)=>v+points[1][i]).join(' ')
-  }
-  outline.setAttribute('d',d+'Z')
-  outline.nextElementSibling.setAttribute('transform',drift?'translate(88 -56) rotate(27 -338 0)':'')
+  preview(mode)
  }
  const picks=menu.querySelectorAll('[data-driver]')
  function driver(id){

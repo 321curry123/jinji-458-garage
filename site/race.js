@@ -1,41 +1,21 @@
-import {Drivetrain, isTuned} from './drivetrain.mjs'
-import {readTune} from './tuning.js'
+import {BodyFeedback, createJets} from './feedback.mjs?v=42'
+import {createBrakeLights} from './brake-lights.mjs?v=43'
+import {cornering} from './handling.mjs?v=43'
+import {createRollingWheels} from './rolling.mjs?v=43'
+import {RaceAudio} from './race-audio.js?v=43'
+import {Drivetrain, isTuned} from './drivetrain.mjs?v=43'
+import {readTune} from './tuning.js?v=43'
+import {course, courseMap, STRAIGHT} from './course.mjs?v=43'
+import {detailTexture, panorama, pavement} from './shores.mjs?v=43'
+import {loadCanopy, plantAvenue, lampHalo} from './avenue.mjs?v=43'
 
-// A closed lakeshore spline sampled at equal distances, shared by HUD and physics.
-const tau=Math.PI*2,N=768,clamp=(a,l,h)=>Math.max(l,Math.min(h,a))
-function course(drift){
- const path=[],arc=[0],p=[],nodes=window.driftRoute
- for(let i=0;i<=N;i++){
-  const a=tau*i/N,r=294+28*Math.cos(3*a)+14*Math.sin(5*a)+8*Math.cos(7*a)
-  let v={x:-r*Math.cos(a),z:-r*Math.sin(a)*.86}
-  if(drift){
-   const t=i/N*nodes.length,j=Math.floor(t),f=t-j
-   const A=nodes[j%nodes.length],B=nodes[(j+1)%nodes.length],C=nodes[(j+2)%nodes.length]
-   const bez=k=>.5*((1-f)**2*(A[k]+B[k])+4*f*(1-f)*B[k]+f*f*(B[k]+C[k]))
-   v={x:bez(0)*1.23,z:bez(1)*1.23}
-  }
-  if(i)arc.push(arc[i-1]+Math.hypot(v.x-path[i-1].x,v.z-path[i-1].z));path.push(v)
- }
- let j=1
- for(let i=0;i<N;i++){
-  const d=i*arc[N]/N
-  while(arc[j]<d)j++
-  let b=path[j-1],c=path[j],f=(d-arc[j-1])/(arc[j]-arc[j-1])
-  p.push({x:b.x+(c.x-b.x)*f,z:b.z+(c.z-b.z)*f})
- }
- const get=i=>p[(i+N)%N]
- p.forEach((v,i)=>{let a=get(i-1),b=get(i+1);v.h=Math.atan2(b.x-a.x,a.z-b.z)})
- p.forEach((v,i)=>{let x=get(i+1).h-get(i-1).h;v.k=Math.atan2(Math.sin(x),Math.cos(x))*N/(2*arc[N])})
- return {p,L:arc[N],sample(d,y=0,x=0){
-  const u=(d/arc[N]%1+1)%1*N,i=Math.floor(u),a=get(i),b=get(i+1),f=u-i
-  const h=a.h+Math.atan2(Math.sin(b.h-a.h),Math.cos(b.h-a.h))*f
-  return {x:a.x+(b.x-a.x)*f+x*Math.cos(h),y,z:a.z+(b.z-a.z)*f+x*Math.sin(h),h,k:a.k+(b.k-a.k)*f}
- }}
-}
+const tau=Math.PI*2,clamp=(a,l,h)=>Math.max(l,Math.min(h,a))
 const fmt=v=>v==null?'--:--.--':[Math.floor(v/60),Math.floor(v%60),Math.floor(v*100+1e-8)%100].map(n=>String(n).padStart(2,'0')).join(':').replace(/:(\d\d)$/,'.$1')
-export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,cam,group,mesh,plane,material,shader,texture,light,hemi,vec,exit}){
+export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,cam,group,mesh,plane,material,shader,texture,light,hemi,vec,exit}){
+ const anisotropy=s.capabilities.getMaxAnisotropy()
+ const trees=await loadCanopy(texture,anisotropy)
  const $=id=>document.getElementById(id),root=$('race'),hud=$('hud'),overlay=$('overlay'),world=new scene(),camera=new cam(53,1,.08,350)
- let p,L,sample,check,road,entryGate,finishLine,trackGroup,loadedMode,loops,gates
+ let p,L,sample,check,bends,road,entryGate,finishLine,trackGroup,loadedMode,loops,gates
  let free=false,mazda=false,view=0,zoom=0
  const accent={value:0},cruise={value:0},pulse={value:0},motion=matchMedia('(prefers-reduced-motion: reduce)')
  function setView(next){
@@ -58,104 +38,73 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
    materials.forEach(m=>{m.map?.dispose();m.dispose()})
   }
   trackGroup=new group();world.add(trackGroup)
-  ;({p,L,sample}=course(drift))
-  check=[.25,.5,.75,1].map(v=>v*L)
+  ;({p,L,sample,check,bends}=course(drift))
+  prepareMap(drift)
   buildTrack(drift);loadedMode=drift
  }
- const racerc=new group();world.add(racerc);racerc.add(car);car.rotation.y=-Math.PI/2
+ const racerc=new group(),suspension=new group()
+ world.add(racerc);racerc.add(suspension);suspension.add(car);car.rotation.y=-Math.PI/2
  car.children.forEach(m=>{if(m.material.uniforms?.power){m.material=m.material.clone();m.material.uniforms.power.value=1}})
  const shade=shadow.clone();shade.rotation.z=Math.PI/2;racerc.add(shade)
  world.add(new hemi(0xe2efff,0x586188,2))
- for(const [color,x,y,z] of [[0xffdcc2,3,6,3],[0x8bcaff,-3,4,-5]]){
-  let l=new light(color,3.4);l.position.set(x,y,z);world.add(l)
+ const overhead=new light(0xffdfb0,3.4),fill=new light(0x8bcaff,3.4)
+ overhead.position.set(3,6,3);fill.position.set(-3,4,-5)
+ world.add(overhead);world.add(fill)
+ // Follow the nearest lamp without a discontinuity as it passes the roof.
+ function streetLight(station,heading,offset){
+  const gap=road.material.uniforms.spacing.value
+  const phase=tau*station/gap,across=-6.36-offset,along=-gap*.19*Math.sin(phase)
+  const c=Math.cos(heading),s=Math.sin(heading)
+  overhead.position.set(across*c+along*s,6.7,across*s-along*c)
+  const strength=motion.matches?0:(.5+.5*Math.cos(phase))/(1+.013*across*across)
+  overhead.intensity=2.55+strength*1.32
  }
  const quad=(w,h,m)=>new mesh(new plane(w,h),m)
- // Pan the lake painting with the camera, keeping the horizon level.
- const sky=quad(2,2,new shader({depthWrite:false,depthTest:false,uniforms:{lake:{value:waterfront},marina:{value:eastbank},purple:accent,cruise,bearing:{value:0},aspect:{value:1}},
- vertexShader:`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,1.,1.);}`,
- fragmentShader:`uniform sampler2D lake,marina;uniform float cruise,purple,bearing,aspect;varying vec2 v;
- void main(){float a=bearing+atan((v.x-.5)*aspect);
- float u=.5+.48*sin(a-.33);
- float y=clamp(.65+(v.y-.59)*.59,.503,.998);
- vec3 c=texture2D(lake,vec2(u,y)).rgb;
- if(cruise>.5){
-  float u2=.5+.44*sin(a-.79);
-  c=texture2D(lake,vec2(u2,clamp(.164+(v.y-.585)*.91,.004,.496))).rgb*vec3(1.26,1.02,.92);
- }else if(purple>.5){
-  c=texture2D(marina,vec2(.5+.48*sin(a+.06),clamp(.681+(v.y-.57)*.72,.505,.997))).rgb*vec3(1.22,.82,1.25);
- }
- c=mix(c,vec3(.009,.047,.092),smoothstep(cruise>.5?.865:.91,1.,y));
- gl_FragColor=vec4(c,1.);
- #include <colorspace_fragment>
- }`}))
+ const grain={value:detailTexture(texture,anisotropy)}
+ const wind={value:0},bearing={value:0}
+ const sky=quad(2,2,new shader({depthWrite:false,depthTest:false,
+  uniforms:{lake:{value:waterfront},marina:{value:eastbank},purple:accent,cruise,bearing,wind,grain},
+  ...panorama}))
  sky.frustumCulled=false;sky.renderOrder=-100;world.add(sky)
  const Attr=sky.geometry.attributes.position.constructor
  function geo(pos,uv,idx){
   const g=new plane(1,1);g.deleteAttribute('normal');g.setAttribute('position',new Attr(new Float32Array(pos),3));g.setAttribute('uv',new Attr(new Float32Array(uv),2));g.setIndex(idx);return g
  }
  function buildTrack(drift){
- const pos=[],uv=[],idx=[]
+ const N=p.length,interval=drift?16:12
+ const pos=[],uv=[],idx=[],corners=[]
  for(let i=0;i<=N;i++){
   let d=L*i/N
-  for(const x of [-8,8]){let v=sample(d,0,x);pos.push(v.x,0,v.z);uv.push(x,d)}
+  for(const x of [-8,8]){
+    let v=sample(d,0,x);pos.push(v.x,0,v.z);uv.push(x,d);corners.push(v.k)
+  }
   if(i){let a=i*2;idx.push(a-2,a-1,a,a,a-1,a+1)}
  }
- road=new mesh(geo(pos,uv,idx),new shader({side:2,uniforms:{drift:accent,cruise,span:{value:L/4},pace:{value:0},lane:{value:0}},
- vertexShader:`varying vec2 v;varying float dep;void main(){v=uv;vec4 m=modelViewMatrix*vec4(position,1.);dep=-m.z;gl_Position=projectionMatrix*m;}`,
- fragmentShader:`varying vec2 v;varying float dep;uniform float span,lane,drift,cruise,pace;
- float hash(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
- void main(){
- float x=v.x,y=v.y,r=abs(x),aa=clamp(fwidth(x)+.01,.01,.26);
- float noise=hash(floor(v*vec2(34.,82.)))-.5;
- float ripple=hash(floor(v*vec2(2.,39.)))-.5;
- ripple*=1.-pace*.56;
- float wet=x+noise*.26+ripple*.13+sin(y*4.)*.032;
- float n=noise*.06+.05*sin(33.*x+noise);
- vec3 c=vec3(.105,.142,.204)+noise*.065;
- c+=vec3(.1,.15,.19)*pow(max(0.,cos(x*1.6+n)),10.);
- float pool=pow(.5+.5*cos(y*.26+noise*.52),3.);
- c+=vec3(.92,.54,.21)*pool*exp(-abs(x+5.+n*5.)*.96);
- c+=vec3(.19,.49,.61)*pool*exp(-abs(x-6.+n*4.));
- float lamp=pow(.5+.5*cos(y*.34+noise*.64),3.);
- float spread=.65+noise*.32+ripple*.4;
- c+=spread*vec3(1.,.69,.29)*(lamp+.13)*(exp(-abs(wet+4.1)*3.)+exp(-abs(wet+6.72)*6.));
- c+=spread*vec3(.95,.7,.52)*(.35+pool)*exp(-abs(wet-4.5)*5.);
- c+=spread*vec3(.19,.52,.84)*(.32+lamp)*exp(-abs(wet-3.4)*4.);
- c+=vec3(.18,.19,.20)*exp(-abs(x-lane)*.44)*smoothstep(7.,14.,dep)*(1.-smoothstep(14.,43.,dep));
- c+=vec3(.75,.035,.02)*exp(-abs(abs(x-lane+n)-.71)*5.)*(1.-smoothstep(3.,6.,dep));
- float line=1.-smoothstep(.055,.055+aa,abs(r-2.5));
- c=mix(c,vec3(.74,.83,.91),max(line*step(6.,mod(y,10.)),1.-smoothstep(.09,.09+aa,abs(r-7.22))));
- float ahead=drift+cruise>.5?200.:y<32.?32.-y:mod(-y,span);
- vec3 tint=mix(vec3(.07,1.,.85),vec3(.91,.12,1.),drift);
- float gate=1.-smoothstep(0.,28.,ahead);
- c+=vec3(.07,1.,.86)*gate*exp(-abs(r-7.13+n*3.)*.95)*(.72+noise*.44);
- float arrow=abs(mod(y+abs(x)*.66,6.)-3.);
- c+=vec3(.1,1.,.85)*(1.-smoothstep(.24,.43,arrow))*(1.-smoothstep(1.32,1.52,r))*(1.-smoothstep(46.,72.,ahead))*(.65+noise*.28);
- c+=tint*exp(-abs(r-5.8+noise*.23)*1.5)*pow(.5+.5*cos(y*.37),3.)*(.18+noise*.14);
- if(drift>.5){
-   float curb=smoothstep(6.85,6.91,r);
-   c=mix(c,mix(vec3(.69,.04,.14),vec3(.92,.82,.9),step(.5,fract(y*.32))),curb*.91);
-   c+=vec3(.95,.018,.77)*exp(-abs(r-6.14+noise*.25+ripple*.23)*1.64)*(.71+noise*.28);
-   c+=vec3(.51,.032,.56)*exp(-abs(r-4.8+noise*.65)*1.8)*(.64+ripple*.38);
- }
- if(cruise>.5)c+=vec3(.88,.46,.11)*spread*(.21+lamp)*exp(-abs(abs(wet)-5.65)*1.35);
- if(drift+cruise<.5&&y>3.&&y<4.6)c=vec3(.09+.69*mod(floor(x*2.5)+floor((y-3.)*2.5),2.));
- c+=pace*vec3(.14,.18,.22)*pool*smoothstep(3.,7.,r)*(1.-smoothstep(5.,27.,dep));
- gl_FragColor=vec4(mix(c,vec3(.19,.28,.36),smoothstep(55.,200.,dep)),1.);
- }`}))
+ const geometry=geo(pos,uv,idx)
+ geometry.setAttribute('corner',new Attr(new Float32Array(corners),1))
+ road=new mesh(geometry,new shader({side:2,
+  uniforms:{drift:accent,cruise,grain,span:{value:L/4},spacing:{value:interval*L/N},pace:{value:0},lane:{value:0}},
+  ...pavement}))
  trackGroup.add(road)
- // Finite chunks allow frustum culling of the promenade.
- for(let j=0;j<24;j++){
+ // Batch lamp flares and railings by distance so far sections are culled.
+ const block=48,halos=new shader(lampHalo)
+ let promenade
+ for(let start=0;start<N;start+=block){
   const vertices=[],colors=[],indices=[],phases=[]
+  const lamps=[],corners=[],quads=[]
+  function halo(d,h,x){
+   const v=sample(d,h,x),n=lamps.length/3
+   for(let j=0;j<4;j++){lamps.push(v.x,h,v.z);corners.push(j%2,j>>1)}
+   quads.push(n,n+1,n+2,n+1,n+3,n+2)
+  }
   function face(a,b,c,d,col,phase=-1){
    let i=vertices.length/3
    for(let v of [a,b,c,d]){vertices.push(v.x,v.y,v.z);phases.push(phase);colors.push(col>>16,(col>>8)&255,col&255)}
    indices.push(i,i+1,i+2,i,i+2,i+3)
   }
   function strip(d,end,x,y,X,Y,col){face(sample(d,y,x),sample(end,y,x),sample(end,Y,X),sample(d,Y,X),col)}
-  const start=j*L/24
-  for(let i=0;i<32;i++){
-   let d=start+i*L/N,end=d+L/N
+  for(let i=start;i<Math.min(N,start+block);i++){
+   const d=i*L/N,end=(i+1)*L/N
    strip(d,end,-8,0,drift?-12:-32,-.3,0x182531)
    for(let side of [-1,1]){
     const x=side*7.92
@@ -167,33 +116,36 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
     // Continuous curb with a narrow bevel; keep the warm reflectors.
     strip(d,end,x,0,x,.35,i%4<2?0x283848:0x3b4c59)
     strip(d,end,x,.35,x+side*.24,.35,0x66727b)
-    if(!drift&&side<0&&i%3===1){
-     const h=.4+.42*Math.abs(Math.sin(d)),z=-9.8-.63*Math.cos(d)
-     const a=sample(d,-.06,z+.8),b=sample(d+1.9,-.06,z+.68),c=sample(d+2.1,-.06,z-.8),e=sample(d,-.06,z-.55)
-     const f=sample(d+.38,h,z+.33),g=sample(d+1.44,h*.79,z+.42),l=sample(d+1.68,h*.69,z-.48),m=sample(d+.31,h*.93,z-.34)
-     face(a,b,g,f,0x28303b);face(b,c,l,g,0x161e27);face(c,e,m,l,0x202834);face(e,a,f,m,0x41404a);face(f,g,l,m,0x58545a)
+    if(!drift&&side<0){
+     strip(d,end,-9.42,.02,-9.42,.39,0x293235)
+     strip(d,end,-9.42,.39,-9.65,.39,0x56605b)
+     strip(d,end,-9.44,.39,-12.45,.42,0x162622)
     }
     if(!drift)strip(d,end,x,.97,x,1.04,0xa1aebb)
     strip(d,end,x,.64,x,.69,0x506073)
     strip(d,d+.1,x,0,x,1.05,0x26323c)
     if(i%2===0)strip(d,d+.44,x-.03*side,.19,x-.03*side,.27,0xffde96)
    }
-   if(i%(drift?16:8)===0){
-    strip(d,d+.19,-8.7,0,-8.7,6.7,0x1f2530);strip(d,d+.2,-8.7,6.7,-6,6.7,0xffeba5)
-    strip(d,d+.6,-6.9,6.65,-5.8,6.65,0xffe9ac)
-    strip(d,d+.25,7.83,1.03,7.83,1.24,0x71fff5)
+   if(i%interval===0){
+    strip(d,d+.16,-8.7,0,-8.7,6.78,0x263344)
+    face(sample(d,0,-8.7),sample(d,0,-8.54),sample(d,6.78,-8.54),sample(d,6.78,-8.7),0x17232f)
+    face(sample(d,6.72,-8.65),sample(d,6.72,-5.78),sample(d,6.8,-5.78),sample(d,6.8,-8.65),0x35404c)
+    strip(d,d+.23,-8.7,6.78,-5.79,6.78,0x516071)
+    strip(d,d+.46,-6.95,6.68,-5.78,6.68,0xffe9ac)
+    strip(d,d+.25,7.83,1.03,7.83,1.24,0x91fff4)
+    halo(d,6.67,-6.36);halo(d,1.16,7.81)
    }
-   const curve=sample(d+(drift?7:20)).k
-   if(i%(drift?6:4)===0&&Math.abs(curve)>.003){
+   const curve=sample(d+(drift?7:35)).k
+   if(i%(drift?6:10)===0&&Math.abs(curve)>(drift?.003:.0033)){
     let side=Math.sign(curve),x=-side*7.75
     let bias=0;const a=(dx,y)=>sample(d+side*dx*.6+bias,y,x+dx*.8)
     face(a(-1,1.1),a(1,1.1),a(1,2.56),a(-1,2.56),0x0a2438);bias=-.06
-    for(const u of [-.65,.05])for(const v of [-1,1])face(a(side*u,1.83+v*.56),a(side*(u+.35),1.83+v*.56),a(side*(u+.8),1.83),a(side*(u+.45),1.83),i%8===0?0x4bffe0:0x49ffde,tau*(j*32+i)/(drift?120:112))
+    for(const u of [-.65,.05])for(const v of [-1,1])face(a(side*u,1.83+v*.56),a(side*(u+.35),1.83+v*.56),a(side*(u+.8),1.83),a(side*(u+.45),1.83),i%8===0?0x4bffe0:0x49ffde,tau*i/(drift?120:112))
    }
   }
   const g=geo(vertices,[],indices);g.deleteAttribute('uv');g.setAttribute('color',new Attr(new Float32Array(colors.map(v=>v/255)),3))
   g.setAttribute('phase',new Attr(new Float32Array(phases),1))
-  trackGroup.add(new mesh(g,new shader({side:2,uniforms:{purple:accent,cruise,pulse},vertexShader:`
+  promenade??=new shader({side:2,uniforms:{purple:accent,cruise,pulse},vertexShader:`
     uniform float purple,cruise,pulse;
     attribute vec3 color;
     attribute float phase;
@@ -211,60 +163,11 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
      }
      c=mix(base,vec3(.12,.21,.31),smoothstep(50.,240.,-p.z));
      gl_Position=projectionMatrix*p;
-    }`,fragmentShader:`varying vec3 c;void main(){gl_FragColor=vec4(c,1.);}`})))
-
+    }`,fragmentShader:`varying vec3 c;void main(){gl_FragColor=vec4(c,1.);}`})
+  trackGroup.add(new mesh(g,promenade))
+  if(lamps.length)trackGroup.add(new mesh(geo(lamps,corners,quads),halos))
  }
- // A tiled, backlit canopy with a fixed seed. No per-frame foliage generation.
- {
-  let seed=793
-  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-  const trees=document.createElement('canvas');trees.width=1536;trees.height=512
-  const b=trees.getContext('2d')
-  function glow(x,y,r,color){
-   b.globalCompositeOperation='source-over';let g=b.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,color);g.addColorStop(1,'#ffc26500');b.fillStyle=g;b.fillRect(x-r,y-r,r*2,r*2);b.globalCompositeOperation='source-over'
-  }
-  // Three silhouettes, drawn once. Leave a clear gutter for mipmaps.
-  for(let i=0;i<3;i++){
-   const x=i*512+256,y=158+rand()*38
-   b.fillStyle='#151921';b.fillRect(x-10,y,21,512-y)
-   b.fillStyle='#805837';b.fillRect(x-9,y,3,512-y)
-   for(let m=0;m<36;m++){
-    const a=rand()*tau,r=Math.sqrt(rand()),u=x+Math.cos(a)*159*r,v=y+Math.sin(a)*105*r
-    b.strokeStyle='#292327';b.lineWidth=5;b.beginPath();b.moveTo(x,341);b.quadraticCurveTo(x+(u-x)*.6,280,u,v);b.stroke()
-    for(let k=0;k<145;k++){
-     const t=rand()*tau,q=rand()*60,z=v+Math.sin(t)*q*.8
-     b.fillStyle=['#091c20','#13302c','#172d28','#25382f','#112128','#091420'][Math.floor(rand()*6)]
-     if(z>y+16&&rand()<.33)b.fillStyle=rand()<.17?'#ffc357':'#75562d'
-     b.beginPath();b.ellipse(u+Math.cos(t)*q,z,3+rand()*9,2+rand()*4,t,0,tau);b.fill()
-    }
-   }
-   glow(x,298,124,'#ffaf3531')
-   for(let k=0;k<500;k++){
-    const dx=rand()*432-216
-    b.fillStyle=rand()<.09?'#82733a':rand()<.5?'#162a23':'#0d1e21'
-    b.fillRect(x+dx,502-rand()*(58-Math.abs(dx)*.18),9,11)
-   }
-  }
-  const tex=new texture(trees);tex.colorSpace='srgb'
-  const mat=new material({map:tex,alphaTest:.48,side:2,toneMapped:false})
-  for(let j=0;j<16;j++){
-   const vs=[],us=[],ind=[]
-   for(let i=0;i<16;i++){
-    if(drift&&i%4!==3)continue
-    const d=(16*j+i+.15+rand()*.7)*L/256
-    const root=sample(d,0,-11.6-rand()*4),h=6.2+rand()*4.6
-    const u=Math.floor(rand()*3)/3
-    for(const angle of [.42,2.04]){
-     const a=root.h+angle,dx=Math.cos(a)*h*.47,dz=Math.sin(a)*h*.47,n=vs.length/3
-     for(const side of [-1,1])for(const y of [-.12,h]){
-      vs.push(root.x+side*dx,y,root.z+side*dz);us.push(u+(side<0?.005:.328),y<0?0:1)
-     }
-     ind.push(n,n+1,n+2,n+2,n+1,n+3)
-    }
-   }
-   trackGroup.add(new mesh(geo(vs,us,ind),mat))
-  }
- }
+ plantAvenue({L,sample,drift,phone,wind,trackGroup,geo,mesh,shader,trees,Attr})
  function gate(d,name){
   const a=sample(d),base=new group();base.position.set(a.x,0,a.z);base.rotation.y=-a.h;trackGroup.add(base)
   const board=document.createElement('canvas');board.width=1024;board.height=512;const b=board.getContext('2d')
@@ -283,30 +186,109 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
   return base
  }
  if(!drift){
- gates=check.slice(0,3).map((d,i)=>gate(d,'CHECKPOINT  '+(i+1)+'/3'))
- finishLine=gate(L,'FINISH')
- entryGate=gate(32,'JINJI LAKE');
+  gates=check.slice(0,3).map((d,i)=>gate(d,'CHECKPOINT  '+(i+1)+'/3'))
+  finishLine=gate(L,'FINISH')
+  entryGate=gate(32,'JINJI LAKE')
+  // A 480 km/h approach covers 133 m per second. Start warning well
+  // before the corner is visible through the fog.
+  const {finalBend}=course(false)
+  for(const metres of [600,400,300,200,100]){
+   const board=document.createElement('canvas');board.width=384;board.height=192
+   const b=board.getContext('2d')
+   const stripe=metres>300?'#ffdf79':metres>100?'#ff9439':'#ff414c'
+   b.fillStyle='#071320';b.fillRect(0,0,384,192)
+   b.fillStyle=stripe;b.fillRect(0,0,384,15);b.fillRect(0,177,384,15)
+   b.fillStyle='#fff';b.font='900 129px Arial';b.fillText(metres,12,140)
+   b.font='bold 45px Arial';b.fillText('m',234,139)
+   b.fillStyle=stripe
+   b.beginPath();b.moveTo(281,40);b.lineTo(316,40);b.lineTo(366,96)
+   b.lineTo(316,152);b.lineTo(281,152);b.lineTo(330,96);b.closePath();b.fill()
+   const tex=new texture(board);tex.colorSpace='srgb'
+   const sign=new material({map:tex,toneMapped:false})
+   for(const bend of metres>300?[STRAIGHT]:[STRAIGHT,finalBend]){
+    for(const side of [-1,1]){
+     const a=sample(bend-metres,1.97,side*8.1),panel=quad(3.8,1.9,sign)
+     panel.position.set(a.x,a.y,a.z);panel.rotation.y=-a.h-side*.1
+     trackGroup.add(panel)
+    }
+   }
+  }
  }
  }
  const ctx=$('track').getContext('2d')
- function map(){
-  ctx.clearRect(0,0,320,210)
-  ctx.save();ctx.translate(160,112);ctx.scale(drifting?.62:.347,drifting?.68:.32);ctx.lineWidth=13;ctx.strokeStyle='#dae5f0'
-  ctx.beginPath();p.forEach(v=>ctx.lineTo(v.x,v.z));ctx.closePath();ctx.stroke()
-  if(!drifting&&!free)check.forEach((d,i)=>{let a=sample(d);ctx.fillStyle=i<cp?'#44ffdc':'#bd76ff';ctx.beginPath();ctx.arc(a.x,a.z,21,0,tau);ctx.fill()})
-  const v=sample(dist);ctx.translate(v.x,v.z);ctx.rotate(v.h);ctx.beginPath();ctx.moveTo(0,-38);ctx.lineTo(28,30);ctx.lineTo(0,19);ctx.lineTo(-28,30);ctx.closePath();ctx.strokeStyle='#002b36';ctx.stroke();ctx.fillStyle='#45ffe2';ctx.fill();ctx.restore()
+ let mapPath,project
+ function prepareMap(drift){
+  const view=courseMap(drift,ctx.canvas.width,ctx.canvas.height,22)
+  project=view.project
+  mapPath=new Path2D()
+  for(const a of view.points)mapPath.lineTo(a.x,a.y)
+  mapPath.closePath()
  }
- let wind
- let open=false,paused=false,done,dist,x,vel,dx,cp,elapsed,prev,steer,slip,best,flash,until,clock,muted=false,ac,gain,osc
+ function updateAdvice(){
+  const next=bends.find(b=>b.start>=dist-36)
+  const note=$('paceNote')
+  const approach=next&&next.start-dist
+  const show=!!next&&approach<Math.max(240,vel*5.2)
+  if(note.hidden===show)note.hidden=!show
+  if(show){
+   const target=5*Math.round(next.advisory*Math.sqrt(tune.grip/100)/5)
+   const label=approach>0?Math.ceil(approach/10)*10+' m':'入弯'
+   if($('arcRange').textContent!==label)$('arcRange').textContent=label
+   const limit=target+' km/h'
+   if($('arcSpeed').textContent!==limit)$('arcSpeed').textContent=limit
+   note.classList.toggle('left',next.turn<0)
+   note.classList.toggle('slow',vel*3.6>target+8)
+  }
+  const earned=clock>=0&&clock<earnedUntil
+  const active=drive.slideTime>=.32
+  const empty=drive.charge<.01&&!drive.boosting
+  const text=!tune.nitro?'':active?'漂移中　回正收氮':earned?'漂移完成　N₂O +'+gain+'%':empty?'漂移回正补充 N₂O':''
+  const panel=$('earn')
+  if(panel.textContent!==text){panel.textContent=text;panel.hidden=!text}
+  panel.classList.toggle('reward',earned&&!active)
+ }
+ function map(){
+  ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height)
+  ctx.save()
+  ctx.lineJoin='round'
+  ctx.strokeStyle='#041721';ctx.lineWidth=9;ctx.stroke(mapPath)
+  ctx.strokeStyle='#d6e7ec';ctx.lineWidth=4.3;ctx.stroke(mapPath)
+  ctx.beginPath()
+  for(let i=0;i<=440;i+=10){
+   const ahead=project(sample(dist+i))
+   ctx.lineTo(ahead.x,ahead.y)
+  }
+  ctx.strokeStyle='#45ffe2';ctx.lineWidth=7;ctx.stroke()
+  if(!drifting&&!free)check.forEach((d,i)=>{
+   const a=project(sample(d))
+   ctx.fillStyle=i<cp?'#44ffdc':'#bd76ff'
+   ctx.beginPath();ctx.arc(a.x,a.y,7,0,tau);ctx.fill()
+  })
+  const v=project(sample(dist));ctx.translate(v.x,v.y);ctx.rotate(v.h)
+  ctx.beginPath();ctx.moveTo(0,-15);ctx.lineTo(11,12);ctx.lineTo(0,8);ctx.lineTo(-11,12);ctx.closePath()
+  ctx.lineWidth=5;ctx.strokeStyle='#002b36';ctx.stroke();ctx.fillStyle='#45ffe2';ctx.fill();ctx.restore()
+ }
+ const sound=new RaceAudio(),body=new BodyFeedback()
+ const jets=createJets({quad,shader,group,chassis:racerc,geo,mesh,world})
+ const brakes=createBrakeLights({quad,shader,geo,mesh,chassis:racerc,grain})
+ const wheels=createRollingWheels({group,mesh,vec,plane})
+ let driverId=0
+ let open=false,paused=false,done,dist,x,vel,dx,cp,elapsed,prev,steer,slip,best,flash,until,clock,muted=false
  const held=new Map(),buttons=[...hud.querySelectorAll('[data-btn]')],down=k=>{for(const v of held.values())if(v===k)return true;return false}
- let drifting,total,chain,combo,angle,grace,streak,peak,topChain,lapSplits,recordSplits,difference,wall,camSlip,skid
- const count=phone?48:88,indices=[],uvs=[]
+ let drifting,total,chain,combo,angle,grace,streak,peak,topChain,lapSplits,recordSplits,difference,wall,camSlip
+ const count=phone?240:480,indices=[],uvs=[]
  for(let j=0;j<count*2;j++){
   let i=j*4;indices.push(i,i+1,i+2,i+1,i+3,i+2);uvs.push(0,0,1,0,0,1,1,1)
  }
- const rubber=new mesh(geo(new Float32Array(count*24),uvs,indices),new shader({transparent:true,depthWrite:false,side:2,
- vertexShader:'varying float u;void main(){u=uv.x;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
- fragmentShader:'varying float u;void main(){gl_FragColor=vec4(.012,.009,.022,.63*smoothstep(0.,.17,min(u,1.-u))*(.85+.15*cos(u*45.)));}'}))
+ const markGeometry=geo(new Float32Array(count*24),uvs,indices)
+ const stamps=new Attr(new Float32Array(count*16),2)
+ markGeometry.setAttribute('stamp',stamps)
+ const markClock={value:0}
+ const rubber=new mesh(markGeometry,new shader({transparent:true,depthWrite:false,side:2,
+  uniforms:{now:markClock},polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
+  vertexShader:'attribute vec2 stamp;uniform float now;varying vec2 ink;void main(){ink=vec2(uv.x,stamp.y*(1.-smoothstep(3.,7.,now-stamp.x)));gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'varying vec2 ink;void main(){float u=ink.x;float tread=.85+.15*cos(u*45.);gl_FragColor=vec4(.009,.007,.015,ink.y*smoothstep(0.,.14,min(u,1.-u))*tread);}'
+ }))
  rubber.frustumCulled=false;world.add(rubber)
  const cloud=document.createElement('canvas');cloud.width=cloud.height=96
  const pen=cloud.getContext('2d')
@@ -317,20 +299,24 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
  const fogTex=new texture(cloud),puffs=[]
  let previous=null,slot=0,nextFog=0,nextMark=0
  function resetFX(){
-  previous=null;nextFog=nextMark=slot=0;rubber.visible=false;rubber.geometry.attributes.position.array.fill(0)
+  previous=null;nextFog=nextMark=slot=0;rubber.visible=false
+  stamps.array.fill(0);stamps.needsUpdate=true
   for(const q of puffs)q.visible=false
  }
  function effects(a,yaw){
-  const sliding=angle>9&&vel>8
+  markClock.value=elapsed
+  const sliding=angle>6&&vel>6
   if(!sliding)previous=null
-  if(sliding&&elapsed>=nextMark){
+  if(sliding){
    const ca=Math.cos(yaw),sa=Math.sin(yaw),pair=[]
    for(let i=0;i<2;i++){
-    const w=(i-.5)*1.56,X=a.x-1.34*sa+w*ca,Z=a.z+1.34*ca+w*sa
+    const w=(i-.5)*jets.track,X=a.x-jets.rear*sa+w*ca,Z=a.z+jets.rear*ca+w*sa
     const edge=[X-.135*ca,.018,Z-.135*sa,X+.135*ca,.018,Z+.135*sa];pair.push(edge)
     if(previous){
      const pos=rubber.geometry.attributes.position,index=slot*24+i*12
      pos.array.set(previous[i],index);pos.array.set(edge,index+6);pos.needsUpdate=true;rubber.visible=true
+     for(let j=0;j<4;j++)stamps.setXY(slot*8+i*4+j,elapsed,clamp(.26+angle*.023,0,.93))
+     stamps.needsUpdate=true
     }
     if(elapsed>=nextFog){
      let q=puffs.find(f=>!f.visible)
@@ -343,7 +329,10 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
     }
    }
    if(elapsed>=nextFog)nextFog=elapsed+(phone?.115:.065)
-   slot=(slot+1)%count;previous=pair;nextMark=elapsed+.018
+   // Extend the live segment to the wheels every frame, including at 100 m/s.
+   if(!previous||elapsed>=nextMark){
+    slot=(slot+1)%count;previous=pair;nextMark=elapsed+.03
+   }
   }
   for(let q of puffs)if(q.visible){
    let age=(elapsed-q.birth)/.53
@@ -351,41 +340,29 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
    q.position.y=.2+.45*age;q.scale.setScalar(1.14+age*2.48);q.quaternion.copy(camera.quaternion);q.rotateZ(q.spin+age*.5);q.material.uniforms.power.value=q.strength*(1-age)
   }
  }
- function tireAudio(){
-  const buf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate),data=buf.getChannelData(0)
-  for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
-  const src=ac.createBufferSource(),filter=ac.createBiquadFilter()
-  src.buffer=buf;src.loop=true;filter.type='bandpass';filter.frequency.value=1700;filter.Q.value=2
-  skid=ac.createGain();skid.gain.value=0;src.connect(filter);
-  const air=ac.createBiquadFilter();air.type='lowpass';air.frequency.value=670
-  wind=ac.createGain();wind.gain.value=0;src.connect(air);air.connect(wind);wind.connect(ac.destination);filter.connect(skid);skid.connect(ac.destination);src.start()
- }
  function bank(){
   const pts=Math.round(chain)
   total+=pts;topChain=Math.max(topChain,pts)
   if(pts){flash='+'+pts+'　已入账';until=clock+.85}
   chain=grace=streak=0;combo=1
  }
- let drive,tune,baseFov=49,rush=0
- function accelerate(dt,gas,brake,loss){
-  vel=drive.step(dt,vel,gas,brake,down('boost'),loss)
- }
- function slidePhysics(dt,gas,brake,curve){
-  const latch=down('slide')&&vel>(mazda?6.5:8)
-  const target=latch?clamp(steer*(mazda?1.08:.92)+clamp(curve*vel,-1,1)*.32+slip*.39,-1,1):steer*Math.min(.55,vel*.011+Math.abs(curve)*5)
-  const grip=tune.grip/100
-  slip+=(clamp(target/grip,-1,1)-slip)*(1-Math.exp(-dt*(latch?(mazda?5.6:4.6):(mazda?2.15:2.55))))
-  const load=Math.abs(slip)
-  accelerate(dt,gas,brake,load*5+(latch?2.4:0))
-  const side=steer*Math.min(11,vel*.54)*(1-load*.55)-clamp(curve*vel*vel*.129/grip,-8,8)+slip*1.35
-  dx+=(side-dx)*(1-Math.exp(-dt*(5.2-3.45*load)))
-  angle=load*tune.angle;if(free)return;wall=Math.max(0,wall-dt)
+ let drive,tune,baseFov=49,rush=0,lean=0,gain=0,earnedUntil=0,travelled=0
+ function drivePhysics(dt,gas,brake,turn,curve){
+  // Average only for the steering force. Use the path's exact curvature for
+  // distance integration to keep lane radius and checkpoint timing consistent.
+  const bend=drifting?curve:(sample(dist-7).k+curve*2+sample(dist+7).k)*.25
+  const ty=cornering(dt,driverId,tune,drifting,vel,bend,turn,down('slide'),brake,gas,steer,slip,dx)
+  ;({steer,slip,dx,angle}=ty)
+  vel=drive.step(dt,vel,gas,brake,down('boost'),ty.loss)
+  lean+=(ty.load-lean)*(1-Math.exp(-dt*4.2))
+  if(!drifting)return
+  wall=Math.max(0,wall-dt)
   if(angle>12&&vel>9&&wall===0){
    streak+=dt;grace=1.35;combo=Math.min(5,1+Math.floor(streak/.75)*.5)
    chain+=dt*(angle-8)*vel*.52*combo;peak=Math.max(peak,combo)
   }else if(grace>0&&(grace-=dt)<=0)bank()
  }
- let storage='jinji.458.tt.1'
+ let storage
  function input(id,value){if(value)held.set(id,value);else held.delete(id);buttons.forEach(b=>b.classList.toggle('on',down(b.dataset.btn)))}
  function clear(){held.clear();input(-1)}
  buttons.forEach(b=>{
@@ -406,16 +383,8 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
   if(keys[e.code]&&!paused&&!done&&(keys[e.code]!=='boost'||tune.nitro)){e.preventDefault();input(e.code,keys[e.code])}
  })
  window.addEventListener('keyup',e=>{if(open)input(e.code)})
- function audio(){
-  try{
-   if(!ac){ac=new AudioContext();gain=ac.createGain();gain.gain.value=0;gain.connect(ac.destination)
-    osc=ac.createOscillator();osc.type='triangle';osc.connect(gain);osc.start();tireAudio()
-    const second=ac.createOscillator();second.type='sine';second.frequency.value=49;second.connect(gain);second.start()
-   }
-   ac.resume().catch(()=>{})
-  }catch{}
- }
- function quiet(){if(wind)wind.gain.setTargetAtTime(0,ac.currentTime,.015);if(skid)skid.gain.setTargetAtTime(0,ac.currentTime,.015);if(gain)gain.gain.setTargetAtTime(0,ac.currentTime,.015)}
+ function audio(){if(!muted)sound.start(driverId)}
+ function quiet(){sound.quiet()}
  $('mute').onclick=()=>{muted=!muted;document.body.dataset.mute=muted?'1':'0';$('mute').textContent=muted?'×':'♫';if(muted)quiet();else audio()}
  const page=$('overlay')
  function modal(title,stats){
@@ -424,14 +393,18 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
  }
  function pause(){
   if(!open||done||paused)return
-  paused=true;modal('已暂停',free?'自由驾驶　·　'+((loops*L+dist)/1000).toFixed(2)+' km\n不限圈数　·　空格漂移　·　C 切换视角':drifting?'漂移挑战　'+total+' 分　 /　 '+Math.ceil(90-elapsed)+' 秒\n按住油门，转向时按手刹，松开回正\n空格手刹 · 擦碰会丢失未结算分数':fmt(elapsed)+'　 /　检查点 '+cp+' / 3\n方向键或 WASD 驾驶 · 空格漂移')
+  $('practice').hidden=!free
+  paused=true;modal('已暂停',free?'自由驾驶　·　'+(travelled/1000).toFixed(2)+' km\n转向 + 空格漂移，回正后补充氮气':drifting?'漂移挑战　'+total+' 分　 /　 '+Math.ceil(90-elapsed)+' 秒\n按住油门，转向时按手刹，松开回正\n空格手刹 · 擦碰会丢失未结算分数':fmt(elapsed)+'　 /　检查点 '+cp+' / 3\n方向键或 WASD 驾驶 · 空格漂移回氮')
  }
  function resume(){paused=false;page.hidden=true;hud.hidden=false;prev=performance.now();audio()}
- function restart(){
+ function restart(offset=0){
   resetResult()
-  drive.reset();rush=0
+  drive.reset();body.reset();brakes.reset()
+  rush=lean=gain=earnedUntil=travelled=0
+  $('earn').hidden=$('paceNote').hidden=true
+  root.classList.remove('boosting','upshift')
   loops=0;resetFX();total=chain=angle=grace=streak=topChain=wall=camSlip=0;combo=peak=1;lapSplits=[];difference=null
-  dist=x=vel=dx=cp=elapsed=steer=slip=until=0;clock=free?0:-3;done=false;flash='';clear();resume();prev=0
+  dist=offset;x=vel=dx=cp=elapsed=steer=slip=until=0;clock=free?0:-3;done=false;flash='';clear();resume();prev=0
  }
  const victory=$('victory'),burst=victory.querySelector('.burst')
  let countFrame,clearBurst
@@ -439,26 +412,20 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
   cancelAnimationFrame(countFrame);clearTimeout(clearBurst);burst.replaceChildren()
   victory.hidden=true;page.classList.remove('finished')
  }
- $('again37').onclick=restart
+ $('again37').onclick=()=>restart()
  $('lobby37').onclick=()=>$('back').click()
  function celebrate(pb){
   quiet();clear();hud.hidden=true;page.hidden=false;page.classList.add('finished');victory.hidden=false
   const score=$('score37'),value=drifting?total:elapsed
-  const par=mazda?45:40
-  $('grade').textContent=drifting?(total>=20000?'S':total>=10000?'A':total>=3500?'B':'C'):(elapsed<=par?'S':elapsed<=par+10?'A':elapsed<=par+25?'B':'C')
+  const par=mazda?152:124
+  $('grade').textContent=drifting?(total>=20000?'S':total>=10000?'A':total>=3500?'B':'C'):(elapsed<=par?'S':elapsed<=par+24?'A':elapsed<=par+55?'B':'C')
   $('badge').textContent=pb?'NEW RECORD　///':drifting?'DRIFT　///':'TIME ATTACK　///'
   $('pts').hidden=!drifting
   $('summary37').textContent=drifting?'最高连击　×'+peak.toFixed(1)+'　 /　 最佳漂移　'+topChain.toLocaleString('en-US'):'检查点　3/3　 /　 个人最佳　'+fmt(best)
   $('again37').focus({preventScroll:true})
   const display=v=>score.textContent=drifting?Math.round(v).toLocaleString('en-US'):fmt(v)
   display(value)
-  if(!muted&&ac&&gain){
-   for(const [i,hz] of [523,659,784,1047].entries()){
-    const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.095
-    o.frequency.value=hz;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.055,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.32)
-    o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.33)
-   }
-  }
+  if(!muted)sound.finish()
   if(motion.matches)return
   const start=performance.now()+400
   function count(now){
@@ -487,30 +454,33 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
   if(pb){best=elapsed;recordSplits=lapSplits;try{localStorage.setItem(storage+'.cp',JSON.stringify(lapSplits));localStorage.setItem(storage,String(best))}catch{}}
    celebrate(pb);return
  }
- $('hold').onclick=pause;$('resume').onclick=resume;$('retry').onclick=restart
+ $('hold').onclick=pause;$('resume').onclick=resume;$('retry').onclick=()=>restart()
+ $('practice').onclick=()=>{if(free&&paused)restart(bends[2].start-115)}
  $('back').onclick=()=>{resetResult();open=false;clear();quiet();root.hidden=true;document.body.classList.remove('driving');document.querySelector('main').inert=false;exit()}
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});window.addEventListener('blur',pause)
  function size(){
   if(!open)return
   const W=root.clientWidth,H=root.clientHeight
   camera.aspect=W/H;camera.fov=baseFov=Math.max(49,Math.atan(.67/camera.aspect)*360/Math.PI);camera.updateProjectionMatrix()
-  sky.material.uniforms.aspect.value=Math.min(2,camera.aspect)
-  s.setDrawingBufferSize(W,H,Math.min(devicePixelRatio,1.5,Math.sqrt(Math.min(budget,phone?760000:1200000)/(W*H))))
+  s.setDrawingBufferSize(W,H,Math.min(devicePixelRatio,phone?1.6:2,Math.sqrt(budget/(W*H))))
  }
  new ResizeObserver(size).observe(root)
  function start(mode,rx,id){
+  driverId=id;jets.setCar(id,rx||car)
   bull=id===2;mazda=id===4;free=mode==='free';cruise.value=+free
   if(rxModel!==rx){
-   if(rxModel)racerc.remove(rxModel)
-   if(rx){rx.rotation.y=-Math.PI/2;racerc.add(rx)}
+   if(rxModel)suspension.remove(rxModel)
+   if(rx){rx.rotation.y=-Math.PI/2;suspension.add(rx)}
    rxModel=rx
   }
   car.visible=!rx
+  brakes.setCar(id,rx||car)
+  wheels.setCar(id,rx||car)
   root.classList.toggle('cruise',free);setView(0);zoom=0
   $('retry').textContent=free?'回到起点':'重新挑战'
   root.querySelector('.sheet small').textContent='JINJI LAKE　 /　 '+(mazda?'RX-7 FD':bull?'HURACÁN':'458 ITALIA')
 
-  drifting=mode==='drift';storage=drifting?'jinji.458.drift90.1':'jinji.458.tt.1'
+  drifting=mode==='drift';storage=drifting?'jinji.458.drift90.2':'jinji.458.tt.lake8.2'
   if(bull)storage=storage.replace('.458.','.huracan.')
   if(mazda)storage=storage.replace('.458.','.rx7.')
   drive=new Drivetrain(id,readTune(id),drifting)
@@ -532,26 +502,26 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
   if(clock<0)return
   dt=Math.min(dt,clock,drifting?90-elapsed:Infinity)
   const gas=down('gas'),brake=down('brake'),turn=+down('right')-down('left'),curve=sample(dist).k
-  const stability=drifting?0:clamp((vel-42)/36,0,1)
-  steer+=(turn*tune.steering/100*(1-.14*stability)-steer)*(1-Math.exp(-(mazda?11:bull?9.8:9)*dt))
-  if(drifting||free)slidePhysics(dt,gas,brake,curve)
-  else{
-  slip+=((down('slide')&&vel>9?steer*.36*100/tune.grip:0)-slip)*(1-Math.exp(-5*dt))
-  accelerate(dt,gas,brake,5*Math.abs(slip))
-  const side=steer*Math.min(14,vel*.63)-clamp(curve*vel*vel*.167*100/tune.grip,-10,10)+slip*2
-  dx+=(side-dx)*(1-Math.exp(-dt*(8-2*Math.abs(slip))))
-  }
+  drivePhysics(dt,gas,brake,turn,curve)
+  body.step(dt,vel,steer*.8+lean*.38,brake,drive.boosting)
   x+=dx*dt
   if(Math.abs(x)>6.68){
    if(drifting){
     if(wall===0){flash=chain>0?'擦碰 · 连漂中断':'擦碰护栏';until=clock+.8}
     wall=.55;chain=streak=grace=slip=angle=0;combo=1
    }
-   x=Math.sign(x)*6.68;dx*=-.27;vel=Math.max(Math.min(vel,13),vel*Math.exp(-1.35*dt))
-   if(!drifting&&vel>15){flash='擦碰护栏';until=clock+.4}
+   const side=Math.sign(x),hit=body.collide(dt,vel,dx,side)
+   x=side*6.68;dx=hit.lateral;vel=hit.speed
+   if(hit.strength>.025&&!muted)sound.hit(hit.strength)
+   if(!drifting&&hit.strength>.12){flash=hit.strength>.62?'撞击护栏':'擦碰护栏';until=clock+.55}
   }
   const step=vel*dt*(1-.08*Math.abs(steer))/(1-curve*x)
-  dist+=step;elapsed+=dt
+  const before=Math.round(drive.charge*100)
+  if(drive.collect(dt,vel,angle,down('slide'),body.contact>0)>0){
+   gain=Math.round(drive.charge*100)-before
+   if(gain>0)earnedUntil=clock+1.38
+  }
+  dist+=step;travelled+=step;elapsed+=dt
   if(free){if(dist>=L){dist-=L;loops++}return}
   if(drifting){
    if(dist>=L){dist-=L;loops++}
@@ -571,24 +541,40 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
   if(delta>2){if(clock<0)return;pause();return}
   for(let r=delta;r>0&&!done;r-=1/90)update(Math.min(r,1/90))
   zoom+=((view===1?1:0)-zoom)*(1-Math.exp(-delta*5))
-  camSlip+=((drifting||free?slip:0)-camSlip)*(1-Math.exp(-delta*4))
+  camSlip+=((slip-camSlip)*(1-Math.exp(-delta*5.1)))
   const fast=clamp((vel-48)/24,0,1),pace=clamp(vel/90,0,1)
   const target=motion.matches||drifting?0:Math.min(1,pace*.67+fast*fast*(3-2*fast)*.33)
   rush+=(target-rush)*(1-Math.exp(-delta*4))
-  const fov=baseFov+Math.min(9,Math.max(0,100-baseFov))*rush
+  const boost=motion.matches?0:body.boost
+  const ignition=motion.matches?0:body.ignition
+  const fov=baseFov+Math.min(Math.max(0,108-baseFov),9*rush+6*boost+3*ignition)
   if(Math.abs(fov-camera.fov)>.035){camera.fov=fov;camera.updateProjectionMatrix()}
   road.material.uniforms.pace.value=rush
   const kick=motion.matches?0:drive.cut*.53
   const a=sample(dist,0,x)
-  const camPos=view===2?sample(dist+.25,1.12,x-.32):sample(dist-(drifting?5.81:5.45)-vel*.009-zoom*2.65-rush*.36+kick,(drifting?1.64:1.5)+zoom*1.63,x*.87-camSlip*1.24)
-  const aim=view===2?sample(dist+12,.95,x-.32+steer*.85+camSlip*3):sample(dist+8,.6,x*.82+camSlip*2.6)
+  streetLight(dist,a.h,x)
+  const pullback=.41*boost+.19*ignition
+  const camPos=view===2?sample(dist+.25,1.12,x-.32):sample(dist-(drifting?5.81:5.45)-vel*.009-zoom*2.65-rush*.36+kick-pullback,(drifting?1.64:1.5)+zoom*1.63,x*.87-camSlip*1.24)
+  const lead=motion.matches?0:lean*(.42+.52*pace)
+  const aim=view===2?sample(dist+12,.95,x-.32+steer*.85+camSlip*3+lead):sample(dist+8,.6,x*.82+camSlip*2.6+lead)
   if(view===2)$('wheel').style.transform='rotate('+steer*68+'deg)'
-  racerc.position.set(a.x,0,a.z);racerc.rotation.y=-a.h-steer*.115-slip*(drifting||free?(mazda?.84:.76):.26)*tune.angle/drive.car.angle
-  camera.position.set(camPos.x,camPos.y,camPos.z);camera.lookAt(aim.x,aim.y,aim.z)
-  sky.material.uniforms.bearing.value=a.h-p[0].h+camSlip*.18
+  racerc.position.set(a.x,0,a.z)
+  racerc.rotation.y=-a.h-steer*.105*Math.min(1,vel/10)-slip*tune.angle*Math.PI/180
+  const impact=body.side*body.kick, swing=Math.sin(body.time*27)*impact
+  racerc.rotation.y+=impact*.13+swing*.06
+  suspension.rotation.x=-body.pitch
+  suspension.rotation.z=body.roll+.058*swing
+  brakes.update(delta,clock>=0&&down('brake'))
+  wheels.update(travelled,steer,slip,down('slide'))
+  jets.update(elapsed,body.boost,vel,ignition,motion.matches)
+  const shake=motion.matches?0:swing*(view===2?.5:1)
+  camera.position.set(camPos.x+.095*shake*Math.cos(a.h),camPos.y+.055*shake,camPos.z+.095*shake*Math.sin(a.h))
+  camera.lookAt(aim.x,aim.y,aim.z)
+  camera.rotateZ(.023*shake-(motion.matches?0:.018*lean))
+  wind.value=motion.matches?0:elapsed
+  bearing.value=-p[0].h+(free?Math.PI*.5-.58:drifting?Math.PI-.11:-.29)+.18*Math.sin(dist*tau/L)
   road.material.uniforms.lane.value=x
-  if(drifting||free)effects(a,-racerc.rotation.y)
-  if(skid&&!muted&&!done)skid.gain.setTargetAtTime((drifting||free)&&vel>8?angle*.004:0,ac.currentTime,.06)
+  effects(a,-racerc.rotation.y)
   pulse.value=motion.matches?-1:tau*(clock+4)/(drifting?2.15:2.45)
   if(!drifting){entryGate.visible=!free&&dist<48;finishLine.visible=!free&&cp===3;}s.render(world,camera)
   if(delta===0)prev=performance.now()
@@ -602,8 +588,14 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
    $('nitro').classList.toggle('active',drive.boosting)
    $('nitro').classList.toggle('cooling',drive.cooldown>0)
   }
-  if(wind&&!muted&&!done)wind.gain.setTargetAtTime(.13*pace*pace,ac.currentTime,.18)
-  if(ac&&gain&&!muted&&!done){gain.gain.setTargetAtTime(cut>0?.025:(down('gas')||drive.boosting)?.064:.031,ac.currentTime,.07);osc.frequency.setTargetAtTime((mazda?82:bull?68:54)+rpm*(mazda?138:bull?118:94)+vel,ac.currentTime,.06)}
+  updateAdvice()
+  const shiftNow=drive.needsShift(vel)
+  root.classList.toggle('upshift',shiftNow)
+  $('shiftHint').hidden=!shiftNow
+  root.classList.toggle('boosting',drive.boosting)
+  if(!muted&&!done)sound.update({dt:delta,speed:vel,rpm,gear:shown,view,lane:x,steer,driftAuto,distance:dist,corner:lean,
+    gas:clock>=0&&(down('gas')||(tune.nitro&&down('boost'))),spacing:road.material.uniforms.spacing.value,
+    brake:clock>=0&&down('brake'),boosting:drive.boosting,slip:clamp((angle-3)/28,0,1),scrape:body.scrape,cut})
   $('speed').textContent=String(Math.round(vel*3.6)).padStart(3,'0');$('gear').textContent=(tune.manual?'M':'')+shown
   $('rpm').style.transform='scaleX('+(.2+rpm*.8)+')'
   if(free){

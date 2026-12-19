@@ -212,3 +212,7 @@ body .layout #challenge:is([aria-disabled=true],:disabled){background:linear-gra
 #driveTip{position:fixed;z-index:9999;pointer-events:none;background:#081522f7;color:#efffff;border:1px solid #6fe4d3a6;border-radius:7px;padding:10px 14px;max-width:calc(100vw - 20px);font:600 clamp(12px,1.1vw,16px)/1.5 system-ui;box-shadow:0 4px 20px #0006}
 @media(max-width:530px){#modes .modeTop{gap:6px}#driverPick button{font-size:clamp(10px,2.8vw,13px);padding:4px 5px}#modes .modeTop strong{font-size:13px}}
 @media(max-width:390px){#modes .modeTop strong{display:none}}
+/* Crop the obsolete availability label baked into the lakeshore artwork. */
+@media(orientation:landscape){
+ .cards button[data-mode=free] i:before {transform:translate(-50%,-50%) skew(10deg) scale(1.24)}
+}

@@ -1,12 +1,23 @@
-import {cars, sliders, settings, isTuned} from './drivetrain.mjs'
+import {cars, sliders, settings, isTuned, nitroLimit} from './drivetrain.mjs?v=43'
 
 const cache = new Map()
-const storageKey = id => 'jinji.tuning.v1.' + id
+const storageKey = id => 'jinji.tuning.v2.' + id
+const migrated = new Set()
 
 export function readTune(id) {
   if (!cache.has(id)) {
     let saved
-    try { saved = JSON.parse(localStorage.getItem(storageKey(id))) } catch {}
+    try {
+      saved = JSON.parse(localStorage.getItem(storageKey(id)))
+      if (!saved) {
+        const legacy = JSON.parse(localStorage.getItem('jinji.tuning.v1.' + id))
+        if (legacy) {
+          saved = settings(id, {...legacy, nitro:true})
+          if (!legacy.nitro) migrated.add(id)
+          localStorage.setItem(storageKey(id), JSON.stringify(saved))
+        }
+      }
+    } catch {}
     cache.set(id, settings(id, saved))
   }
   return cache.get(id)
@@ -22,9 +33,18 @@ function summary() {
   const id = Number(menu.dataset.driver)
   if (!cars[id]) return
   const tuned = isTuned(id, readTune(id))
+  $('upgrade').hidden = !migrated.has(id)
   trigger.classList.toggle('custom', tuned)
   $('setupState').textContent = temporary.has(id) ? '仅本页' : tuned ? '已调校' : '原厂'
 }
+
+menu.addEventListener('close', () => migrated.clear())
+function updateSpeed() {
+  const limit = +form.elements.limit.value
+  $('topSpeed').textContent = '常规上限 ' + limit + ' km/h　·　' +
+    (form.elements.nitro.checked ? '氮气上限 ' + Math.round(nitroLimit(limit)) + ' km/h' : '氮气已关闭')
+}
+form.addEventListener('input', updateSpeed)
 
 for (const [key, [name, min, max, step, unit]] of Object.entries(sliders)) {
   const label = document.createElement('label')
@@ -52,6 +72,7 @@ function fill(values) {
     if (input.type === 'checkbox') input.checked = value
     else { input.value = value; input.oninput() }
   }
+  updateSpeed()
 }
 
 trigger.onclick = () => {
@@ -72,6 +93,7 @@ form.onsubmit = event => {
   }
   const tune = settings(driver, values)
   cache.set(driver, tune)
+  migrated.delete(driver)
   try {
     localStorage.setItem(storageKey(driver), JSON.stringify(tune))
     temporary.delete(driver)

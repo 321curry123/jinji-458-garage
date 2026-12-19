@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <link rel="preload" href="cover30.webp" as="image" fetchpriority="high">
-<link rel="preload" href="garage31.js?v=36" as="script">
+<link rel="preload" href="garage31.js?v=38" as="script">
 <link rel="preload" href="italia30.glb" as="fetch" crossorigin>
 <link rel="preload" href="lakeside-30.webp" as="image">
 <link rel="preload" href="eastbank-30.webp" as="image">
@@ -185,11 +185,11 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 .stage-tools button:is(#zoom-in,#zoom-out):hover{background-color:#65cecd44;border-color:#82ffea}
 .stage-tools button:is(#zoom-in,#zoom-out)::before,.stage-tools #zoom-in::after{content:"";position:absolute;inset:0;margin:auto;width:13px;height:2px;background:#f4fffe;border-radius:2px}
 .stage-tools #zoom-in::after{transform:rotate(90deg)}
-</style><link rel="stylesheet" href="race.css?v=36"><link rel="stylesheet" href="lobby.css?v=36"></head>
+</style><link rel="stylesheet" href="race.css?v=38"><link rel="stylesheet" href="lobby.css?v=38"></head>
 <body>
 <header><div><p class="placename">金鸡湖 · 夜间展厅</p><h1>Ferrari <span>458</span> Italia</h1></div><div id="status" class="status" role="status" aria-busy="true">载入 3D</div></header>
 <main class="layout"><div class="brand">NEON DRIVE</div>
-<nav aria-label="选择车型"><button data-car="0" disabled aria-pressed="true" style="--swatch:#ff3834">458 Italia</button><button data-car="1" disabled aria-pressed="false" style="--swatch:#eff3fc">SF90 Spider</button><button data-car="2" disabled aria-pressed="false" style="--swatch:#ffcb18">Huracán</button><button data-car="3" disabled aria-pressed="false" style="--swatch:#f5f4ef">Urus</button><button data-car="4" disabled aria-pressed="false" style="--swatch:#81818a">RX-7 FD</button></nav>
+<nav aria-label="选择车型"><button data-car="0" disabled aria-pressed="true" style="--swatch:#ff3834">458 Italia</button><button data-car="1" disabled aria-pressed="false" style="--swatch:#eff3fc">SF90 Spider</button><button data-car="2" disabled aria-pressed="false" style="--swatch:#ffcb18">Huracán</button><button data-car="3" disabled aria-pressed="false" style="--swatch:#f5f4ef">Urus</button><button data-car="4" disabled aria-pressed="false" style="--swatch:#513c58">RX-7 FD</button></nav>
   <section id="stage" class="stage" aria-label="Ferrari 458 Italia 夜景与 3D 视窗">
     <div class="location" id="scene-menu" role="group" aria-label="切换背景">
       <div class="loc-shell">
@@ -235,7 +235,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 <button id="challenge" disabled><svg viewBox="0 0 40 40" fill="currentColor"><path d="M6 2H3v36h3zM8 4h7v7H8zm14 0h7v7h-7zm-7 7h7v7h-7zm14 0h7v7h-7zM8 18h7v7H8zm14 0h7v7h-7zm-7 7h7v7h-7zm14 0h7v7h-7z"/></svg><span>START DRIVE<small>开始驾驶</small></span></button>
 <button id="info" aria-label="车辆和操作说明">ⓘ</button>
 <dialog id="modes">
- <div class="modeTop"><button id="cancelModes" aria-label="返回大厅">❮</button><strong>选择模式　<em>SELECT MODE</em></strong><div id="driverPick" role="group" aria-label="参赛车型"><button data-driver="0" aria-pressed="true">458 Italia</button><button data-driver="4" aria-pressed="false">RX-7 FD</button></div></div>
+ <div class="modeTop"><button id="cancelModes" aria-label="返回大厅">❮</button><strong>选择模式　<em>SELECT MODE</em></strong><div id="driverPick" role="group" aria-label="参赛车型"><button data-driver="0" aria-pressed="true">458 Italia</button><button data-driver="2" aria-pressed="false">Huracán</button><button data-driver="4" aria-pressed="false">RX-7 FD</button></div></div>
  <div class="cards">
  <button data-mode="free" aria-pressed="false"><i></i><span><svg viewBox="0 0 56 56"><path d="M4 51Q15 16 50 5Q27 18 21 51ZM45 5Q32 21 29 51H48Q35 26 45 5"/></svg><b>自由驾驶<em>FREE DRIVE</em></b></span></button>
  <button data-mode="time" aria-pressed="true"><i></i><span><svg viewBox="0 0 56 56"><circle cx="27" cy="32" r="19" stroke="currentColor" fill="none" stroke-width="5"/><path d="M18 1h18v6H18zm6 5h6v7h-6zm16 9 6-6 5 5-7 6zM26 36l-3-4 15-12-8 15z"/></svg><b>计时挑战<em>TIME ATTACK</em></b></span></button>
@@ -254,11 +254,18 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
  <div class="meter"><b id="speed"></b> km/h　<i id="gear"></i><div class="revs"><div id="rpm"></div></div></div>
  <div class="feet"><button data-btn="slide" aria-label="手刹漂移" title="手刹漂移 · 空格"><svg viewBox="0 0 56 56"><path fill="white" d="M8 17l6-11h28l6 11 3 3v12h-7v-4H12v4H5V20zM14 16h28l-4-7H18zm-4 4v4h9v-3zm36 0-9 1v3h9z" fill-rule="evenodd"/><path d="M14 34C32 43 2 43 5 54M40 34C58 43 28 43 31 54" stroke="white" stroke-width="4" fill="none"/></svg></button><button data-btn="brake" aria-label="刹车" title="刹车 ↓"></button><button data-btn="gas" aria-label="油门" title="油门 ↑"></button></div>
  </div>
- <div id="overlay"><div class="sheet"><small>01　 /　 JINJI LAKE　 +　 458 ITALIA</small><strong id="rt"></strong><div id="stats"></div><button id="resume">继续驾驶</button><button id="retry">重新挑战</button><button id="back">返回车库</button></div></div>
+ <div id="overlay"><section id="victory" hidden aria-label="挑战结算">
+<div class="burst"></div><div class="finishPanel">
+<div class="finishTitle">恭喜通关！ <i> /　FINISH</i></div>
+<div class="finishBody"><div><b id="badge">NEW RECORD　///</b><div><span id="score37"></span><em id="pts"> PTS</em></div></div>
+<div class="medal">RANK<strong id="grade"></strong></div></div>
+<div id="summary37"></div>
+<div class="finishActions"><button id="lobby37"><svg viewBox="0 0 24 24"><path d="M1 11 12 1l11 10h-3v11h-6v-7h-4v7H4V11z"/></svg>返回大厅</button><button id="again37">⟳　再来一次</button></div>
+</div></section><div class="sheet"><small>01　 /　 JINJI LAKE　 +　 458 ITALIA</small><strong id="rt"></strong><div id="stats"></div><button id="resume">继续驾驶</button><button id="retry">重新挑战</button><button id="back">返回车库</button></div></div>
 </div>
 <footer>车模 <a href="https://sketchfab.com/3d-models/2013-ferrari-458-italia-168d1668d7084df982258a1fd01b5034">OUTPISTON · 2013 Ferrari 458 Italia</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a> · 网页调整了方向、尺寸与材质。面板、底架、制动、悬架与动力总成为风格化示意。金鸡湖环景根据洲际酒店实拍与周边地标艺术还原。维多利亚港为手绘环景，白玉兰观景台与周边天际线为艺术重构。<br>声浪 <a href="https://commons.wikimedia.org/wiki/File:Ferrari_458_Italia.ogg">Ferrari 458 Italia · Edvvc / Ed Pond</a> · 2010 古德伍德速度节起步实录 · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> · 已转码、调节音量并加入淡入淡出。<br><a href="https://sketchfab.com/models/8f8ef613e39746668b4f0268a3176dde">SF90 Spider 预览 / Ddiaz Design</a> · 车模改编 · <a href="https://sketchfab.com/models/2c80c667232544649328cf3589921bcd">SF90 XX Stradale / Ddiaz Design</a>（敞篷改装） · <a href="https://sketchfab.com/models/2071701c66d044f988ea610838fd690a">YEEZY HURACAN / Hammad</a> · <a href="https://sketchfab.com/models/285af8e962924feca3d1dc61550aa716">Lamborghini Urus / jakob.kush367</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 调整尺寸、车漆和材质。<br>声浪素材 · <a href="https://commons.wikimedia.org/wiki/File:Ferrari_SF90_-_engine_and_exhaust_sound_%28YouTube_hxXRbb6VFZw%29.opus">SF90 / Hungarian Supercar Spotters</a> · <a href="https://commons.wikimedia.org/wiki/File:Lamborghini_Urus_-_engine_and_exhaust_sound_%28YouTube_VohRqzrnZ2U%29.opus">URUS / Hungarian Supercar Spotters</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、均衡及混入合成胎噪。458 漂移混音沿用 CC BY-SA 3.0。车门、内饰和灯光为风格化改编。<br>Huracán EVO Spyder · <a href="https://freesound.org/people/JaimeLopes/sounds/564375/">Lamborghini Sounds / JaimeLopes</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 启动与行驶实录剪辑、均衡及音量调整，漂移版本混入合成胎噪。<br>RX-7 FD · <a href="https://sketchfab.com/3d-models/mazda-rx-7-9b06522c4bf84ee0908f4482ee4a506e">Mazda RX 7 / hidan1199</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 车漆、座舱和车门改编。<a href="https://commons.wikimedia.org/wiki/File:Mazda_RX-7_-_engine_and_exhaust_sound_(YouTube_4z0y1H2REvE).opus">RX-7 声浪 / Taz Ringer</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、调音及胎噪混音。</footer>
 
 
-<script src="lobby.js?v=36"></script><script defer src="garage31.js?v=36"></script>
+<script src="lobby.js?v=38"></script><script defer src="garage31.js?v=38"></script>
 </body>
 </html>

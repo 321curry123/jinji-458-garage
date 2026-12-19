@@ -126,3 +126,34 @@ body.driving{overflow:hidden}
 #pov svg{width:54%;vertical-align:middle}
 #race.cruise #kind{border-color:#ffdd91;box-shadow:inset 0 0 14px #ffbc464a}
 @media(orientation:portrait){#race.cruise .tools{gap:3px}}
+#overlay.finished{background:#01091a55;backdrop-filter:none;overflow:hidden;--win:#54ffd0;--glint:#c2fff0}
+.sliding #overlay.finished{--win:#ff56ed;--glint:#ffd4fd}
+.finished .sheet{display:none}
+#victory{position:relative;width:min(82vw,136dvh,950px);container-type:inline-size;isolation:isolate}
+.finishPanel{--edge:polygon(5% 0,98% 0,100% 4%,96% 94%,92% 100%,2% 100%,0 96%,3% 5%);position:relative;isolation:isolate;clip-path:var(--edge);background:var(--win);padding:4cqw 9cqw;color:white;animation:winIn .32s both;font:italic 900 3cqw/1.12 Arial,sans-serif;text-align:left}
+.finishPanel:before{content:'';position:absolute;inset:1.5px;clip-path:var(--edge);background:linear-gradient(118deg,#112335fa,#06101cfa 55%,#1c1936fa);z-index:-1}
+.finishPanel:after{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(115deg,transparent 35%,#ffffff0c 42%,#ffffff68 49%,#ffffff1a 52%,transparent 62%);animation:winScan .65s .3s both}
+.finishPanel .finishTitle{font-size:6.6cqw;border-bottom:1px solid #ffffff66;padding-bottom:1.5cqw;white-space:nowrap}
+.finishPanel .finishTitle:after{content:'';float:right;width:9cqw;height:3cqw;transform:skew(-24deg);background:repeating-conic-gradient(var(--win) 0 25%,transparent 0 50%) 0 0/3cqw 3cqw}
+.finishPanel .finishTitle i{font-size:4.5cqw;color:var(--win)}
+.finishBody{display:flex;align-items:center;justify-content:space-between;padding:2.5cqw 0;white-space:nowrap}
+#badge{background:var(--win);display:inline-block;transform:skew(-17deg);padding:.35cqw 2cqw;font:900 2.6cqw Arial;color:#061522;margin:0 0 1cqw 1cqw;box-shadow:0 0 1.8cqw #ffffff35}
+#score37{font:italic 1000 12cqw/1 Arial;letter-spacing:-.065em;font-variant-numeric:tabular-nums}
+.medal{width:28%;border-left:1px solid #ffffffad;text-align:center;transform:skew(-10deg);font-size:2.1cqw}
+.medal strong{display:block;font:1000 21cqw/.84 Arial;transform:scaleX(1.15);background:linear-gradient(150deg,#677081 18%,white 38%,#9196a1 52%,white 63%,#8e95a2 81%);background-clip:text;-webkit-background-clip:text;color:transparent;filter:drop-shadow(0 .35cqw var(--win)) drop-shadow(0 0 .6cqw var(--win));animation:medalIn .48s .8s both}
+#summary37{border-block:1px solid #ffffff55;padding:1cqw 0;font-size:2.95cqw;text-align:center;white-space:nowrap}
+.finishPanel .finishActions{display:flex;gap:3cqw;padding:3cqw 1cqw 0}
+#race .finishPanel .finishActions button{flex:1;transform:skew(-13deg);font:900 3.2cqw Arial;padding:1.35cqw 0;border:1.5px solid var(--win);border-radius:0;color:white;background:#091926}
+#race .finishPanel .finishActions #again37{color:#06101b;background:linear-gradient(125deg,var(--glint),var(--win) 60%)}
+#race .finishPanel .finishActions button:active{transform:skew(-13deg) scale(.95)}
+#lobby37 svg{width:3.4cqw;fill:currentColor;vertical-align:middle;margin-right:1.6cqw}
+.burst{position:absolute;inset:0;pointer-events:none}
+.burst i{position:absolute;width:1.6cqw;height:.7cqw;background:var(--win);animation:scatter 1.43s both}
+.burst i:nth-child(3n){background:white;width:.8cqw}
+.burst i:nth-child(4n){clip-path:polygon(0 0,100% 50%,0 100%);height:1.5cqw}
+@keyframes scatter{0%{opacity:0;transform:translate(0) rotate(0)}10%{opacity:1}40%{transform:translate(calc(.68 * var(--x)),var(--y)) rotate(240deg);opacity:1}100%{transform:translate(var(--x),40vh) rotate(610deg);opacity:0}}
+@keyframes winIn{0%{opacity:0;transform:scale(.8)}75%{transform:scale(1.025)}100%{opacity:1;transform:scale(1)}}
+@keyframes winScan{from{transform:translateX(-82%)}to{transform:translateX(84%)}}
+@keyframes medalIn{0%{opacity:0;transform:scale(1.6)}70%{transform:scale(.96)}100%{opacity:1;transform:scaleX(1.15)}}
+@media(orientation:portrait){#victory{width:96vw}.finishPanel{padding:8cqw 7cqw}.finishBody{padding:6cqw 0}#summary37{font-size:3.6cqw;padding:3cqw 0}#race .finishPanel .finishActions button{font-size:4cqw;min-height:44px}.finishPanel .finishActions{padding-top:6cqw}}
+@media(prefers-reduced-motion:reduce){.finishPanel,.medal strong{animation:none}.finishPanel:after{display:none}}

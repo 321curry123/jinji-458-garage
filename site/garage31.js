@@ -3842,7 +3842,7 @@ void main() {
  ['Ferrari <span>SF90</span> Spider','spider',4.66,'珍珠白 · 双座敞篷'],
  ['Lamborghini <span>Huracán</span>','huracan',4.59,'竞速黄 · 双门跑车'],
  ['Lamborghini <span>Urus</span>','urus',4.88,'白色车漆 · 亮黑外饰 · 黑紫座舱'],
- ['Mazda <span>RX-7</span> FD','rx7',4.29,'银雾紫 · 双转子 · FD3S']
+ ['Mazda <span>RX-7</span> FD','rx7',4.29,'深梅紫 · 双转子 · FD3S']
 ];
 const sceneLocations=[['金鸡湖全景','SUZHOU'],['维多利亚港','HONG KONG'],['上海白玉兰','SHANGHAI']];
 async function j_(){let s=new ca({antialias:!0,alpha:!0});s.outputColorSpace=dt,s.toneMapping=yo,s.toneMappingExposure=1.15;const touch=matchMedia('(pointer:coarse)').matches||(globalThis.navigator?.maxTouchPoints||0)>1;
@@ -5299,8 +5299,9 @@ let activeCar=0,serial=0;
 const lacquer={value:_r(-1,0,0)},choices=[0,3,1,3,4],factory=choices.slice();
 function setPaint(id){
  choices[activeCar]=id;
+ if(activeCar===2)Ot('car-info').textContent=document.querySelector('[data-paint="'+id+'"]').title+' · 双门跑车 · 拆解为结构示意';
  if(activeCar===4)Ot('car-info').textContent=document.querySelector('[data-paint="'+id+'"]').title+' · 双转子 · FD3S · 拆解为结构示意';
- const colors=activeCar===4?[[.741,.137,.188],[.09,.098,.122],[.149,.482,.459],[.96,.98,1],[.71,.686,.78]]:[[.97,.055,.07],[1,.72,.04],[.1,.47,1],[.96,.98,1],[.155,.18,.22]]
+ const colors=activeCar===4?[[.741,.137,.188],[.09,.098,.122],[.149,.482,.459],[.96,.98,1],[.318,.235,.345]]:activeCar===2?[[.514,.871,.098],[1,.769,0],[1,.384,0],[0,.651,.871],[.125,.129,.153]]:[[.97,.055,.07],[1,.72,.04],[.1,.47,1],[.96,.98,1],[.155,.18,.22]]
  if(activeCar!==4&&id===factory[activeCar])lacquer.value.set(-1,0,0);else lacquer.value.set(...colors[id])
  document.querySelectorAll('[data-paint]').forEach((b,j)=>b.setAttribute('aria-pressed',String(j===id)))
  lastFrame=''
@@ -5626,7 +5627,7 @@ async function changeCar(id){
  xl[1].detail=id?'外壳上移，车门向两侧展开，可查看独立座舱。':'前盖与后舱盖升起，左右车门移开，露出座舱和车身内衬。';
  xl[3].detail=['中置 V8 升起，底架下移。旋转查看进排气管、弹簧和控制臂。','中置 V8 向后展开，前轴展示双电机。','中置 V10 向后展开，可查看双排气缸与排气歧管。','前置 V8 向前展开，可查看四门座舱、传动轴与悬架。','前置双转子向前展开，可查看转子壳体与传动轴。'][id]+(id?' 底盘与动力为结构示意。':'');
  Xu(0);
- if(id!==4)Ot('car-info').textContent=(detail||'经典红 · 中置 V8')+' · 拆解为结构示意';
+ if(id!==4&&id!==2)Ot('car-info').textContent=(detail||'经典红 · 中置 V8')+' · 拆解为结构示意';
 
  hint.textContent='点击车门或车灯 · 拖动旋转';
  switches.forEach((el,idx)=>el.setAttribute('aria-pressed',String(idx===id)));
@@ -6090,9 +6091,9 @@ w.traverseVisible(m=>{
  copy.applyMatrix4(m.matrixWorld);copy.renderOrder=m.renderOrder;garageCar.add(copy)
 });
 const launch=Ot('goRace');Ot('challenge').disabled=false;
-let rxRace
-function buildMazda(){
- const shell=loaded.get(4),out=new bt()
+const raceCars=new Map()
+function buildDriver(id){
+ const shell=loaded.get(id),out=new bt()
  setDoor(0,true);shell.userData.explode(0,0,0,0)
  shell.updateWorldMatrix(true,true)
  const inverse=w.matrixWorld.clone().invert()
@@ -6135,7 +6136,7 @@ function buildMazda(){
 }
 launch.disabled=false;
 launch.onclick=async()=>{
- if(racing||launch.disabled||Ot('challenge').disabled||![0,4].includes(activeCar)||!['0','4'].includes(Ot('modes').dataset.driver))return;
+ if(racing||launch.disabled||Ot('challenge').disabled||![0,2,4].includes(activeCar)||!['0','2','4'].includes(Ot('modes').dataset.driver))return;
  launch.disabled=true;Ot('modes').classList.add('entering');
  try{
   if(run)finishDrift();stopAudio();
@@ -6145,15 +6146,15 @@ launch.onclick=async()=>{
    await changeCar(driver)
    if(activeCar!==driver){Ot('rule').textContent='车辆加载失败，请重试';launch.disabled=false;return}
   }
-  if(driver===4&&!rxRace)rxRace=buildMazda()
+  if(driver&&!raceCars.has(driver))raceCars.set(driver,buildDriver(driver))
   if(!raceModule){
    launch.textContent='载入赛道 …';
-   const {createRace}=await import('./race.js?v=36');
+   const {createRace}=await import('./race.js?v=38');
    raceModule=createRace({s,car:garageCar,waterfront,eastbank,shadow:d,phone,budget:pixelBudget,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
     setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;lastFrame='';q();launch.disabled=false;Ot('challenge').focus({preventScroll:true})
    }})
   }
-  Ot('modes').close();n.enabled=false;racing=raceModule;racing.start(Ot('modes').dataset.choice,driver===4?rxRace:null)
+  Ot('modes').close();n.enabled=false;racing=raceModule;racing.start(Ot('modes').dataset.choice,raceCars.get(driver),driver)
  }catch(err){console.error(err);Ot('modes').close();setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;Ot('race').hidden=true;document.body.classList.remove('driving');q();launch.disabled=false;Ot('hint').textContent='赛道加载失败，请重试'}
  finally{Ot('modes').classList.remove('entering');launch.textContent='进入赛道　❯❯'}
 };

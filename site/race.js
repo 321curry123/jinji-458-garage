@@ -29,14 +29,14 @@ function course(drift){
   return {x:a.x+(b.x-a.x)*f+x*Math.cos(h),y,z:a.z+(b.z-a.z)*f+x*Math.sin(h),h,k:a.k+(b.k-a.k)*f}
  }}
 }
-const fmt=v=>v==null?'--:--.--':[Math.floor(v/60),Math.floor(v%60),Math.floor(v*100)%100].map(n=>String(n).padStart(2,'0')).join(':').replace(/:(\d\d)$/,'.$1')
+const fmt=v=>v==null?'--:--.--':[Math.floor(v/60),Math.floor(v%60),Math.floor(v*100+1e-8)%100].map(n=>String(n).padStart(2,'0')).join(':').replace(/:(\d\d)$/,'.$1')
 export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,cam,group,mesh,plane,material,shader,texture,light,hemi,vec,exit}){
  const $=id=>document.getElementById(id),root=$('race'),hud=$('hud'),overlay=$('overlay'),world=new scene(),camera=new cam(53,1,.08,350)
  let p,L,sample,check,road,entryGate,finishLine,trackGroup,loadedMode,loops,gates
  let free=false,mazda=false,wide=false,zoom=0
  const accent={value:0},cruise={value:0},pulse={value:0},motion=matchMedia('(prefers-reduced-motion: reduce)')
  $('pov').onclick=()=>{wide=!wide;$('pov').setAttribute('aria-pressed',String(wide))}
- let rxModel
+ let rxModel,bull=false
 
  function prepare(drift){
   if(loadedMode===drift)return
@@ -89,14 +89,15 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
   for(const x of [-8,8]){let v=sample(d,0,x);pos.push(v.x,0,v.z);uv.push(x,d)}
   if(i){let a=i*2;idx.push(a-2,a-1,a,a,a-1,a+1)}
  }
- road=new mesh(geo(pos,uv,idx),new shader({side:2,uniforms:{drift:accent,cruise,span:{value:L/4},lane:{value:0}},
+ road=new mesh(geo(pos,uv,idx),new shader({side:2,uniforms:{drift:accent,cruise,span:{value:L/4},pace:{value:0},lane:{value:0}},
  vertexShader:`varying vec2 v;varying float dep;void main(){v=uv;vec4 m=modelViewMatrix*vec4(position,1.);dep=-m.z;gl_Position=projectionMatrix*m;}`,
- fragmentShader:`varying vec2 v;varying float dep;uniform float span,lane,drift,cruise;
+ fragmentShader:`varying vec2 v;varying float dep;uniform float span,lane,drift,cruise,pace;
  float hash(vec2 p){vec3 a=fract(p.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.x+a.y)*a.z);}
  void main(){
  float x=v.x,y=v.y,r=abs(x),aa=clamp(fwidth(x)+.01,.01,.26);
  float noise=hash(floor(v*vec2(34.,82.)))-.5;
  float ripple=hash(floor(v*vec2(2.,39.)))-.5;
+ ripple*=1.-pace*.56;
  float wet=x+noise*.26+ripple*.13+sin(y*4.)*.032;
  float n=noise*.06+.05*sin(33.*x+noise);
  vec3 c=vec3(.105,.142,.204)+noise*.065;
@@ -128,6 +129,7 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
  }
  if(cruise>.5)c+=vec3(.88,.46,.11)*spread*(.21+lamp)*exp(-abs(abs(wet)-5.65)*1.35);
  if(drift+cruise<.5&&y>3.&&y<4.6)c=vec3(.09+.69*mod(floor(x*2.5)+floor((y-3.)*2.5),2.));
+ c+=pace*vec3(.14,.18,.22)*pool*smoothstep(3.,7.,r)*(1.-smoothstep(5.,27.,dep));
  gl_FragColor=vec4(mix(c,vec3(.19,.28,.36),smoothstep(55.,200.,dep)),1.);
  }`}))
  trackGroup.add(road)
@@ -283,6 +285,7 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
   if(!drifting&&!free)check.forEach((d,i)=>{let a=sample(d);ctx.fillStyle=i<cp?'#44ffdc':'#bd76ff';ctx.beginPath();ctx.arc(a.x,a.z,21,0,tau);ctx.fill()})
   const v=sample(dist);ctx.translate(v.x,v.z);ctx.rotate(v.h);ctx.beginPath();ctx.moveTo(0,-38);ctx.lineTo(28,30);ctx.lineTo(0,19);ctx.lineTo(-28,30);ctx.closePath();ctx.strokeStyle='#002b36';ctx.stroke();ctx.fillStyle='#45ffe2';ctx.fill();ctx.restore()
  }
+ let wind
  let open=false,paused=false,done,dist,x,vel,dx,cp,elapsed,prev,steer,slip,best,flash,until,clock,muted=false,ac,gain,osc
  const held=new Map(),buttons=[...hud.querySelectorAll('[data-btn]')],down=k=>{for(const v of held.values())if(v===k)return true;return false}
  let drifting,total,chain,combo,angle,grace,streak,peak,topChain,lapSplits,recordSplits,difference,wall,camSlip,skid
@@ -342,7 +345,9 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
   for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
   const src=ac.createBufferSource(),filter=ac.createBiquadFilter()
   src.buffer=buf;src.loop=true;filter.type='bandpass';filter.frequency.value=1700;filter.Q.value=2
-  skid=ac.createGain();skid.gain.value=0;src.connect(filter);filter.connect(skid);skid.connect(ac.destination);src.start()
+  skid=ac.createGain();skid.gain.value=0;src.connect(filter);
+  const air=ac.createBiquadFilter();air.type='lowpass';air.frequency.value=670
+  wind=ac.createGain();wind.gain.value=0;src.connect(air);air.connect(wind);wind.connect(ac.destination);filter.connect(skid);skid.connect(ac.destination);src.start()
  }
  function bank(){
   const pts=Math.round(chain)
@@ -350,15 +355,32 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
   if(pts){flash='+'+pts+'　已入账';until=clock+.85}
   chain=grace=streak=0;combo=1
  }
+ // Speeds in km/h, net full-throttle acceleration in m/s².
+ const ferrari={gears:[74,112,154,198,245,285,325],pull:[9.8,9.25,7.4,4.6,2.85,1.88,1.13,.45]}
+ const v10={gears:[78,116,158,202,248,289,325],pull:[10.7,9.8,7.55,4.58,2.75,1.81,1.14,.46]}
+ const rotary={gears:[63,107,155,204,250],pull:[5.15,7.12,4.8,2.62,1.39,.42]}
+ let drive=ferrari,gear=1,cut=0,baseFov=49,rush=0
+ function accelerate(dt,gas,brake,loss){
+  const speed=vel*3.6,g=drive.gears,a=drive.pull
+  cut=Math.max(0,cut-dt)
+  if(gear<g.length&&speed>=g[gear-1]){
+   gear++;cut=mazda?.14:.08
+  }else if(gear>1&&speed<g[gear-2]-11){gear--;cut=0}
+  const i=Math.min(a.length-2,Math.floor(speed/50))
+  const force=a[i]+(a[i+1]-a[i])*(speed/50-i)
+  const thrust=brake?-18:gas?force*(cut>0?.22:1):-1.65-.00095*vel*vel
+  vel=clamp(vel+dt*(thrust-loss),0,g[g.length-1]/3.6)
+ }
  function slidePhysics(dt,gas,brake,curve){
   const latch=down('slide')&&vel>(mazda?6.5:8)
   const target=latch?clamp(steer*(mazda?1.08:.92)+clamp(curve*vel,-1,1)*.32+slip*.39,-1,1):steer*Math.min(.55,vel*.011+Math.abs(curve)*5)
   slip+=(target-slip)*(1-Math.exp(-dt*(latch?(mazda?5.6:4.6):(mazda?2.15:2.55))))
   const load=Math.abs(slip)
-  vel=clamp(vel+dt*((brake?-22:gas?(mazda?12.1:13.4):-2.6)-(free?.0031:.006)*vel*vel-load*5-(latch?2.4:0)),0,70)
+  if(free)accelerate(dt,gas,brake,load*5+(latch?2.4:0))
+  else vel=clamp(vel+dt*((brake?-22:gas?(mazda?12.1:bull?13.8:13.4):-2.6)-.006*vel*vel-load*5-(latch?2.4:0)),0,70)
   const side=steer*Math.min(11,vel*.54)*(1-load*.55)-clamp(curve*vel*vel*.129,-8,8)+slip*1.35
   dx+=(side-dx)*(1-Math.exp(-dt*(5.2-3.45*load)))
-  angle=load*(mazda?44:39);if(free)return;wall=Math.max(0,wall-dt)
+  angle=load*(mazda?44:bull?37:39);if(free)return;wall=Math.max(0,wall-dt)
   if(angle>12&&vel>9&&wall===0){
    streak+=dt;grace=1.35;combo=Math.min(5,1+Math.floor(streak/.75)*.5)
    chain+=dt*(angle-8)*vel*.52*combo;peak=Math.max(peak,combo)
@@ -388,7 +410,7 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
    ac.resume().catch(()=>{})
   }catch{}
  }
- function quiet(){if(skid)skid.gain.setTargetAtTime(0,ac.currentTime,.015);if(gain)gain.gain.setTargetAtTime(0,ac.currentTime,.015)}
+ function quiet(){if(wind)wind.gain.setTargetAtTime(0,ac.currentTime,.015);if(skid)skid.gain.setTargetAtTime(0,ac.currentTime,.015);if(gain)gain.gain.setTargetAtTime(0,ac.currentTime,.015)}
  $('mute').onclick=()=>{muted=!muted;document.body.dataset.mute=muted?'1':'0';$('mute').textContent=muted?'×':'♫';if(muted)quiet();else audio()}
  const page=$('overlay')
  function modal(title,stats){
@@ -401,41 +423,90 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
  }
  function resume(){paused=false;page.hidden=true;hud.hidden=false;prev=performance.now();audio()}
  function restart(){
+  resetResult()
+  drive=mazda?rotary:bull?v10:ferrari;gear=1;cut=rush=0
   loops=0;resetFX();total=chain=angle=grace=streak=topChain=wall=camSlip=0;combo=peak=1;lapSplits=[];difference=null
   dist=x=vel=dx=cp=elapsed=steer=slip=until=0;clock=free?0:-3;done=false;flash='';clear();resume();prev=0
  }
+ const victory=$('victory'),burst=victory.querySelector('.burst')
+ let countFrame,clearBurst
+ function resetResult(){
+  cancelAnimationFrame(countFrame);clearTimeout(clearBurst);burst.replaceChildren()
+  victory.hidden=true;page.classList.remove('finished')
+ }
+ $('again37').onclick=restart
+ $('lobby37').onclick=()=>$('back').click()
+ function celebrate(pb){
+  quiet();clear();hud.hidden=true;page.hidden=false;page.classList.add('finished');victory.hidden=false
+  const score=$('score37'),value=drifting?total:elapsed
+  const par=mazda?45:40
+  $('grade').textContent=drifting?(total>=20000?'S':total>=10000?'A':total>=3500?'B':'C'):(elapsed<=par?'S':elapsed<=par+10?'A':elapsed<=par+25?'B':'C')
+  $('badge').textContent=pb?'NEW RECORD　///':drifting?'DRIFT　///':'TIME ATTACK　///'
+  $('pts').hidden=!drifting
+  $('summary37').textContent=drifting?'最高连击　×'+peak.toFixed(1)+'　 /　 最佳漂移　'+topChain.toLocaleString('en-US'):'检查点　3/3　 /　 个人最佳　'+fmt(best)
+  $('again37').focus({preventScroll:true})
+  const display=v=>score.textContent=drifting?Math.round(v).toLocaleString('en-US'):fmt(v)
+  display(value)
+  if(!muted&&ac&&gain){
+   for(const [i,hz] of [523,659,784,1047].entries()){
+    const o=ac.createOscillator(),g=ac.createGain(),t=ac.currentTime+i*.095
+    o.frequency.value=hz;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.055,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.32)
+    o.connect(g);g.connect(ac.destination);o.start(t);o.stop(t+.33)
+   }
+  }
+  if(motion.matches)return
+  const start=performance.now()+400
+  function count(now){
+   const t=clamp((now-start)/700,0,1)
+   display(value*(1-(1-t)**3))
+   if(t<1)countFrame=requestAnimationFrame(count)
+  }
+  count(performance.now())
+  for(let i=0;i<(phone?20:28);i++){
+   const bit=document.createElement('i'),side=i%2?1:-1
+   bit.style.cssText='left:'+(side<0?4:96)+'%;top:'+(36+Math.random()*30)+'%;--x:'+side*(6+Math.random()*12)+'vw;--y:-'+(12+Math.random()*30)+'vh;animation-delay:'+(.2+Math.random()*.16)+'s'
+   burst.append(bit)
+  }
+  clearBurst=setTimeout(()=>burst.replaceChildren(),1850)
+ }
+
  function finish(){
   done=true
   if(drifting){
    bank()
    const pb=total>0&&(best==null||total>best)
    if(pb){best=total;try{localStorage.setItem(storage,String(best))}catch{}}
-   modal(pb?'漂移新纪录！':'漂移完成','总分　'+total+'　 /　最佳　'+(best||0)+'\n最高连漂　'+topChain+'　 ·　 倍率 ×'+peak.toFixed(1)+'\n90 秒　 ·　 '+loops+' 圈　 ·　 '+((loops*L+dist)/1000).toFixed(2)+' km');return
+   celebrate(pb);return
   }
   const pb=best==null||elapsed<best
   if(pb){best=elapsed;recordSplits=lapSplits;try{localStorage.setItem(storage+'.cp',JSON.stringify(lapSplits));localStorage.setItem(storage,String(best))}catch{}}
-  modal(pb?'新纪录！':'完成挑战','本圈　'+fmt(elapsed)+'　 /　最佳　'+fmt(best)+'\n3 / 3 检查点　 ·　 '+(L/1000).toFixed(2)+' km')
+   celebrate(pb);return
  }
  $('hold').onclick=pause;$('resume').onclick=resume;$('retry').onclick=restart
- $('back').onclick=()=>{open=false;clear();quiet();root.hidden=true;document.body.classList.remove('driving');document.querySelector('main').inert=false;exit()}
+ $('back').onclick=()=>{resetResult();open=false;clear();quiet();root.hidden=true;document.body.classList.remove('driving');document.querySelector('main').inert=false;exit()}
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});window.addEventListener('blur',pause)
  function size(){
   if(!open)return
   const W=root.clientWidth,H=root.clientHeight
-  camera.aspect=W/H;camera.fov=Math.max(49,Math.atan(.67/camera.aspect)*360/Math.PI);camera.updateProjectionMatrix()
+  camera.aspect=W/H;camera.fov=baseFov=Math.max(49,Math.atan(.67/camera.aspect)*360/Math.PI);camera.updateProjectionMatrix()
   sky.material.uniforms.aspect.value=Math.min(2,camera.aspect)
   s.setDrawingBufferSize(W,H,Math.min(devicePixelRatio,1.5,Math.sqrt(Math.min(budget,phone?760000:1200000)/(W*H))))
  }
  new ResizeObserver(size).observe(root)
- function start(mode,rx){
-  mazda=!!rx;free=mode==='free';cruise.value=+free
-  if(rx&&!rxModel){rx.rotation.y=-Math.PI/2;racerc.add(rx);rxModel=rx}
-  car.visible=!mazda;if(rxModel)rxModel.visible=mazda
+ function start(mode,rx,id){
+  bull=id===2;mazda=id===4;free=mode==='free';cruise.value=+free
+  if(rxModel!==rx){
+   if(rxModel)racerc.remove(rxModel)
+   if(rx){rx.rotation.y=-Math.PI/2;racerc.add(rx)}
+   rxModel=rx
+  }
+  car.visible=!rx
   root.classList.toggle('cruise',free);wide=false;zoom=0;$('pov').setAttribute('aria-pressed','false')
   $('retry').textContent=free?'回到起点':'重新挑战'
-  root.querySelector('.sheet small').textContent='JINJI LAKE　 /　 '+(mazda?'RX-7 FD':'458 ITALIA')
+  root.querySelector('.sheet small').textContent='JINJI LAKE　 /　 '+(mazda?'RX-7 FD':bull?'HURACÁN':'458 ITALIA')
 
   drifting=mode==='drift';storage=drifting?'jinji.458.drift90.1':'jinji.458.tt.1'
+  if(bull)storage=storage.replace('.458.','.huracan.')
   if(mazda)storage=storage.replace('.458.','.rx7.')
   root.classList.toggle('sliding',drifting)
   $('kind').textContent=free?'自由驾驶　 FREE DRIVE':drifting?'漂移挑战　 DRIFT':'计时挑战　 TIME ATTACK'
@@ -450,12 +521,13 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
   if(clock<0)return
   dt=Math.min(dt,clock,drifting?90-elapsed:Infinity)
   const gas=down('gas'),brake=down('brake'),turn=+down('right')-down('left'),curve=sample(dist).k
-  steer+=(turn-steer)*(1-Math.exp(-(mazda?11:9)*dt))
+  const stability=drifting?0:clamp((vel-42)/36,0,1)
+  steer+=(turn*(1-.14*stability)-steer)*(1-Math.exp(-(mazda?11:bull?9.8:9)*dt))
   if(drifting||free)slidePhysics(dt,gas,brake,curve)
   else{
   slip+=((down('slide')&&vel>9?steer*.36:0)-slip)*(1-Math.exp(-5*dt))
-  vel=clamp(vel+dt*((brake?-23:gas?(mazda?10.8:12.4):-2.6)-.0024*vel*vel-5*Math.abs(slip)),0,70)
-  const side=steer*Math.min(14,vel*.63)-curve*vel*vel*.167+slip*2
+  accelerate(dt,gas,brake,5*Math.abs(slip))
+  const side=steer*Math.min(14,vel*.63)-clamp(curve*vel*vel*.167,-10,10)+slip*2
   dx+=(side-dx)*(1-Math.exp(-dt*(8-2*Math.abs(slip))))
   }
   x+=dx*dt
@@ -489,7 +561,14 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
   for(let r=delta;r>0&&!done;r-=1/90)update(Math.min(r,1/90))
   zoom+=((wide?1:0)-zoom)*(1-Math.exp(-delta*5))
   camSlip+=((drifting||free?slip:0)-camSlip)*(1-Math.exp(-delta*4))
-  const a=sample(dist,0,x),camPos=sample(dist-(drifting?5.81:5.45)-vel*.009-zoom*2.65,(drifting?1.64:1.5)+zoom*1.63,x*.87-camSlip*1.24),aim=sample(dist+8,.6,x*.82+camSlip*2.6)
+  const fast=clamp((vel-48)/24,0,1),pace=clamp(vel/90,0,1)
+  const target=motion.matches||drifting?0:Math.min(1,pace*.67+fast*fast*(3-2*fast)*.33)
+  rush+=(target-rush)*(1-Math.exp(-delta*4))
+  const fov=baseFov+Math.min(9,Math.max(0,100-baseFov))*rush
+  if(Math.abs(fov-camera.fov)>.035){camera.fov=fov;camera.updateProjectionMatrix()}
+  road.material.uniforms.pace.value=rush
+  const kick=motion.matches?0:cut*.53
+  const a=sample(dist,0,x),camPos=sample(dist-(drifting?5.81:5.45)-vel*.009-zoom*2.65-rush*.36+kick,(drifting?1.64:1.5)+zoom*1.63,x*.87-camSlip*1.24),aim=sample(dist+8,.6,x*.82+camSlip*2.6)
   racerc.position.set(a.x,0,a.z);racerc.rotation.y=-a.h-steer*.115-slip*(drifting||free?(mazda?.84:.76):.26)
   camera.position.set(camPos.x,camPos.y,camPos.z);camera.lookAt(aim.x,aim.y,aim.z)
   sky.material.uniforms.bearing.value=a.h-p[0].h+camSlip*.18
@@ -499,9 +578,11 @@ export function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,
   pulse.value=motion.matches?-1:tau*(clock+4)/(drifting?2.15:2.45)
   if(!drifting){entryGate.visible=!free&&dist<48;finishLine.visible=!free&&cp===3;}s.render(world,camera)
   if(delta===0)prev=performance.now()
-  const gear=Math.min(6,1+Math.floor(vel/12)),rpm=vel%12/12
-  if(ac&&gain&&!muted&&!done){gain.gain.setTargetAtTime(down('gas')?.064:.031,ac.currentTime,.07);osc.frequency.setTargetAtTime((mazda?82:54)+rpm*(mazda?138:94)+vel,ac.currentTime,.06)}
-  $('speed').textContent=String(Math.round(vel*3.6)).padStart(3,'0');$('gear').textContent=gear
+  const shown=drifting?1+Math.floor(vel/12):gear
+  const rpm=drifting?vel%12/12:clamp(vel*3.6/drive.gears[gear-1],0,1)
+  if(wind&&!muted&&!done)wind.gain.setTargetAtTime(.13*pace*pace,ac.currentTime,.18)
+  if(ac&&gain&&!muted&&!done){gain.gain.setTargetAtTime(cut>0?.025:down('gas')?.064:.031,ac.currentTime,.07);osc.frequency.setTargetAtTime((mazda?82:bull?68:54)+rpm*(mazda?138:bull?118:94)+vel,ac.currentTime,.06)}
+  $('speed').textContent=String(Math.round(vel*3.6)).padStart(3,'0');$('gear').textContent=shown
   $('rpm').style.transform='scaleX('+(.2+rpm*.8)+')'
   if(free){
    $('notice').classList.remove('count')

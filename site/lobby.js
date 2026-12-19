@@ -2,13 +2,14 @@
 const $=id=>document.getElementById(id),panel=document.querySelector('.panel'),body=document.body
 for(const id of ['lamps','cabin','engine','drift'])$('parts').before($(id))
 const regular=[['经典红','#ef2631'],['竞速黄','#ffc513'],['海蓝','#388bea'],['珍珠白','#f4f7fd'],['石墨灰','#49505c']]
-const mazda=[['复古红','#bd2330'],['亮黑','#17191f'],['翡翠青','#267b75'],regular[3],['银雾紫','#b5afc7']]
+const mazda=[['复古红','#bd2330'],['亮黑','#17191f'],['翡翠青','#267b75'],regular[3],['深梅紫','#513c58']]
+const lambo=[['螳螂绿','#83de19'],['珍珠黄','#ffc400'],['极光橙','#ff6200'],['天琴蓝','#00a6de'],['金属黑','#202127']]
 const dots=regular.map((_,i)=>{
  const b=document.createElement('button');b.dataset.paint=i;b.setAttribute('aria-pressed',String(!i));$('colors').append(b);return b
 })
 const start=$('challenge'),tip=document.createElement('div')
 tip.id='driveTip';tip.hidden=true;tip.setAttribute('role','tooltip')
-tip.textContent='该车型暂未开放驾驶，请选择 458 或 RX-7'
+tip.textContent='该车型暂未开放驾驶，请选择 458、小牛或 RX-7'
 body.append(tip)
 let timer
 function hide(){clearTimeout(timer);tip.hidden=true}
@@ -27,12 +28,12 @@ window.addEventListener('resize',hide)
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()})
 window.syncGarage=id=>{
  hide()
- const locked=id!==0&&id!==4
+ const locked=![0,2,4].includes(id)
  start.setAttribute('aria-disabled',String(locked))
  if(locked)start.setAttribute('aria-describedby',tip.id)
  else start.removeAttribute('aria-describedby')
  dots.forEach((b,i)=>{
-  const [name,color]=(id===4?mazda:regular)[i]
+  const [name,color]=(id===4?mazda:id===2?lambo:regular)[i]
   b.title=name;b.setAttribute('aria-label',name);b.style.background=color
  })
 }

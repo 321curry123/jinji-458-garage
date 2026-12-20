@@ -1,0 +1,7 @@
+# 湖滨行道树
+
+[透明树木贴图](site/trees.png) 使用内置 imagegen 工具生成。左侧是香樟，右侧是银杏。赛道按层次、距离、光照和风向渲染两种树冠。
+
+## 生成提示词
+
+> Create a photorealistic game asset texture atlas with a TRANSPARENT BACKGROUND and sharp detailed alpha cutouts of TWO mature Chinese lakeside deciduous trees. Wide 2:1 landscape image split into two equal invisible square cells, each with ONE tree centered at respectively 25% and 75% width. Left: an expansive mature Chinese camphor tree with distinct graceful windswept, slightly asymmetric branching and a wide spreading green canopy with small openings through the leaves. Right: an elegant upright lakeside ginkgo tree with shimmering amber-gold autumn foliage. Both about the same height, from exact bottom of exposed trunk to top. Each independent isolated whole tree is fully visible, no cropping, staggered fine detail leaves with air between branches, no overlaps, a transparent gap between both silhouettes. Leave 3% transparent gutter on each side of each cell. No shadows on ground, no dirt, no roots, no grass, no ground. Nothing other than the two trees. Camera front orthographic, like an expertly isolated botanical photography cutout, high-end photorealistic assets, natural dark cool shade with soft warm late sunset evening rim light against the edges and fine tips of the leaves. Earthy textured trunk visible, deep shadow, darker rich greens on the left tree, ochre/copper gold foliage on the right tree, crisp clusters and fine individual leaves, no painterly or illustrated look. NO words, NO logos, NO framing, NO dividers.

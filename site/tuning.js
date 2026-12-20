@@ -1,12 +1,24 @@
-import {cars, sliders, settings, isTuned} from './drivetrain.mjs'
+import {cars, sliders, settings, isTuned, nitroLimit} from './drivetrain.mjs?v=44'
+import {sprint} from './sprint.mjs?v=44'
 
 const cache = new Map()
-const storageKey = id => 'jinji.tuning.v1.' + id
+const storageKey = id => 'jinji.tuning.v2.' + id
+const migrated = new Set()
 
 export function readTune(id) {
   if (!cache.has(id)) {
     let saved
-    try { saved = JSON.parse(localStorage.getItem(storageKey(id))) } catch {}
+    try {
+      saved = JSON.parse(localStorage.getItem(storageKey(id)))
+      if (!saved) {
+        const legacy = JSON.parse(localStorage.getItem('jinji.tuning.v1.' + id))
+        if (legacy) {
+          saved = settings(id, {...legacy, nitro:true})
+          if (!legacy.nitro) migrated.add(id)
+          localStorage.setItem(storageKey(id), JSON.stringify(saved))
+        }
+      }
+    } catch {}
     cache.set(id, settings(id, saved))
   }
   return cache.get(id)
@@ -22,9 +34,30 @@ function summary() {
   const id = Number(menu.dataset.driver)
   if (!cars[id]) return
   const tuned = isTuned(id, readTune(id))
+  menu.dataset.nitro=readTune(id).nitro?'on':'off'
+  menu.dispatchEvent(new Event('tunechange'))
+  $('upgrade').hidden = !migrated.has(id)
   trigger.classList.toggle('custom', tuned)
   $('setupState').textContent = temporary.has(id) ? '仅本页' : tuned ? '已调校' : '原厂'
 }
+
+menu.addEventListener('close', () => migrated.clear())
+let previousRun
+function updateSpeed() {
+  const limit = +form.elements.limit.value
+  $('topSpeed').textContent = '常规上限 ' + limit + ' km/h　·　' +
+    (form.elements.nitro.checked ? '氮气上限 ' + Math.round(nitroLimit(limit)) + ' km/h' : '氮气已关闭')
+  const power=+form.elements.power.value,grip=+form.elements.grip.value
+  const key=[driver,limit,power,grip].join('.')
+  if(key===previousRun)return
+  previousRun=key
+  const {trace,shifts,times}=sprint(driver,{limit,power,grip})
+  const xy=([time,kmh])=>(time*8).toFixed(2)+' '+(59-kmh/400*57).toFixed(2)
+  $('speedPlot').setAttribute('d','M'+trace.map(xy).join('L'))
+  $('changeDots').setAttribute('d',shifts.map(p=>'M'+xy(p)+'h.01').join(''))
+  for(const n of [100,200,400])$('sprint'+n).textContent=times[n]?times[n].toFixed(2)+' s':'—'
+}
+form.addEventListener('input', updateSpeed)
 
 for (const [key, [name, min, max, step, unit]] of Object.entries(sliders)) {
   const label = document.createElement('label')
@@ -52,6 +85,7 @@ function fill(values) {
     if (input.type === 'checkbox') input.checked = value
     else { input.value = value; input.oninput() }
   }
+  updateSpeed()
 }
 
 trigger.onclick = () => {
@@ -72,6 +106,7 @@ form.onsubmit = event => {
   }
   const tune = settings(driver, values)
   cache.set(driver, tune)
+  migrated.delete(driver)
   try {
     localStorage.setItem(storageKey(driver), JSON.stringify(tune))
     temporary.delete(driver)

@@ -3,48 +3,73 @@
 export const STRAIGHT = 3200
 export const LAP = 8000
 export const PORT_LAP = 4200
-// The start is halfway down the quayside. The return leg doubles back
-// through the docks with three tight apexes and a pair of fast sweepers.
+const DRIFT_LAP = 1148.8035672095177
+
+// The first and last three controls are collinear and equally spaced.
+// This joins the long straight with zero curvature at both ends.
+const lakeReturn = [
+  [3070,0],[3200,0],[3330,0],[3460,220],[3390,460],[3160,500],
+  [2900,345],[2850,600],[2750,645],[2610,455],[2500,585],[2370,595],
+  [2220,310],[1990,320],[1890,495],[1780,515],[1725,340],[1580,340],
+  [1420,610],[1280,700],[1175,500],[1065,425],[980,560],[885,570],
+  [810,310],[725,270],[585,475],[485,525],[420,370],[305,390],
+  [170,550],[-35,500],[-180,255],[-140,0],[0,0],[140,0]
+]
+// Quayside straight, double hairpin, tunnel chicane, then a tightening
+// left-right before the bridge. Keep the last 250 m on the bridge straight.
 const portNodes = [
-  [0,0],[435,0],[625,0],[712,152],[610,252],[388,148],[270,230],
-  [399,350],[622,307],[737,377],[753,520],[567,615],[402,500],
-  [312,650],[141,599],[166,410],[36,315],[-50,474],[-165,500],
-  [-235,377],[-100,226],[-200,112],[-160,0]
+  [-250,0],[0,0],[250,0],[460,0],[640,155],[535,302],
+  [330,115],[207,238],[322,399],[467,282],[535,483],[670,430],
+  [714,608],[506,710],[320,455],[225,655],[80,585],[140,370],
+  [-30,295],[-130,552],[-268,558],[-375,415],[-244,278],[-425,210],
+  [-555,135],[-460,0]
 ]
 const driftNodes = [
-  [-143,7],[-107,-63],[-46,-98],[-7,-64],[-35,-21],[10,-7],[68,-86],[125,-92],
-  [162,-45],[146,18],[80,8],[27,79],[-42,89],[-98,48],[-160,80],[-177,36]
+  [-160,0],[-110,-79],[-40,-110],[18,-65],[-33,-11],[25,12],
+  [68,-86],[125,-92],[170,-45],[146,35],[86,-6],[27,107],
+  [-42,103],[-92,30],[-163,85],[-205,35]
 ]
 
-function lakeshore(add) {
-  // Two sweeping right turns connected by a series of increasingly tight
-  // S-bends. Horizontal tangents at every join keep the centreline continuous.
-  const east = 229, west = 172.47718
-  const segment = fn => {
-    for (let i=1; i<=1024; i++) fn(i/1024)
+// Uniform cubic B-splines keep curvature continuous at every knot, including
+// the lap seam. Build an arc-length table before sampling at fixed metres.
+function centreline(nodes, L, lake) {
+  const n=nodes.length, path=[]
+  for(let i=0;i<(lake?n-3:n);i++){
+    const a=nodes[i],b=nodes[(i+1)%n],c=nodes[(i+2)%n],d=nodes[(i+3)%n]
+    for(let j=0;j<256;j++){
+      const t=j/256,t2=t*t,t3=t2*t
+      const coord=k=>((1-t)**3*a[k]+(4-6*t2+3*t3)*b[k]+(1+3*t+3*t2-3*t3)*c[k]+t3*d[k])/6
+      path.push({x:coord(0),z:coord(1)})
+    }
   }
-  add(0,0)
-  add(STRAIGHT,0)
-  segment(t => add(STRAIGHT + east*Math.sin(t*Math.PI), east*(1-Math.cos(t*Math.PI))))
-  // Two technical sections with a faster, wider sweeper between them.
-  const turns = [[STRAIGHT,2*east],[2690,650],[2350,500],[2090,628],[1820,488],
-    [1300,692],[990,541],[760,644],[450,498],[0,2*west]]
-  for (let i=1; i<turns.length; i++) {
-    const [x,z] = turns[i-1], [endX,endZ] = turns[i]
-    segment(t => add(x+(endX-x)*t, z+(endZ-z)*(1-Math.cos(t*Math.PI))/2))
+  path.push(lake?{x:0,z:0}:{...path[0]})
+  function measure(zScale){
+    let length=0
+    for(let i=1;i<path.length;i++){
+      const dx=path[i].x-path[i-1].x,dz=(path[i].z-path[i-1].z)*zScale
+      length+=Math.sqrt(dx*dx+dz*dz)
+    }
+    return length
   }
-  segment(t => add(-west*Math.sin(t*Math.PI), west*(1+Math.cos(t*Math.PI))))
-  return LAP - Math.PI*west
-}
-
-function waterfront(add, count, nodes, scale) {
-  const n = nodes.length
-  for (let i=0; i<=count; i++) {
-    const t=i/count*n, j=Math.floor(t), f=t-j
-    const a=nodes[j%n], b=nodes[(j+1)%n], c=nodes[(j+2)%n]
-    const bez = k => .5*((1-f)**2*(a[k]+b[k])+4*f*(1-f)*b[k]+f*f*(b[k]+c[k]))
-    add(bez(0)*scale,bez(1)*scale)
+  let sx=1,sz=1
+  if(lake){
+    // Fit only the depth of the return leg. The runway must stay 3.2 km.
+    let low=0,high=1
+    for(let i=0;i<32;i++){
+      sz=(low+high)/2
+      if(measure(sz)>L-STRAIGHT)high=sz
+      else low=sz
+    }
+    path.unshift({x:0,z:0})
+  }else sx=sz=L/measure(1)
+  let prev
+  for(const v of path){
+    v.x*=sx
+    v.z*=sz
+    v.d=prev?prev.d+Math.hypot(v.x-prev.x,v.z-prev.z):0
+    prev=v
   }
+  return path
 }
 
 const wrapAngle = a => Math.atan2(Math.sin(a),Math.cos(a))
@@ -53,24 +78,15 @@ export function course(drift=false,route='lake') {
   const port=!drift&&route==='port',lake=!drift&&!port
   const key=drift?'drift':port?'port':'lake'
   if (courses.has(key)) return courses.get(key)
-  const path=[], p=[], count=drift?768:port?3360:4800
-  let length=0
-  function add(x,z) {
-    const prev=path.at(-1)
-    if (prev) length+=Math.hypot(x-prev.x,z-prev.z)
-    path.push({x,z,d:length})
-  }
-  const finalBend = lake ? lakeshore(add) : waterfront(add,port?count*4:count,port?portNodes:driftNodes,port?1:1.23)
-  const L=drift?length:port?PORT_LAP:LAP
-  if(port) {
-    const scale=L/length
-    for(const v of path) {v.x*=scale;v.z*=scale;v.d*=scale}
-  }
-  // Distribute the millimetres of arc-length rounding over the return leg.
+  const L=drift?DRIFT_LAP:port?PORT_LAP:LAP
+  const path=centreline(lake?lakeReturn:port?portNodes:driftNodes,L,lake)
+  // Extra physics samples on the lake keep heading steps below 0.02 rad
+  // without doubling the road mesh, lamp count or scenery batches.
+  const segments=drift?768:port?3360:4800
+  const count=lake?segments*2:segments,p=[]
   let j=1
   for(let i=0;i<count;i++){
-    const d=i*L/count
-    const target=!lake||d<=STRAIGHT?d:STRAIGHT+(d-STRAIGHT)*(length-STRAIGHT)/(L-STRAIGHT)
+    const target=i*L/count
     while(path[j].d<target) j++
     const a=path[j-1],b=path[j],f=(target-a.d)/(b.d-a.d)
     p.push({x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f})
@@ -106,7 +122,17 @@ export function course(drift=false,route='lake') {
     }
     bend.end=i*L/count
   }
-  const result={p,L,sample,finalBend,bends,check:[.25,.5,.75,1].map(f=>f*L),key,
+  // Gentle approaches can start hundreds of metres before a tightening
+  // turn. Count down to its braking reference, not the first trace of yaw.
+  for(const bend of bends){
+    let i=Math.round(bend.start*count/L)
+    while(Math.abs(p[i].k)<bend.k*.45)i++
+    bend.entry=lake&&bend===bends[0]?STRAIGHT:i*L/count
+  }
+  const finalBend=lake?bends.at(-1).start:undefined
+  // Spawn on a clear stretch before the first linked left-right or chicane.
+  const practice=lake?3900:port?1185:undefined
+  const result={p,L,segments,sample,finalBend,practice,bends,check:[.25,.5,.75,1].map(f=>f*L),key,
     title:drift?'滨水赛道':port?'星港码头':'金鸡湖',banner:drift?'WATERFRONT':port?'STAR HARBOR':'JINJI LAKE'}
   courses.set(key,result)
   return result
@@ -127,5 +153,5 @@ export function courseMap(drift,width,height,padding,route='lake') {
     y:height/2+(v.x*s+v.z*c-(top+bottom)/2)*scale,
     h:v.h+angle
   })
-  return {project,points:p.filter((_,i)=>i%(drift?2:8)===0).map(project)}
+  return {project,points:p.filter((_,i)=>i%(drift?2:key==='lake'?16:8)===0).map(project)}
 }

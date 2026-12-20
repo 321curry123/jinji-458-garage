@@ -2,15 +2,16 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23051828'/%3E%3Cpath d='M3 24 8 8h6l5 9 3-9h7l-5 16h-6l-6-9-3 9Z' fill='%2354ffdc'/%3E%3C/svg%3E">
 <link rel="preload" href="cover30.webp" as="image" fetchpriority="high">
-<link rel="preload" href="garage31.js?v=39" as="script">
+<link rel="preload" href="garage31.js?v=44" as="script">
 <link rel="preload" href="italia30.glb" as="fetch" crossorigin>
 <link rel="preload" href="lakeside-30.webp" as="image">
 <link rel="preload" href="eastbank-30.webp" as="image">
 <link rel="preload" href="harbour26.webp" as="image">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="在金鸡湖、维多利亚港和上海白玉兰观景台体验五款车型，旋转、开门、点亮车灯和拆解。">
-<meta name="color-scheme" content="dark"><title>Ferrari 458 Italia · 金鸡湖拆解展厅</title>
+<meta name="description" content="探索五款 3D 车模，驾驶 458 Italia、Huracán 或 RX-7 FD 挑战金鸡湖、星港码头与滨水漂移赛道。">
+<meta name="color-scheme" content="dark"><title>NEON DRIVE · 金鸡湖车库与赛道</title>
 <style>
 :root{color-scheme:dark;--bg:#0a1013;--panel:#10191c;--line:#2b3a3e;--text:#eff5f4;--sub:#a8b9bc;--yellow:#ffd44a;--cyan:#61eee3;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text)}button,input{font:inherit}button{cursor:pointer}button:disabled{opacity:.48;cursor:default}button:focus-visible,input:focus-visible,canvas:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:3px} [hidden]{display:none!important}
@@ -185,8 +186,10 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 .stage-tools button:is(#zoom-in,#zoom-out):hover{background-color:#65cecd44;border-color:#82ffea}
 .stage-tools button:is(#zoom-in,#zoom-out)::before,.stage-tools #zoom-in::after{content:"";position:absolute;inset:0;margin:auto;width:13px;height:2px;background:#f4fffe;border-radius:2px}
 .stage-tools #zoom-in::after{transform:rotate(90deg)}
-</style><link rel="stylesheet" href="race.css?v=39"><link rel="stylesheet" href="lobby.css?v=38"><link rel="stylesheet" href="tuning.css">
-<script type="module" src="tuning.js"></script></head>
+</style><link rel="stylesheet" href="race.css?v=43"><link rel="stylesheet" href="lobby.css?v=41"><link rel="stylesheet" href="tuning.css?v=41">
+<link rel="stylesheet" href="interaction.css?v=43">
+<link rel="stylesheet" href="circuit.css?v=44">
+<script type="module" src="tuning.js?v=44"></script></head>
 <body>
 <header><div><p class="placename">金鸡湖 · 夜间展厅</p><h1>Ferrari <span>458</span> Italia</h1></div><div id="status" class="status" role="status" aria-busy="true">载入 3D</div></header>
 <main class="layout"><div class="brand">NEON DRIVE</div>
@@ -242,9 +245,22 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
  <button data-mode="time" aria-pressed="true"><i></i><span><svg viewBox="0 0 56 56"><circle cx="27" cy="32" r="19" stroke="currentColor" fill="none" stroke-width="5"/><path d="M18 1h18v6H18zm6 5h6v7h-6zm16 9 6-6 5 5-7 6zM26 36l-3-4 15-12-8 15z"/></svg><b>计时挑战<em>TIME ATTACK</em></b></span></button>
  <button data-mode="drift" aria-pressed="false"><i></i><span><svg viewBox="0 0 56 56"><path d="M8 17l6-11h28l6 11 3 3v12h-7v-4H12v4H5V20zM14 16h28l-4-7H18zm-4 4v4h9v-3zm36 0-9 1v3h9z" fill-rule="evenodd"/><path d="M14 34C32 43 2 43 5 54M40 34C58 43 28 43 31 54" stroke="currentColor" stroke-width="4" fill="none"/></svg><b>漂移挑战<em>DRIFT</em></b></span></button>
  </div>
- <div class="modeFoot"><svg viewBox="-400 -335 800 670" aria-label="金鸡湖赛道"><path id="outline" fill="none" stroke="white" stroke-width="19"/><path fill="#52ffe0" d="M-338 -68l40 110-40-21-40 21Z"/></svg><span><strong id="courseTitle">金鸡湖　 /　 1 LAP</strong><small id="rule">1.79 km　 ·　 3 个检查点</small></span>
+ <div id="raceOptions">
+  <div id="routePick" role="group" aria-label="赛道">
+   <button data-route="lake" aria-pressed="true">金鸡湖 <small>8.0 km</small></button>
+   <button data-route="port" aria-pressed="false">星港码头 <small>4.2 km</small></button>
+  </div>
+  <div id="lapPick" role="group" aria-label="计时赛圈数">
+   <button id="lapDown" aria-label="减少一圈">−</button>
+   <output id="lapCount" aria-live="polite">3 圈</output>
+   <button id="lapUp" aria-label="增加一圈">+</button>
+  </div>
+  <span id="routeTip"></span>
+ </div>
+ <div class="modeFoot"><svg viewBox="-400 -335 800 670" aria-label="金鸡湖赛道"><path id="outline" fill="none" stroke="white" stroke-width="19"/><path fill="#52ffe0" d="M-338 -68l40 110-40-21-40 21Z"/></svg><span><strong id="courseTitle">金鸡湖　 /　 3 LAPS</strong><small id="rule">24 km　·　每圈 3 个检查点</small></span>
   <button id="tuneCar" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h5m4 0h11M2 17h11m4 0h5"/><circle cx="9" cy="6" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>车辆调校<small id="setupState">原厂</small></button>
   <button id="goRace">进入赛道　❯❯</button></div>
+ <div id="upgrade" role="status" hidden>氮气已默认开启，其他调校已保留。可在车辆调校中关闭。</div>
 </dialog>
 <dialog id="tuning" aria-labelledby="setupTitle">
  <form id="setupForm">
@@ -253,9 +269,18 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
   <div id="sliders"></div>
   <div class="assists">
    <label><input type="checkbox" name="manual">手动换挡 <small>Q 降挡 · E 升挡</small></label>
-   <label><input type="checkbox" name="nitro">氮气加速 <small>按住 Shift · 松开补充</small></label>
+   <label><input type="checkbox" name="nitro" checked>氮气加速 <small>按住 Shift · 漂移或穿门补充</small></label>
   </div>
-  <p>按车型保存在此浏览器。调校后的成绩与原厂纪录分开。<br>C 切换视角，手机可使用赛道上的按钮。</p>
+  <div id="performance">
+   <div><small>30 秒直线模拟 · 自动挡 · 无氮气</small>
+    <svg viewBox="0 0 240 60" role="img" aria-label="车速随时间的变化，圆点为升挡">
+     <path class="grid" d="M0 1H240M0 30H240M0 59H240M80 0V60M160 0V60"/>
+     <path id="speedPlot"/><path id="changeDots"/>
+    </svg>
+   </div>
+   <span>0–100 km/h<b id="sprint100"></b></span><span>0–200 km/h<b id="sprint200"></b></span><span>400 m<b id="sprint400"></b></span>
+  </div>
+  <p><strong id="topSpeed"></strong><br>圆点为升挡，横线表示 30 秒内未达到。原厂和改装纪录分开。</p>
   <div class="setupActions"><button id="stock" type="button">恢复默认</button><button type="submit">保存设置</button></div>
  </form>
 </dialog>
@@ -263,14 +288,17 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 <div id="race" hidden role="dialog" aria-modal="true" aria-label="金鸡湖计时挑战">
  <div id="hud">
  <canvas id="track" width="320" height="210"></canvas>
- <div class="clock"><small id="kind"></small><div class="points"><b id="lap"></b><span id="split"></span></div><div class="bar"><div id="chain"></div></div><span id="angle"></span></div>
+ <div id="paceNote" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 29V20Q6 10 16 10H26M19 3L26 10L19 17" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/></svg><span><b id="arcRange"></b><small id="arcSpeed"></small></span></div>
+ <div id="earn" hidden role="status"></div>
+ <div id="routeCall" hidden><span id="eventArrow"></span><span id="eventLabel"></span><b id="eventRange"></b></div>
+ <div class="clock"><small id="kind"></small><div class="points"><b id="lap"></b><span id="split"></span></div><span id="lapLive" hidden></span><div class="bar"><div id="chain"></div></div><span id="angle"></span></div>
  <div class="tools"><button id="pov" aria-label="切换视角" title="切换视角 C"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 6h5l2-3h6l2 3h5v15H2Zm10 2a5.5 5.5 0 1 0 .01 11A5.5 5.5 0 0 0 12 8m0 2a3.5 3.5 0 1 1-.01 7A3.5 3.5 0 0 1 12 10" fill-rule="evenodd"/></svg></button><button id="mute" aria-label="音效">♫</button><button id="hold" aria-label="暂停">Ⅱ</button></div>
  <div id="remain"></div><div id="pb"></div><div id="notice"></div>
  <div id="cockpit" hidden aria-hidden="true"><div id="wheel"></div></div>
- <button id="nitro" hidden data-btn="boost" aria-label="氮气加速" title="氮气 · Shift">N₂O <span id="charge"></span></button>
+ <button id="nitro" hidden data-btn="boost" aria-label="氮气加速，漂移回正或通过氮气门补充" title="氮气 · Shift　漂移回正或穿门补充"><span>N₂O</span><span id="charge"></span><kbd>Shift</kbd></button>
  <div id="shifts" hidden><button aria-label="降挡" id="shiftDown" title="降挡 Q">−</button><button aria-label="升挡" id="shiftUp" title="升挡 E">+</button></div>
  <div class="arrows"><button data-btn="left" aria-label="左转">❮</button><button data-btn="right" aria-label="右转">❯</button></div>
- <div class="meter"><b id="speed"></b> km/h　<i id="gear"></i><div class="revs"><div id="rpm"></div></div></div>
+ <div class="meter"><b id="speed"></b> km/h　<i id="gear"></i><div class="revs"><div id="rpm"></div></div><strong id="shiftHint" hidden>↑ E 升挡</strong></div>
  <div class="feet"><button data-btn="slide" aria-label="手刹漂移" title="手刹漂移 · 空格"><svg viewBox="0 0 56 56"><path fill="white" d="M8 17l6-11h28l6 11 3 3v12h-7v-4H12v4H5V20zM14 16h28l-4-7H18zm-4 4v4h9v-3zm36 0-9 1v3h9z" fill-rule="evenodd"/><path d="M14 34C32 43 2 43 5 54M40 34C58 43 28 43 31 54" stroke="white" stroke-width="4" fill="none"/></svg></button><button data-btn="brake" aria-label="刹车" title="刹车 ↓"></button><button data-btn="gas" aria-label="油门" title="油门 ↑"></button></div>
  </div>
  <div id="overlay"><section id="victory" hidden aria-label="挑战结算">
@@ -279,12 +307,15 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 <div class="finishBody"><div><b id="badge">NEW RECORD　///</b><div><span id="score37"></span><em id="pts"> PTS</em></div></div>
 <div class="medal">RANK<strong id="grade"></strong></div></div>
 <div id="summary37"></div>
+<div id="runSummary"></div>
+<div id="lapsResult" aria-label="单圈用时" hidden></div>
 <div class="finishActions"><button id="lobby37"><svg viewBox="0 0 24 24"><path d="M1 11 12 1l11 10h-3v11h-6v-7h-4v7H4V11z"/></svg>返回大厅</button><button id="again37">⟳　再来一次</button></div>
-</div></section><div class="sheet"><small>01　 /　 JINJI LAKE　 +　 458 ITALIA</small><strong id="rt"></strong><div id="stats"></div><button id="resume">继续驾驶</button><button id="retry">重新挑战</button><button id="back">返回车库</button></div></div>
+</div></section><div class="sheet"><small>01　 /　 JINJI LAKE　 +　 458 ITALIA</small><strong id="rt"></strong><div id="stats"></div><button id="resume">继续驾驶</button><button id="guide" hidden></button><button id="practice" hidden>练习 S 弯</button><button id="retry">重新挑战</button><button id="back">返回车库</button></div></div>
 </div>
 <footer>车模 <a href="https://sketchfab.com/3d-models/2013-ferrari-458-italia-168d1668d7084df982258a1fd01b5034">OUTPISTON · 2013 Ferrari 458 Italia</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a> · 网页调整了方向、尺寸与材质。面板、底架、制动、悬架与动力总成为风格化示意。金鸡湖环景根据洲际酒店实拍与周边地标艺术还原。维多利亚港为手绘环景，白玉兰观景台与周边天际线为艺术重构。<br>声浪 <a href="https://commons.wikimedia.org/wiki/File:Ferrari_458_Italia.ogg">Ferrari 458 Italia · Edvvc / Ed Pond</a> · 2010 古德伍德速度节起步实录 · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> · 已转码、调节音量并加入淡入淡出。<br><a href="https://sketchfab.com/models/8f8ef613e39746668b4f0268a3176dde">SF90 Spider 预览 / Ddiaz Design</a> · 车模改编 · <a href="https://sketchfab.com/models/2c80c667232544649328cf3589921bcd">SF90 XX Stradale / Ddiaz Design</a>（敞篷改装） · <a href="https://sketchfab.com/models/2071701c66d044f988ea610838fd690a">YEEZY HURACAN / Hammad</a> · <a href="https://sketchfab.com/models/285af8e962924feca3d1dc61550aa716">Lamborghini Urus / jakob.kush367</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 调整尺寸、车漆和材质。<br>声浪素材 · <a href="https://commons.wikimedia.org/wiki/File:Ferrari_SF90_-_engine_and_exhaust_sound_%28YouTube_hxXRbb6VFZw%29.opus">SF90 / Hungarian Supercar Spotters</a> · <a href="https://commons.wikimedia.org/wiki/File:Lamborghini_Urus_-_engine_and_exhaust_sound_%28YouTube_VohRqzrnZ2U%29.opus">URUS / Hungarian Supercar Spotters</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、均衡及混入合成胎噪。458 漂移混音沿用 CC BY-SA 3.0。车门、内饰和灯光为风格化改编。<br>Huracán EVO Spyder · <a href="https://freesound.org/people/JaimeLopes/sounds/564375/">Lamborghini Sounds / JaimeLopes</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 启动与行驶实录剪辑、均衡及音量调整，漂移版本混入合成胎噪。<br>RX-7 FD · <a href="https://sketchfab.com/3d-models/mazda-rx-7-9b06522c4bf84ee0908f4482ee4a506e">Mazda RX 7 / hidan1199</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 车漆、座舱和车门改编。<a href="https://commons.wikimedia.org/wiki/File:Mazda_RX-7_-_engine_and_exhaust_sound_(YouTube_4z0y1H2REvE).opus">RX-7 声浪 / Taz Ringer</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、调音及胎噪混音。</footer>
 
 
-<script src="lobby.js?v=38"></script><script defer src="garage31.js?v=39"></script>
+<script src="lobby.js?v=44"></script><script defer src="garage31.js?v=44"></script>
+<script defer src="interaction.js?v=43"></script>
 </body>
 </html>

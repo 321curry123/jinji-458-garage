@@ -1,3 +1,4 @@
+import {cityGrade} from './rosso/night.mjs?v=45'
 // Stationary, band-limited detail for both road aggregate and capillary waves.
 // Each channel has an independent seed. The GPU filters the mip chain as
 // perspective compresses the surface; no screen-space random speckle.
@@ -31,7 +32,9 @@ export const panorama={
    gl_Position=vec4(position.xy,1.,1.);
  }`,
  fragmentShader:`
- uniform sampler2D lake,marina,grain;
+ uniform sampler2D lake,marina,grain,neonPlate;
+ uniform float night;
+ ${cityGrade}
  uniform float cruise,purple,bearing,wind;
  varying vec3 ray;
  vec3 shore(float section,float offset,float height){
@@ -40,6 +43,15 @@ export const panorama={
    float base=(idx<.5||(idx>1.5&&idx<2.5))?.5:0.;
    vec2 st=vec2(clamp(.5+offset*.526,.003,.997),clamp(level+height,.004+base,.496+base));
    vec3 c=idx<1.5?texture2D(lake,st).rgb:texture2D(marina,st).rgb;
+   if(night>.5){
+     // One lake-facing sector reuses the showroom skyline. Keep continuous
+     // angular motion, the other three shorelines and the treeline intact.
+     vec2 uv=vec2(.518+offset*.47,.515+height);
+     float gate=idx<.5?1.-smoothstep(.54,.73,abs(offset)):0.;
+     vec3 city=texture2D(neonPlate,uv).rgb;
+     c=c*vec3(.62,.89,1.48)+vec3(.038,.003,.07)*smoothstep(.12,.72,c.r);
+     c=mix(c,promenade(city,uv),gate*(1.-smoothstep(.25,.31,height))*smoothstep(-.091,-.04,height));
+   }
    return mix(c,vec3(.003,.025,.056),smoothstep(.28,.39,height));
  }
  vec3 scenery(float a,float h){
@@ -105,7 +117,7 @@ export const pavement={
  varying vec2 v;
  varying float dep,curve;
  uniform sampler2D grain;
- uniform float drift,cruise,span,lane,pace,spacing;
+ uniform float drift,cruise,span,lane,pace,spacing,night;
  uniform vec3 cover;
  float band(float width,float edge,float s){
    return 1.-smoothstep(width-edge,width+edge,abs(s));
@@ -144,6 +156,11 @@ export const pavement={
    c=c*(1.-shade*.44)+shade*wet*reflection*neon*(.58+.7*puddle);
    c+=shade*vec3(.14,.2,.27)*wet*shine((r-1.27+normal)*3.4);
    c+=vec3(.13,.144,.145)*shine((x-lane+normal)*.34)*smoothstep(6.,15.,dep)*(1.-smoothstep(16.,47.,dep));
+   if(night>.5){
+     vec3 sign=mix(vec3(.01,.58,1.),vec3(1.,.014,.52),smoothstep(-.6,.5,sin(.077*y)+.15*x));
+     c*=vec3(.66,.87,1.19);
+     c+=sign*wet*(.21+.68*puddle)*(.74*lobe+.62*shine(cool*1.62));
+   }
    // Painted lane stripes, small edge reflectors and ribbed rumble strips.
    float dash=band(2.,along,mod(y+2.,10.)-5.);
    float white=max(band(.078,aa,r-2.5)*dash,band(.105,aa,r-7.18));

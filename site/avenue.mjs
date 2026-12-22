@@ -8,13 +8,21 @@ export async function loadCanopy(Texture,anisotropy){
  trees.anisotropy=Math.min(anisotropy,4)
  return trees
 }
-export function plantAvenue({L,sample,drift,phone,wind,trackGroup,geo,mesh,shader,trees,Attr,clear}){
+// Metres travelled during the virtual shutter interval. Independent of FPS.
+export function exposureTravel(metresPerSecond, reducedMotion){
+ if(reducedMotion||metresPerSecond<=5)return 0
+ return Math.min(2.1,(metresPerSecond-5)/32)
+}
+
+export function plantAvenue({L,sample,drift,phone,wind,travel,viewport,trackGroup,geo,mesh,shader,trees,Attr,clear}){
  let seed=67
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const leaves=new shader({
-   uniforms:{trees:{value:trees},wind},side:2,alphaToCoverage:true,
+   uniforms:{trees:{value:trees},wind,travel,viewport},side:2,alphaToCoverage:true,
    vertexShader:`
    uniform float wind;
+   uniform vec3 travel,viewport;
+   varying vec2 trail;
    attribute vec3 tint;
    varying vec3 light;
    varying vec2 st;
@@ -29,16 +37,44 @@ export function plantAvenue({L,sample,drift,phone,wind,trackGroup,geo,mesh,shade
      depth=-eye.z;
      light=tint;
      st=uv;
-     gl_Position=projectionMatrix*eye;
+     vec4 clip=projectionMatrix*eye;
+     gl_Position=clip;
+     vec4 previous=projectionMatrix*(eye+vec4(mat3(viewMatrix)*travel,0.));
+     // Project the vehicle path into screen pixels. The far canopy stays crisp.
+     vec2 here=clip.xy/max(.5,clip.w);
+     vec2 there=previous.xy/max(.5,previous.w);
+     vec2 shift=.5*(there-here)*viewport.xy;
+     trail=shift*min(1.,viewport.z/max(.01,length(shift)))
+           *(1.-smoothstep(24.,68.,depth))*smoothstep(.025,.61,length(here));
    }`,
    fragmentShader:`
    uniform sampler2D trees;
+   varying vec2 trail;
    varying vec3 light;
    varying vec2 st;
    varying float depth;
    void main(){
      vec4 leaf=texture2D(trees,st);
-     float opacity=smoothstep(.22,.66,leaf.a);
+     vec2 dx=dFdx(st),dy=dFdy(st);
+     vec2 sweep=dx*trail.x+dy*trail.y;
+     float coverage=0.;
+     if(dot(trail,trail)>1.){
+       // Integrate premultiplied foliage only. Do not bleed across the atlas seam.
+       float lo=st.x<.55?.002:.555,hi=st.x<.55?.546:.998;
+       const int samples=${phone?5:9};
+       vec4 sum=vec4(0.);
+       for(int i=0;i<samples;i++){
+         float f=float(i)/float(samples-1)-.5;
+         vec2 p=st+f*sweep;
+         vec4 tap=textureGrad(trees,clamp(p,vec2(lo,.002),vec2(hi,.998)),dx,dy);
+         float alpha=tap.a*step(lo,p.x)*step(p.x,hi);
+         sum+=vec4(tap.rgb*alpha,alpha);
+       }
+       leaf.rgb=sum.rgb/max(sum.a,.001);
+       leaf.a=sum.a/float(samples);
+       coverage=smoothstep(1.,6.,length(trail));
+     }
+     float opacity=mix(smoothstep(.22,.66,leaf.a),smoothstep(.05,.84,leaf.a),coverage);
      if(opacity<.03)discard;
      vec3 shade=leaf.rgb*light+vec3(.012,.032,.059);
      float haze=smoothstep(28.,202.,depth);
@@ -74,6 +110,13 @@ export function plantAvenue({L,sample,drift,phone,wind,trackGroup,geo,mesh,shade
      const lane=drift?-10.7:-12-rand()*2
      tree(d,lane,h,w,gold,.12+rand()*.44,lit,flip)
      tree(d,lane,h*.944,w*.87,gold,1.91,lit*.65,-flip)
+     // Break up the waterfront with occasional trees, leaving long lake views.
+     // Use a separate placement pattern to preserve the original left avenue.
+     if(i%4===1){
+       const span=drift?5.5:7.3,bank=drift?9.4:9.75
+       tree(d,bank,span,span*.92,!gold,-.38,lit,-flip)
+       tree(d,bank,span*.94,span*.77,!gold,-1.81,lit*.74,flip)
+     }
      if(!drift){
        if(!phone||i%2===0)tree(d+1.6,-20-rand()*6,9+rand()*5,12+rand()*6,false,.5,.14,-flip)
        for(let k=0;k<3;k++){

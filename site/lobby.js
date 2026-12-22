@@ -63,8 +63,8 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
  }
  function isMuted(){return document.body.dataset.mute==='1'}
  const outline=document.querySelector('#outline')
- const routes=import('./course.mjs?v=44')
- const preferences=import('./session.mjs?v=44')
+ const routes=import('./course.mjs?v=46')
+ const preferences=import('./session.mjs?v=46')
  const routeButtons=menu.querySelectorAll('button[data-route]')
  const counter=menu.querySelector('#lapCount')
  const down=menu.querySelector('#lapDown'),up=menu.querySelector('#lapUp')
@@ -95,7 +95,7 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
  })
  function routeHint(){
   const drift=menu.dataset.choice==='drift',port=menu.dataset.route==='port'
-  const tip=drift?'侧滑穿过紫门补氮 · 回正结算漂移分':port?'发卡弯 · 穿门补氮 · 避开路障':'高速长直道 · 达速穿门补氮'
+  const tip=drift?'连续换向 · 侧滑穿紫门补氮':port?'发卡弯接隧道 S 弯 · 提前减速':'3.2 km 直道 · 回程连弯逐渐收紧'
   const noBoost=drift?'氮气已关闭 · 连续漂移得分':'氮气已关闭 · 避开橙色路障'
   document.querySelector('#routeTip').textContent=menu.dataset.nitro==='off'?noBoost:tip
  }

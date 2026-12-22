@@ -6450,7 +6450,7 @@ launch.onclick=async()=>{
   if(driver&&!raceCars.has(driver))raceCars.set(driver,buildDriver(driver))
   if(!raceModule){
    launch.textContent='载入赛道 …';
-   const {createRace}=await import('./race.js?v=45');
+   const {createRace}=await import('./race.js?v=47');
    raceModule=await createRace({s,neonUniforms,car:garageCar,waterfront,eastbank,shadow:d,phone,budget:pixelBudget,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
     neonDrive.value=0;setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;lastFrame='';q();launch.disabled=false;Ot('challenge').focus({preventScroll:true})
    }})

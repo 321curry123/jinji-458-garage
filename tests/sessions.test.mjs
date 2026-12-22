@@ -15,6 +15,7 @@ test('PB storage keeps cars, route, lap count and setup classes separate',()=>{
   assert.equal(keys.size,3*2*9*2)
   assert.equal(recordKey(2,'drift',1,true),recordKey(2,'drift',5,true))
   assert.ok(!keys.has(recordKey(2,'drift',3,true)))
+  assert.notEqual(recordKey(0,'lake',3,false),'jinji.458.tt.lake.3.v44')
 })
 
 test('the timing reference switches from the fastest lap to a saved full-run PB',()=>{
@@ -44,13 +45,15 @@ test('the timing reference switches from the fastest lap to a saved full-run PB'
   assert.equal(formatGap(-.0145),'-0.01s')
 })
 
-test('harbour route closes, has three hairpins and fits both views',()=>{
+test('harbour route closes, has a tight tunnel chicane and fits both views',()=>{
   const track=course(false,'port')
   const {L,sample,bends,check,p}=track
   assert.equal(PORT_LAP,4200)
   assert.deepEqual(check,[1050,2100,3150,4200])
-  assert.ok(bends.filter(b=>b.advisory<120).length>=3)
-  assert.ok(bends.length>=9)
+  assert.ok(bends.filter(b=>b.advisory<=100).length>=5)
+  assert.equal(bends.length,11)
+  const tunnel=bends.filter(b=>b.apex>1300&&b.apex<1700)
+  assert.deepEqual(tunnel.map(b=>b.turn),[1,-1,1])
   assert.deepEqual(sample(0),sample(L))
   assert.ok(Math.abs(sample(0).k)<1e-8)
   assert.notEqual(course(false),track)

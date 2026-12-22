@@ -3873,7 +3873,11 @@ const doors=[1,-1].map(side=>{
  }
  return {side,hinge,amount:0,id:0};
 });
-const {cover458,housing458}=await import('./optics.mjs?v=44');
+const [{cover458,housing458},{backdrop},{coat458},{latchSound}]=await Promise.all([
+ import('./optics.mjs?v=44'),import('./rosso/night.mjs?v=45'),import('./rosso/paint.mjs?v=45'),import('./rosso/latches.mjs?v=45')
+]);
+const neonPlate={value:port},neonActive={value:0},neonLift={value:0},neonDrive={value:0}
+const neonUniforms={neonPlate,neonActive,neonLift,neonDrive}
 // Give glazing a separate program from lamp lenses sharing the same material.
 for(const part of S)if(/^LOD_A_GLASS_/.test(part.name))part.traverse(o=>{
  if(o.isMesh){o.material=o.material.clone();o.material.name='458_glazing';}
@@ -4011,6 +4015,63 @@ function thicken(mesh,depth){
  }
 }
 for(let o of S)if(/(BODY|BUMPER|DOOR_LEFT|DOOR_RIGHT|HOOD|BOOT)_mm_ext/.test(o.name))thicken(o,/DOOR/.test(o.name)?.029:.019)
+// Pivots in the assembled car's coordinates, independent of the exploded transforms.
+const lidButtons=[Ot('front458'),Ot('rear458')];
+const lids458=[lid,deck].map((node,j)=>{
+ const p=j?_r(.78,1.154,0):_r(-.878,.831,0);
+ const axis=new bt;axis.position.copy(p);C[1].add(axis);
+ axis.attach(node);
+ return {node,axis,p,u:0,on:false,goal:0,start:0,at:0,length:0}
+});
+const bootBin=new bt;bootBin.visible=false;C[1].add(bootBin);
+const binMat=new vi({color:0x171820,metalness:.06,roughness:.9});
+function lining(x,y,z,l,h,b,angle=0){
+ const m=new _t(new is(l,h,b),binMat);m.position.set(x,y,z);m.rotation.z=angle;bootBin.add(m)
+}
+lining(-1.47,.365,0,.97,.055,1.01);
+lining(-1.94,.45,0,.055,.22,1.05);
+lining(-1.01,.55,0,.05,.351,1.05);
+for(const side of [-1,1]){
+ lining(-1.47,.49,.501*side,.97,.275,.045,.18);
+ lining(-1.47,.622,.537*side,1,.035,.11,.18)
+}
+for(let j=-5;j<=5;j++)lining(-1.47,.396,j*.069,.71,.01,.018)
+function lidLabel(j,on){
+ const btn=lidButtons[j];btn.setAttribute('aria-pressed',String(on));
+ btn.textContent=(on?'关闭':'打开')+(j?'后盖':'前盖')
+}
+function stow458(){
+ lids458.forEach((panel,j)=>{panel.u=panel.goal=panel.length=0;panel.on=false;lidLabel(j,false)});
+}
+lidButtons.forEach((btn,j)=>btn.onclick=()=>{
+ if(activeCar||run||!neonActive.value)return;
+ if(!Wu)requestKit();
+ Ni();
+ if(k||V>.008){xr.value=0;yl();cancelFlight();V=k=0;a()}
+ const panel=lids458[j];
+ panel.on=!panel.on;panel.start=panel.u;panel.goal=+panel.on;panel.at=performance.now();
+ panel.length=zu?1:Math.max(140,Math.abs(panel.goal-panel.u)*(panel.on?960:680));
+ lidLabel(j,panel.on);latchSound(panel.on,j);lastFrame='';
+});
+function hinge458(show,body){
+ lids458.forEach((panel,j)=>{
+  if(panel.length){
+   const k=Math.min(1,(performance.now()-panel.at)/panel.length);
+   panel.u=panel.start+(panel.goal-panel.start)*(k*k*(3-2*k));
+   if(k>=1){panel.length=0;latchSound(panel.on,j,true)}
+   lastFrame=''
+  }
+  panel.axis.rotation.z=panel.u*(j?1.03:-1.08);
+  panel.node.position.copy(panel.p).multiplyScalar(-1);
+  panel.node.position.x+=body*(j?.37:-.41);panel.node.position.y+=body*.34
+ });
+ const front=lids458[0].u>.001,rear=lids458[1].u>.001;
+ bootBin.visible=front;
+ if(front||rear)for(const m of liners)m.visible=true;
+ I.visible=show||rear;
+}
+
+hinge458(false,0);
 function separate(v){
  const body=bs(0,.34,v),rims=bs(.34,.68,v),base=bs(.68,1,v);
  study.value=body;
@@ -4021,13 +4082,13 @@ function separate(v){
  const show=v>.008&&!activeCar;
  for(let g of liners)g.visible=show;study.value=body;
  if(show)for(let d of doors)d.hinge.rotation.y=0;
- frame.visible=tray.visible=I.visible=show;
+ frame.visible=I.visible=show;tray.visible=show&&!neonActive.value;
  for(let o of originals)o.visible=!show;
  for(let g of brakes){g.visible=show;g.position.z=(g.name.endsWith('L')?1:-1)*.57*rims}
  C[1].position.y=.78*body+.31*base;
  C[0].position.y=.19*body+.13*base;C[3].position.y=-.31*base;
  for(let d of doors)if(!d.id){d.hinge.position.z=d.side*(.86+.57*body);d.hinge.position.y=.57-.13*body}
- lid.position.set(-.41*body,.34*body,0);deck.position.set(.37*body,.34*body,0);
+ hinge458(show,body);
  for(let {group,side} of U){group.position.z=side*1.28*rims;group.position.y=.045*rims}
  I.position.set(.88*base,.04*body+.40*base,0);
  w.position.y=.31*base;t.zoom=1/(1+.27*body+.23*rims+.14*base);
@@ -4172,7 +4233,7 @@ function updateLocation(){
  Ot('loc-index').textContent='0'+(sceneIndex+1);Ot('loc-city').textContent=city;Ot('loc-name').textContent=name;
  sceneMenu.dataset.scene=String(sceneIndex);
  document.querySelector('.placename').textContent=(sceneIndex===2?'上海白玉兰广场观景台':name)+(sceneIndex===2?' · 日暮':' · 夜间展厅');
- document.title=document.querySelector('h1').textContent+' · '+name;
+ document.title=document.querySelector('h1').textContent+' · '+(neonActive.value?'金鸡湖 · 赛博夜景':name);
  Di.setAttribute('aria-label',document.title);
  const labels=['金鸡湖全景','维多利亚港','上海白玉兰广场观景台'];
  for(const [key,delta] of [['prev',2],['next',1]]){
@@ -4182,7 +4243,7 @@ function updateLocation(){
 const shViews=[[0,'陆家嘴'],[-1.53,'外滩方向'],[-Math.PI,'城市夜景'],[1.51,'滨江夜色']];
 function centerAzimuth(){if(dockMode)return .64;return sceneIndex===2?[.635,.665,.56,.56,.63][activeCar]:(activeCar===1&&!dockMode?.666:activeCar===0?.582:.09)}
 async function cycleScene(delta){
- if(run)return;
+ if(run||neonActive.value)return;
  const idx=plannedScene=(plannedScene+delta+3)%3;
  if(idx===2||idx===1){
   sceneMenu.setAttribute('aria-busy','true');Ot('loc-name').textContent='载入中…';
@@ -4190,7 +4251,7 @@ async function cycleScene(delta){
    if(plannedScene===idx){plannedScene=sceneIndex;sceneMenu.removeAttribute('aria-busy');updateLocation();hint.textContent='全景加载失败，请重试'}
    return
   }
-  if(idx!==plannedScene)return
+  if(idx!==plannedScene||neonActive.value)return
  }
  sceneMenu.removeAttribute('aria-busy');
  if(run){plannedScene=sceneIndex;updateLocation();return}
@@ -4221,7 +4282,9 @@ function rooftopView(){
  n.target.set(0,h,0);t.position.set(-13.4*Math.sin(angle),h+.64,13.4*Math.cos(angle));n.update();
 }
 const plate=`uniform float sfView;uniform sampler2D quay;uniform float dockFade;uniform vec2 dockSize;
+${backdrop}
 vec3 pierView(){
+ if(dockFade>.0)return nightPlaza(gl_FragCoord.xy/dockSize);
  vec2 uv=gl_FragCoord.xy/dockSize;
  // A fixed painted plate. On tablets keep both the gate and the dock lamps in frame.
  float aspect=dockSize.x/dockSize.y;
@@ -4229,7 +4292,7 @@ vec3 pierView(){
  return texture2D(quay,uv).rgb;
 }`;
 const sky=new _t(new is(88,74,88),new fn({
- side:1,depthWrite:false,uniforms:{tide,wake,environmentId:locationsUniform,environmentYaw:orientation,eastSky,westSky,kowloon,portArt:quay,sfView,quay,dockFade,dockSize,study,showLight:{value:_r(0,0,0)},lapView:{value:0},cloudArt:sides,waterfront:{value:waterfront},eastbank:{value:eastbank}},
+ side:1,depthWrite:false,uniforms:{...neonUniforms,tide,wake,environmentId:locationsUniform,environmentYaw:orientation,eastSky,westSky,kowloon,portArt:quay,sfView,quay,dockFade,dockSize,study,showLight:{value:_r(0,0,0)},lapView:{value:0},cloudArt:sides,waterfront:{value:waterfront},eastbank:{value:eastbank}},
  vertexShader:`varying vec3 ray;void main(){ray=position-cameraPosition;gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);}`,
  fragmentShader:`varying vec3 ray;${plate}${lakeShader}
  void main(){
@@ -4253,7 +4316,7 @@ const mirror=new Mn(mirrorWidth,mirrorWidth*9/16);
 const deckScale={value:1};
 const slab=new vi({color:0xffffff,roughness:.85,metalness:0});
 slab.onBeforeCompile=g=>{
- Object.assign(g.uniforms,{tide,environmentId:locationsUniform,deckScale,sfView,quay,dockFade,dockSize});g.uniforms.study=study;g.uniforms.lake={value:lake};g.uniforms.reflected={value:mirror.texture};
+ Object.assign(g.uniforms,{...neonUniforms,tide,environmentId:locationsUniform,deckScale,sfView,quay,dockFade,dockSize});g.uniforms.study=study;g.uniforms.lake={value:lake};g.uniforms.reflected={value:mirror.texture};
  g.vertexShader='varying vec3 ground;varying vec4 proj;\n'+g.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\n ground=(modelMatrix*vec4(position,1.)).xyz;proj=gl_Position;');
  g.fragmentShader=plate+'uniform float tide;uniform float environmentId; uniform float deckScale; varying vec3 ground;varying vec4 proj;uniform float study;uniform sampler2D lake;uniform sampler2D reflected;\n'+g.fragmentShader.replace('#include <colorspace_fragment>',`
  vec2 st=vec2(ground.x+ground.z,ground.z-ground.x);
@@ -4265,7 +4328,7 @@ slab.onBeforeCompile=g=>{
  float seams=step(.994,fract(ground.z*.86))+.6*step(.996,fract(ground.x*.38));
  float shadowTerm=clamp(dot(outgoingLight,vec3(.21,.71,.08))*.72,.09,1.);
  vec3 base=(pavement*vec3(.68,.72,.78)+vec3(.004,.007,.011))*(1.-.47*seams)*shadowTerm;
- base=mix(base,vec3(.004,.012,.019)+.011*exp(-.08*dot(ground,ground)),study*.975);base=mix(base,pierView()*shadowTerm,dockFade);gl_FragColor.rgb=base*(1.-reflectedCar.a*.62)+reflectedCar.rgb*(.265+.11*jitter);
+ base=mix(base,vec3(.004,.012,.019)+.011*exp(-.08*dot(ground,ground)),study*.975);gl_FragColor.rgb=base*(1.-reflectedCar.a*.62)+reflectedCar.rgb*(.265+.11*jitter);
  if(environmentId>.5&&environmentId<1.5&&study<1.){
  vec2 xy=vec2(.802*ground.x+.597*ground.z,.802*ground.z-.597*ground.x);
  float cam=.802*cameraPosition.z-.597*cameraPosition.x;
@@ -4312,6 +4375,12 @@ slab.onBeforeCompile=g=>{
   vec3 li=vec3(1.,.75,.54)*(line+.58*inner+.17*exp(-band*26.));
   float contact=smoothstep(.4,1.12,length(ground.xz*vec2(.45,.97)));
   gl_FragColor.rgb=stone*shadowTerm*mix(.35,1.,contact)*(1.-reflectedCar.a*.58)+.19*reflectedCar.rgb+li;
+ }
+ if(dockFade>.0){
+   float contact=smoothstep(.59,1.16,length(ground.xz*vec2(.44,.95)));
+   vec3 stone=pierView()*mix(.65,1.,shadowTerm);
+   vec3 matte=stone*(1.-.44*reflectedCar.a)+reflectedCar.rgb*.045;
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,matte*mix(.13,1.,contact),dockFade);
  }
  #include <colorspace_fragment>
  `);
@@ -5292,6 +5361,7 @@ function driverFinish(m,id,kind,rest=null){
     ${coated?clearFinish(id,glass):wheelFinish(id,kind,original458)}
    }
    #include <opaque_fragment>`);
+  if(id===0&&coated)coat458(h,glass);
  };
  return m
 }
@@ -5725,7 +5795,7 @@ async function changeCar(id){
  const shell=prepCar(obj,id);loaded.set(id,shell);w.add(shell)
  }
  if(request!==serial)return;
- finishDrift();stopAudio();cancelFlight();setDoor(0,true);xr.value=0;yl();cancelFlight();V=k=0;separate(0);activeCar=id;setPaint(choices[id]);separate(0);setLights(false);sound.src=['458-italia','sf90','huracan-evo','urus','rx7'][id]+'.mp3';driftSound.src=id===2?'drift-huracan-evo.mp3':'drift'+id+'.mp3';
+ finishDrift();stopAudio();cancelFlight();setDoor(0,true);xr.value=0;yl();cancelFlight();V=k=0;separate(0);activeCar=id;stow458();syncLook();setPaint(choices[id]);separate(0);setLights(false);sound.src=['458-italia','sf90','huracan-evo','urus','rx7'][id]+'.mp3';driftSound.src=id===2?'drift-huracan-evo.mp3':'drift'+id+'.mp3';
  for(const group of [...C,...U.map(item=>item.group)])group.visible=!id;
  for(const [key,model] of loaded)model.visible=key===id;
  for(const [,spot] of contacts)spot.visible=!id;
@@ -5743,7 +5813,7 @@ async function changeCar(id){
 
  hint.textContent='点击车门或车灯 · 拖动旋转';
  switches.forEach((el,idx)=>el.setAttribute('aria-pressed',String(idx===id)));
- if(dockMode)harbourView();else if(sceneIndex===2)rooftopView();else if(id)defaultAngle(id);else a();
+ restoreAngle();
  lastFrame='';Hu.textContent='3D 就绪';Hu.setAttribute('aria-busy','false')
  }catch(err){if(request!==serial)return;console.error(err);Hu.textContent='加载失败，请重试';Hu.setAttribute('aria-busy','false')}
  finally{if(request===serial){window.syncGarage(activeCar);Ot('challenge').disabled=false}}
@@ -5757,13 +5827,24 @@ const lakeViews=[[0,"东方之门"],[-1.793,"摩天轮与飞翔"],[-3.04,"湖东
 let scenes=lakeViews;const nextView=Ot("view-next");updateLocation();
 let opened=0,returnPose=null,cabinMove=null;
 const seats=Ot('seats'),dash=Ot('dashview');
-seats.onclick=()=>{if(!opened||run)return;const high=activeCar===3,dir=Math.sign(opened);n.minDistance=.34;
+let cabinZoom=1;
+seats.onclick=()=>{if(!opened||run)return;
+ if(neonActive.value){
+   n.minDistance=.25
+   return moveCabin({position:_r(-.39,1.038,Math.sign(opened)*.67),target:_r(.205,.691,.181),fov:64})
+ }
+ const high=activeCar===3,dir=Math.sign(opened);n.minDistance=.34;
  moveCabin({position:_r(high?-.49:-.331,high?1.19:.855,dir*.747),target:_r(high?-.018:.168,high?.987:.662,-dir*.32)})};
-dash.onclick=()=>{if(!opened||run)return;n.minDistance=.34;const high=activeCar===3;
+dash.onclick=()=>{if(!opened||run)return;n.minDistance=.34;
+ if(neonActive.value)return moveCabin({position:_r(.123,.863,.08),target:_r(-.507,.652,.222),fov:66})
+ const high=activeCar===3;
  moveCabin({position:_r(high?.132:.147,high?1.22:.885,.061),target:_r(high?-.56:-.469,high?.892:.552,0)})};
+Ot('seat458').onclick=()=>seats.click()
+Ot('dashboard458').onclick=()=>dash.click()
 const cabinButton=Ot('cabin'),hint=Ot('hint');
 function moveCabin(end){
- cabinMove={from:t.position.clone(),target:n.target.clone(),end,time:performance.now()};
+ const toZoom=end.fov?Math.min(1,Math.tan(t.fov*Math.PI/360)/(Math.tan(end.fov*Math.PI/360)*Math.max(1,1.36/t.aspect))):1
+ cabinMove={from:t.position.clone(),target:n.target.clone(),end,time:performance.now(),fromZoom:cabinZoom,toZoom};
 }
 // Panel resonance, decay, latch brightness and latch delay by vehicle.
 const doorVoices=[
@@ -5865,14 +5946,16 @@ function setDoor(side,instant=false){
    returnPose=null;
  }
  opened=side;seats.hidden=dash.hidden=!side;
+ for(const name of ['seat458','dashboard458','trim458'])Ot(name).hidden=!side;
  cabinButton.setAttribute('aria-pressed',String(!!side));
  cabinButton.lastElementChild.textContent=side?'关闭车门':'打开车门';
  hint.textContent=side?'拖动查看内饰 · 点击车门关闭':'点击车门或车灯 · 拖动旋转';
  if(side&&!activeCar){Xu(0);Ot('part-title').textContent=side>0?'驾驶席':'副驾驶席';Ot('part-detail').textContent='拖动旋转视角，滚轮或双指缩放查看座舱。'}
  else if(!instant&&!activeCar)Xu(0);
+ if(instant)cabinZoom=1;
  if(instant)for(const d of doors){d.amount=0;d.hinge.rotation.y=0}
 }
-cabinButton.onclick=()=>{Ni();if(+xr.value||V){xr.value=0;yl();cancelFlight();V=k=0;separate(0);if(dockMode)harbourView();else if(sceneIndex===2)rooftopView();else if(activeCar)defaultAngle(activeCar);else a()}setDoor(opened?0:(t.position.z>=0?1:-1))};
+cabinButton.onclick=()=>{Ni();if(+xr.value||V){xr.value=0;yl();cancelFlight();V=k=0;separate(0);restoreAngle()}setDoor(opened?0:(t.position.z>=0?1:-1))};
 let lastDoorTick=0;
 function tickDoors(){
  const now=performance.now(),delta=zu?1:Math.min(.16,(now-lastDoorTick)/700);lastDoorTick=now;
@@ -5886,6 +5969,7 @@ function tickDoors(){
  }
  if(cabinMove){
    const m=cabinMove,k=zu?1:bs(0,1,(now-m.time)/890);
+   cabinZoom=m.fromZoom+(m.toZoom-m.fromZoom)*k;
    t.position.lerpVectors(m.from,m.end.position,k);
    n.target.lerpVectors(m.target,m.end.target,k);
    if(k===1)cabinMove=null;
@@ -5962,10 +6046,10 @@ driftButton.onclick=()=>{
  if(run){finishDrift();return}
  cancelFlight();Ni();
  if(opened||returnPose)setDoor(0,true);setLights(false);stopAudio();driftSound.play().catch(()=>{});
- if(!activeCar||k||V){xr.value=0;yl();cancelFlight();k=V=0;separate(0);if(dockMode)harbourView();else if(sceneIndex===2)rooftopView();else if(activeCar)defaultAngle(activeCar);else a()}
+ if(!activeCar||k||V){xr.value=0;yl();cancelFlight();k=V=0;separate(0);restoreAngle()}
  if(!fx)fx=makeFX();
  fx.ctx.clearRect(0,0,768,768);fx.marks.visible=true;
- const locked=[...document.querySelectorAll('nav button,.location button,.angles button,.step,#cabin,#engine,#lamps,#explode,#view-next,.stage-tools button')].filter(el=>!el.disabled);
+ stow458();const locked=[...document.querySelectorAll('#style458 button,.detail458 button,nav button,.location button,.angles button,.step,#cabin,#engine,#lamps,#explode,#view-next,.stage-tools button')].filter(el=>!el.disabled);
  locked.forEach(el=>el.disabled=true);
  const aim=n.target.clone(),eye=t.position.clone(),offset=eye.clone().sub(aim);
  offset.y=0;if(offset.length()<.01)offset.z=1;offset.setLength(11.25);offset.y=2.12;
@@ -6040,7 +6124,26 @@ function adapt(now,moving){
 let lastStep=-Infinity;
  n.addEventListener('change',()=>{lastStep=-Infinity});
  document.addEventListener('visibilitychange',()=>{lastFrame='';lastStep=-Infinity;prevMotion=-Infinity;if(document.hidden&&run)finishDrift()});
- function wetRender(){
+ const contactPoint458=_r()
+function showroomOrbit(){
+ const exterior=neonActive.value&&!run&&!cabinMove&&!k&&V<.001&&n.minDistance>=3
+ n.minPolarAngle=exterior?Math.PI/2-.36:.26
+ if(run)t.lookAt(n.target);else n.update()
+ if(!neonActive.value)return
+ const pitch=Math.atan2(t.position.y-n.target.y,Math.hypot(t.position.x-n.target.x,t.position.z-n.target.z))
+ let shift=(pitch-.191)*.26/Math.tan(t.fov*Math.PI/360)
+ if(exterior){
+   t.updateMatrixWorld()
+   for(const [,,p] of contacts){
+    contactPoint458.set(p.x,0,p.z).project(t)
+    if(contactPoint458.z>1)continue
+    const y=.5+.5*contactPoint458.y*Math.min(1,1.77778/t.aspect)
+    shift=Math.max(shift,(y-.373)/Math.max(.45,bs(0,.48,y)))
+   }
+ }
+ neonLift.value=Xn.clamp(shift,0,.15)
+}
+function wetRender(){
  if(document.hidden)return;const now=performance.now();
  course.visible=dockMode&&V<.01;
  const bearing=Math.atan2(n.target.x-t.position.x,t.position.z-n.target.z)-.64;
@@ -6049,11 +6152,11 @@ let lastStep=-Infinity;
  if(dockMode&&wave!==lastWave)sailAt(tide.value);
  sfView.value=activeCar===1&&sceneIndex===0?1:0;orientation.value=centerAzimuth();
  promenade.visible=dockMode&&V<.18&&t.position.z*.802-t.position.x*.597> -4.9;
- roof.visible=sceneIndex===2;deckScale.value=1+.32*sky.material.uniforms.lapView.value;
+ roof.visible=!neonActive.value&&sceneIndex===2;deckScale.value=1+.32*sky.material.uniforms.lapView.value;
  roof.scale.set(deckScale.value,1,deckScale.value);
  if(roof.visible){t.zoom*=1.-.22*(1.-study.value)*(1.-bs(.0,.85,Math.max(...doors.map(d=>d.amount))));t.updateProjectionMatrix()}
  renderLights();
- s.getDrawingBufferSize(dockSize.value);dockFade.value=0;
+ s.getDrawingBufferSize(dockSize.value);dockFade.value=neonActive.value*(1-study.value);
  const direction=Math.atan2(n.target.x-t.position.x,t.position.z-n.target.z)-centerAzimuth();
  const visible=Math.cos(direction-.38)>Math.cos(.4+Math.atan(.418/t.zoom));
  const phase=((performance.now()-lightStart)%15000)/5000;
@@ -6061,7 +6164,7 @@ let lastStep=-Infinity;
  const mixAmount=Math.round(48*bs(.36,1,phase-key))/48;
  const lightTick=sceneIndex===0&&!zu&&(visible||(!activeCar&&V<.34))?key+mixAmount:0;
 const pose=[activeCar,rxLift,V,...doors.map(d=>d.amount)].join(',');
- const stamp=[pose,sceneIndex,t.zoom,run?1:0,t.position.x,t.position.y,t.position.z,t.aspect,n.target.x,n.target.y,n.target.z].join(",");
+ const stamp=[pose,neonActive.value,sceneIndex,t.zoom,run?1:0,t.position.x,t.position.y,t.position.z,t.aspect,n.target.x,n.target.y,n.target.z].join(",");
  const moved=lastFrame!==stamp;
  const resized=adapt(now,moved);
  const idle=!moved&&!resized&&!mirrorPending;
@@ -6076,7 +6179,7 @@ const pose=[activeCar,rxLift,V,...doors.map(d=>d.amount)].join(',');
  const refresh=changed||resized||!moved||now-mirrorAt>=1000/mirrorHz-.35;
  mirrorPending=!refresh;
  lastPose=pose;lastFrame=stamp;
- for(let rail of rails)rail.visible=sceneIndex===0&&V<.2&&t.position.x*Math.sin(rail.rotation.y)+t.position.z*Math.cos(rail.rotation.y)>-1;
+ for(let rail of rails)rail.visible=!neonActive.value&&sceneIndex===0&&V<.2&&t.position.x*Math.sin(rail.rotation.y)+t.position.z*Math.cos(rail.rotation.y)>-1;
  for(let [group,spot,center] of contacts){spot.position.set(center.x,.012,center.z+(run?0:group.position.z));if(run)spot.position.applyQuaternion(w.quaternion).add(w.position)}
  if(refresh){mirrorAt=now;dock.visible=d.visible=false;s.shadowMap.autoUpdate=false;
  w.position.y*=-1;w.scale.y=-1;s.setRenderTarget(mirror);s.render(e,t);s.setRenderTarget(null);w.position.y*=-1;w.scale.y=1;
@@ -6204,6 +6307,74 @@ w.traverseVisible(m=>{
  if(['tyre','wheel','rotor','caliper'].includes(kind))copy.userData.wheelPart=kind
  copy.applyMatrix4(m.matrixWorld);copy.renderOrder=m.renderOrder;garageCar.add(copy)
 });
+// A choice on the 458 only. Do not replace or unload any of the 3 panoramas.
+let realAssets,showCabin,realRequest=0,preferReal=false
+const styleBar=Ot('style458'),realBtn=Ot('real458'),classicBtn=Ot('classic458')
+const glassMaterials=[...M].filter(m=>m.name==='458_glazing')
+function syncLook(){
+ const on=preferReal&&activeCar===0
+ neonActive.value=+on
+ document.body.classList.toggle('neon458',on)
+ styleBar.hidden=!!activeCar
+ realBtn.setAttribute('aria-pressed',String(on))
+ classicBtn.setAttribute('aria-pressed',String(!on))
+ showCabin?.(on)
+ for(const m of glassMaterials){
+   if(m.transparent!==on){m.transparent=on;m.depthWrite=!on;m.needsUpdate=true}
+ }
+ dockMode=!on&&sceneIndex===1
+ document.body.classList.toggle('pier',dockMode)
+ locationsUniform.value=on?0:sceneIndex
+ n.minPolarAngle=.26
+ n.maxDistance=on?16:dockMode?13:28
+ floorMesh.scale.setScalar(dockMode?16:1)
+ lastFrame=''
+}
+function restoreAngle(){
+ if(neonActive.value)frameCar(.65,1.45)
+ else if(dockMode)harbourView()
+ else if(sceneIndex===2)rooftopView()
+ else if(activeCar)defaultAngle(activeCar)
+ else a()
+}
+async function selectLook(on){
+ if(run||activeCar||racing)return
+ const id=++realRequest
+ styleBar.setAttribute('aria-busy',String(on&&!showCabin))
+ realBtn.textContent=on&&!showCabin?'加载中…':'写实 · 赛博夜景'
+ if(on&&!showCabin){
+  try{
+   realAssets??=Promise.all([panoramaMap('rosso/lake.png'),carSource('rosso/cabin'),import('./rosso/cabin.mjs?v=45')])
+   const [plate,root,{fitCabin}]=await realAssets
+   if(id!==realRequest||activeCar||run||racing||Ot('modes').open)return
+   if(!showCabin){
+    setDoor(0,true);xr.value=0;yl();cancelFlight();V=k=0;separate(0)
+    neonPlate.value=plate
+    showCabin=fitCabin(root,{C,doors,parts:S,redraw(){lastFrame=''}})
+   }
+  }catch(error){
+   realAssets=null
+   if(id===realRequest){realBtn.textContent='加载失败 · 重试';console.warn('458 showroom',error)}
+   return
+  }finally{
+   if(id===realRequest){
+    styleBar.setAttribute('aria-busy','false')
+    if(realBtn.textContent==='加载中…')realBtn.textContent='写实 · 赛博夜景'
+   }
+  }
+ }
+ if(preferReal===on)return
+ plannedScene=sceneIndex;sceneMenu.removeAttribute('aria-busy')
+ stow458();setDoor(0,true);xr.value=0;yl();cancelFlight();V=k=0;separate(0)
+ preferReal=on
+ syncLook();restoreAngle();updateLocation()
+ try{localStorage.setItem('jinji.458.look',on?'neon':'classic')}catch{}
+}
+classicBtn.onclick=()=>selectLook(false)
+realBtn.onclick=()=>selectLook(true)
+styleBar.hidden=false
+try{if(localStorage.getItem('jinji.458.look')==='neon')selectLook(true)}catch{}
+
 const launch=Ot('goRace');Ot('challenge').disabled=false;
 const raceCars=new Map()
 function buildDriver(id){
@@ -6279,13 +6450,13 @@ launch.onclick=async()=>{
   if(driver&&!raceCars.has(driver))raceCars.set(driver,buildDriver(driver))
   if(!raceModule){
    launch.textContent='载入赛道 …';
-   const {createRace}=await import('./race.js?v=46');
-   raceModule=await createRace({s,car:garageCar,waterfront,eastbank,shadow:d,phone,budget:pixelBudget,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
-    setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;lastFrame='';q();launch.disabled=false;Ot('challenge').focus({preventScroll:true})
+   const {createRace}=await import('./race.js?v=47');
+   raceModule=await createRace({s,neonUniforms,car:garageCar,waterfront,eastbank,shadow:d,phone,budget:pixelBudget,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
+    neonDrive.value=0;setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;lastFrame='';q();launch.disabled=false;Ot('challenge').focus({preventScroll:true})
    }})
   }
-  Ot('modes').close();n.enabled=false;racing=raceModule;racing.start(Ot('modes').dataset.choice,raceCars.get(driver),driver)
- }catch(err){console.error(err);Ot('modes').close();setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;Ot('race').hidden=true;document.body.classList.remove('driving');q();launch.disabled=false;Ot('hint').textContent='赛道加载失败，请重试'}
+  neonDrive.value=1;Ot('modes').close();n.enabled=false;racing=raceModule;racing.start(Ot('modes').dataset.choice,raceCars.get(driver),driver)
+ }catch(err){console.error(err);Ot('modes').close();neonDrive.value=0;setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;Ot('race').hidden=true;document.body.classList.remove('driving');q();launch.disabled=false;Ot('hint').textContent='赛道加载失败，请重试'}
  finally{Ot('modes').classList.remove('entering');launch.textContent='进入赛道　❯❯'}
 };
 
@@ -6302,7 +6473,7 @@ Ot('motor').onclick=()=>{
  const x=[0,2.42,2.5,-2.39,-1.94][activeCar];inspect(_r(x+Math.sign(x)*1.84,2.24,1.52),_r(x,1.31,0))
 };
 Ot('rotor').onclick=()=>inspect(_r(-3.75,1.94,2.48),_r([-1.16,-1.126,-1.18,-1.414,-.96][activeCar],.68,activeCar?1.44:1.08));
-Gu=F=>{if(F&&!activeCar&&!Wu)requestKit();Ot('study').hidden=!F;if(closeUp&&F){Ot('overview').onclick()}closeUp=false;if(opened||returnPose)setDoor(0,true);if(cabinMove){n.target.copy(cabinMove.end.target);t.position.copy(cabinMove.end.position);cabinMove=null}if(!run&&!!F!==!!k){cancelFlight();if(!F&&dockMode)harbourView();else if(!F&&sceneIndex===2)rooftopView();else if(!F&&activeCar)defaultAngle(activeCar);else moveCabin(F?{target:_r(0,activeCar?1.49:1.24,0),position:_r(-3.24,activeCar?4.15:3.84,6.1)}:{target:r,position:i})}k=F;hint.textContent=F?'拖动旋转 · 点击部件查看':'点击车门或车灯 · 拖动旋转'},a();function q(){if(racing)return;let F=Di.clientWidth,J=Di.clientHeight;!F||!J||(o=F/J<1.27,t.aspect=F/J,t.fov=114.592*Math.atan(Math.max(.418/t.aspect,.178)),t.setViewOffset(F,J,F*(F>680||F>J? .107:0),J*(F>680||F>J?-.018:.069),F,J),t.updateProjectionMatrix(),fullDpr=Math.min(devicePixelRatio,pixelLimit,Math.sqrt(pixelBudget/(F*J))),currentDpr=fullDpr,s.setDrawingBufferSize(F,J,fullDpr),lastFrame="")}new ResizeObserver(q).observe(Di),q(),a(),Ot("zoom-in").onclick=()=>Z(.86),Ot("zoom-out").onclick=()=>Z(1.17);function Z(F){cancelFlight();Ni();let J=t.position.clone().sub(n.target);J.setLength(Xn.clamp(J.length()*F,n.minDistance,n.maxDistance)),t.position.copy(n.target).add(J),n.update()}Ot("reset").onclick=()=>{finishDrift();setLights(false);if(dockMode){xr.value=0;yl();harbourView();return}if(sceneIndex===2){xr.value=0;yl();rooftopView();return}if(activeCar){xr.value=0;yl();defaultAngle(activeCar);return}cancelFlight();Ni(),xr.value=0,yl(),cancelFlight(),a()},Ot("enter").onclick=()=>{Ni(),s.domElement.focus()},n.addEventListener("start",Ni),s.domElement.tabIndex=0,s.domElement.setAttribute("aria-label","3D \u8F66\u8F86\u89C6\u7A97\u3002\u65B9\u5411\u952E\u65CB\u8F6C\uFF0C\u52A0\u51CF\u53F7\u7F29\u653E\u3002"),s.domElement.addEventListener("keydown",F=>{if(run)return;if(F.key==="+"||F.key==="=")Z(.86);else if(F.key==="-")Z(1.17);else if(F.key.startsWith("Arrow")){let J=new ni().setFromVector3(t.position.clone().sub(n.target));F.key==="ArrowLeft"&&(J.theta-=.14),F.key==="ArrowRight"&&(J.theta+=.14),F.key==="ArrowUp"&&(J.phi-=.1),F.key==="ArrowDown"&&(J.phi+=.1),J.phi=Xn.clamp(J.phi,.26,Math.PI*.491),t.position.setFromSpherical(J).add(n.target),n.update(),Ni()}else return;F.preventDefault()});let X=new ar,ie=new Ee,H;s.domElement.addEventListener("pointerdown",F=>{H=[F.clientX,F.clientY]}),s.domElement.addEventListener("pointerup",F=>{if(run)return;if(!H||Math.hypot(F.clientX-H[0],F.clientY-H[1])>5)return;let J=Di.getBoundingClientRect();ie.set((F.clientX-J.left)/J.width*2-1,1-(F.clientY-J.top)/J.height*2),X.setFromCamera(ie,t);let he=X.intersectObjects(activeCar?[loaded.get(activeCar)]:[w],true).find(h=>{for(let o=h.object;o;o=o.parent)if(!o.visible)return false;return true});if(he&&V<.01&&k===0){
+Gu=F=>{if(F)stow458();if(F&&!activeCar&&!Wu)requestKit();Ot('study').hidden=!F;if(closeUp&&F){Ot('overview').onclick()}closeUp=false;if(opened||returnPose)setDoor(0,true);if(cabinMove){n.target.copy(cabinMove.end.target);t.position.copy(cabinMove.end.position);cabinMove=null}if(!run&&!!F!==!!k){cancelFlight();if(!F&&dockMode)harbourView();else if(!F&&sceneIndex===2)rooftopView();else if(!F&&activeCar)defaultAngle(activeCar);else moveCabin(F?{target:_r(0,activeCar?1.49:1.24,0),position:_r(-3.24,activeCar?4.15:3.84,6.1)}:{target:r,position:i})}k=F;hint.textContent=F?'拖动旋转 · 点击部件查看':'点击车门或车灯 · 拖动旋转'},a();function q(){if(racing)return;let F=Di.clientWidth,J=Di.clientHeight;!F||!J||(o=F/J<1.27,t.aspect=F/J,t.fov=114.592*Math.atan(Math.max(.418/t.aspect,.178)),t.setViewOffset(F,J,F*(F>680||F>J? .107:0),J*(F>680||F>J?-.018:.069),F,J),t.updateProjectionMatrix(),fullDpr=Math.min(devicePixelRatio,pixelLimit,Math.sqrt(pixelBudget/(F*J))),currentDpr=fullDpr,s.setDrawingBufferSize(F,J,fullDpr),lastFrame="")}new ResizeObserver(q).observe(Di),q(),a(),Ot("zoom-in").onclick=()=>Z(.86),Ot("zoom-out").onclick=()=>Z(1.17);function Z(F){cancelFlight();Ni();let J=t.position.clone().sub(n.target);J.setLength(Xn.clamp(J.length()*F,n.minDistance,n.maxDistance)),t.position.copy(n.target).add(J),n.update()}Ot("reset").onclick=()=>{stow458();finishDrift();setLights(false);if(neonActive.value){xr.value=0;yl();restoreAngle();return}if(dockMode){xr.value=0;yl();harbourView();return}if(sceneIndex===2){xr.value=0;yl();rooftopView();return}if(activeCar){xr.value=0;yl();defaultAngle(activeCar);return}cancelFlight();Ni(),xr.value=0,yl(),cancelFlight(),a()},Ot("enter").onclick=()=>{Ni(),s.domElement.focus()},n.addEventListener("start",Ni),s.domElement.tabIndex=0,s.domElement.setAttribute("aria-label","3D \u8F66\u8F86\u89C6\u7A97\u3002\u65B9\u5411\u952E\u65CB\u8F6C\uFF0C\u52A0\u51CF\u53F7\u7F29\u653E\u3002"),s.domElement.addEventListener("keydown",F=>{if(run)return;if(F.key==="+"||F.key==="=")Z(.86);else if(F.key==="-")Z(1.17);else if(F.key.startsWith("Arrow")){let J=new ni().setFromVector3(t.position.clone().sub(n.target));F.key==="ArrowLeft"&&(J.theta-=.14),F.key==="ArrowRight"&&(J.theta+=.14),F.key==="ArrowUp"&&(J.phi-=.1),F.key==="ArrowDown"&&(J.phi+=.1),J.phi=Xn.clamp(J.phi,.26,Math.PI*.491),t.position.setFromSpherical(J).add(n.target),n.update(),Ni()}else return;F.preventDefault()});let X=new ar,ie=new Ee,H;s.domElement.addEventListener("pointerdown",F=>{H=[F.clientX,F.clientY]}),s.domElement.addEventListener("pointerup",F=>{if(run)return;if(!H||Math.hypot(F.clientX-H[0],F.clientY-H[1])>5)return;let J=Di.getBoundingClientRect();ie.set((F.clientX-J.left)/J.width*2-1,1-(F.clientY-J.top)/J.height*2),X.setFromCamera(ie,t);let he=X.intersectObjects(activeCar?[loaded.get(activeCar)]:[w],true).find(h=>{for(let o=h.object;o;o=o.parent)if(!o.visible)return false;return true});if(he&&V<.01&&k===0){
  if(he.object.name==='rear-light-guide'||X.intersectObjects(activeCar?[loaded.get(activeCar)]:[C[1]],true).some(h=>h.object.name==='rear-light-guide'&&Math.abs(h.distance-he.distance)<.008)){Ni();setLights(!lights);return}
  let [px,py,pz]=lensData[activeCar],hit=he.point;
  if(Math.abs(hit.x-px)<.38&&Math.abs(hit.y-py)<.213&&Math.abs(Math.abs(hit.z)-pz)<.251){Ni();setLights(!lights);return}
@@ -6314,10 +6485,13 @@ for(let Pe=he?.object;Pe;Pe=Pe.parent)if(Pe.userData.part!==void 0){Xu(Pe.userDa
  if(document.hidden)return;
  if(!activeCar&&V>0&&!Wu){requestKit();V=0}
  const time=performance.now();
- if(!run&&!flight&&!cabinMove&&V===k&&lastFrame&&!mirrorPending&&time-lastMotion>300&&time-lastStep<1000/(sceneIndex===2?6:ambientHz)-.5&&Math.abs(rxLift-Number(activeCar===4&&lights))<.001&&!doors.some(d=>d.id===activeCar&&d.amount!==Number(d.side===opened)))return;
+ if(!run&&!flight&&!cabinMove&&!lids458.some(panel=>panel.length)&&V===k&&lastFrame&&!mirrorPending&&time-lastMotion>300&&time-lastStep<1000/(sceneIndex===2?6:ambientHz)-.5&&Math.abs(rxLift-Number(activeCar===4&&lights))<.001&&!doors.some(d=>d.id===activeCar&&d.amount!==Number(d.side===opened)))return;
  lastStep=time;separate(V);
  const pct=String(Math.round(V*100));if(s.domElement.dataset.exploded!==pct)s.domElement.dataset.exploded=pct;
- t.updateProjectionMatrix();tickDoors();animateView();tickDrift();run?t.lookAt(n.target):n.update();wetRender()})}const driftSound=new Audio();driftSound.preload='none';driftSound.src='drift0.mp3';const sound=Ot('engine-sound'),playEngine=Ot('engine');
+ tickDoors();if(!opened&&!cabinMove)cabinZoom=1;t.zoom*=cabinZoom;
+ // Leave room for the car title when rotating a phone into landscape.
+ if(neonActive.value&&!opened&&!run)t.zoom*=1-.115*bs(1.86,2.36,t.aspect)
+ t.updateProjectionMatrix();animateView();tickDrift();showroomOrbit();wetRender()})}const driftSound=new Audio();driftSound.preload='none';driftSound.src='drift0.mp3';const sound=Ot('engine-sound'),playEngine=Ot('engine');
 function audioState(active,msg){
  playEngine.setAttribute('aria-pressed',String(active));
  Ot('audio-label').textContent=msg||(active?'停止播放':'发动机声浪');

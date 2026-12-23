@@ -73,3 +73,18 @@ test('light response depends on elapsed time at different frame rates',()=>{
     assert.ok(Math.abs(off-levels[0][1])<1e-9)
   }
 })
+
+test('colour changes and braking reuse one road reflection receiver',()=>{
+  const {brakes,reflection}=rig()
+  const chassis=reflection.parent,uniforms=reflection.material.uniforms
+  for(const [id,rgb] of [[0,[.97,.055,.07]],[2,[1,.769,0]],[4,[.149,.482,.459]],[0,[.1,.47,1]]]){
+    brakes.setCar(id,new Node(),rgb)
+    brakes.update(.3,true)
+    assert.equal(uniforms.pressure.value,1)
+    brakes.reset()
+    assert.equal(uniforms.paint.value,rgb)
+    assert.equal(uniforms.pressure.value,0)
+    assert.equal(chassis.children.length,1)
+    assert.equal(chassis.children[0],reflection)
+  }
+})

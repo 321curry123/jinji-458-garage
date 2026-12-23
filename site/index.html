@@ -4,8 +4,10 @@
 <meta charset="utf-8">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23051828'/%3E%3Cpath d='M3 24 8 8h6l5 9 3-9h7l-5 16h-6l-6-9-3 9Z' fill='%2354ffdc'/%3E%3C/svg%3E">
 <link rel="preload" href="cover30.webp" as="image" fetchpriority="high">
-<link rel="preload" href="garage31.js?v=45" as="script">
+<link rel="preload" href="garage31.js?v=49" as="script">
 <link rel="preload" href="italia30.glb" as="fetch" crossorigin>
+<link rel="preload" href="rosso/cabin.glb" as="fetch" crossorigin>
+<link rel="preload" href="rosso/lake.png" as="image">
 <link rel="preload" href="lakeside-30.webp" as="image">
 <link rel="preload" href="eastbank-30.webp" as="image">
 <link rel="preload" href="harbour26.webp" as="image">
@@ -148,16 +150,16 @@ input[type=range]::-webkit-slider-thumb{box-shadow:0 0 13px #aa7aff91;background
 }
 @container(max-width:330px){.loc-order span,.loc-type small{display:none}.loc-shell button{width:33px}.loc-type{min-width:74px}.loc-type strong{font-size:.79rem}}
 .stills .stage:not([data-ready=true]) .location{display:block}
-.stills .stage::after,.stills .stage::before,.stills #drift,.stills .stage-tools,.stills .slider,.stills .steps,.stills .part,.stills #enter,.stills .extras button:not(#engine),.stills canvas{display:none}
-.stills .stage{aspect-ratio:1.6;align-self:start;min-height:0}
-.garage-still{display:block;width:100%;height:100%;object-fit:cover}
-.stills .extras{grid-template-columns:1fr}
+.stills .stage::after,.stills .stage::before,.stills #drift,.stills #stage .stage-tools,.stills #stage .stage-caption,.stills #shut,body.stills .layout #quick,.stills .slider,.stills .steps,.stills .part,.stills #enter,.stills .extras button:not(#engine),.stills canvas{display:none}
+body.stills .layout #stage{right:calc(min(340px,34vw) + 2 * var(--pad));background:#051321}
+.garage-still{display:block;width:100%;height:100%;object-fit:contain}
+.stills .layout .panel .extras{grid-template-columns:1fr}
 .stills .panel{align-self:start}
 .stills .angles button[aria-pressed=true]{color:var(--cyan);border-color:var(--cyan);background:#164138}
-.stills .stage #hint{max-width:100%}
-@media(max-width:600px){
- .stills .stage{aspect-ratio:1.53}
- .stills .stage #hint{font-size:10px}
+@media(max-width:680px) and (orientation:portrait){
+ body.stills .layout #stage{right:0;height:calc(100% - var(--bar) - min(40dvh,260px))}
+ body.stills .layout .panel{max-height:min(39dvh,250px);bottom:1dvh;right:3%;padding:12px;gap:7px}
+ body.stills header{bottom:min(41dvh,265px)}
 }
 </style><style>
 .status[aria-busy="true"]::before{
@@ -186,10 +188,10 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 .stage-tools button:is(#zoom-in,#zoom-out):hover{background-color:#65cecd44;border-color:#82ffea}
 .stage-tools button:is(#zoom-in,#zoom-out)::before,.stage-tools #zoom-in::after{content:"";position:absolute;inset:0;margin:auto;width:13px;height:2px;background:#f4fffe;border-radius:2px}
 .stage-tools #zoom-in::after{transform:rotate(90deg)}
-</style><link rel="stylesheet" href="race.css?v=43"><link rel="stylesheet" href="lobby.css?v=41"><link rel="stylesheet" href="tuning.css?v=41">
+</style><link rel="stylesheet" href="race.css?v=43"><link rel="stylesheet" href="lobby.css?v=49"><link rel="stylesheet" href="tuning.css?v=41">
 <link rel="stylesheet" href="interaction.css?v=43">
 <link rel="stylesheet" href="circuit.css?v=44">
-<script type="module" src="tuning.js?v=44"></script><link rel="stylesheet" href="rosso/style.css?v=45">
+<script type="module" src="tuning.js?v=44"></script><link rel="stylesheet" href="rosso/style.css?v=49">
 </head>
 <body>
 <header><div><p class="placename">金鸡湖 · 夜间展厅</p><h1>Ferrari <span>458</span> Italia</h1></div><div id="status" class="status" role="status" aria-busy="true">载入 3D</div></header>
@@ -197,9 +199,9 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 <nav aria-label="选择车型"><button data-car="0" disabled aria-pressed="true" style="--swatch:#ff3834">458 Italia</button><button data-car="1" disabled aria-pressed="false" style="--swatch:#eff3fc">SF90 Spider</button><button data-car="2" disabled aria-pressed="false" style="--swatch:#ffcb18">Huracán</button><button data-car="3" disabled aria-pressed="false" style="--swatch:#f5f4ef">Urus</button><button data-car="4" disabled aria-pressed="false" style="--swatch:#513c58">RX-7 FD</button></nav>
   <section id="stage" class="stage" aria-label="Ferrari 458 Italia 夜景与 3D 视窗">
     <div class="scenery">
-    <div id="style458" role="group" aria-label="458 车辆与场景风格" hidden>
-      <button id="classic458" aria-pressed="true">风格化</button>
-      <button id="real458" aria-pressed="false">写实 · 赛博夜景</button>
+    <div id="style458" role="group" aria-label="458 车身外观" hidden>
+      <button id="real458" aria-pressed="true">拟真</button>
+      <button id="classic458" aria-pressed="false">风格化</button>
     </div>
     <div class="location" id="scene-menu" role="group" aria-label="切换背景">
       <div class="loc-shell">
@@ -213,9 +215,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
       <div class="markers" aria-hidden="true"><i></i><i></i><i></i></div>
     </div>
     </div>
-    <div class="detail458" role="group" aria-label="写实 458 细节">
-      <button id="front458" aria-pressed="false">打开前盖</button>
-      <button id="rear458" aria-pressed="false">打开后盖</button>
+    <div class="detail458" role="group" aria-label="458 细节">
       <button id="seat458" hidden>座椅</button>
       <button id="dashboard458" hidden>中控</button>
       <div id="trim458" role="group" aria-label="内饰颜色" hidden>
@@ -252,6 +252,13 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
     </section>
 <div id="quick">
  <div id="colors"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20c4 0 0-6 4-6h2C26 16 22 2 12 2Z"/><path d="M6 11h1m2-4h1m4 0h1m2 4h1" stroke-width="3"/></svg></div>
+ <div id="lids458" role="group" aria-label="458 前后盖">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 15v-2l2-1 4-4h7l4 4 3 1v3h-2M4 16H2m6 0h8M8 12h11M8 8 3 5m12 3 6-3"/><circle cx="6" cy="16" r="2"/><circle cx="18" cy="16" r="2"/></svg>
+   <div>
+      <button id="front458" aria-pressed="false">打开前盖</button>
+      <button id="rear458" aria-pressed="false">打开后盖</button>
+   </div>
+ </div>
  <button id="parts"><svg viewBox="0 0 24 24"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg><span>车辆拆解</span></button>
 </div>
 <button id="challenge" disabled><svg viewBox="0 0 40 40" fill="currentColor"><path d="M6 2H3v36h3zM8 4h7v7H8zm14 0h7v7h-7zm-7 7h7v7h-7zm14 0h7v7h-7zM8 18h7v7H8zm14 0h7v7h-7zm-7 7h7v7h-7zm14 0h7v7h-7z"/></svg><span>START DRIVE<small>开始驾驶</small></span></button>
@@ -333,7 +340,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 <footer>车模 <a href="https://sketchfab.com/3d-models/2013-ferrari-458-italia-168d1668d7084df982258a1fd01b5034">OUTPISTON · 2013 Ferrari 458 Italia</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a> · 网页调整了方向、尺寸与材质。面板、底架、制动、悬架与动力总成为风格化示意。金鸡湖环景根据洲际酒店实拍与周边地标艺术还原。维多利亚港为手绘环景，白玉兰观景台与周边天际线为艺术重构。<br>声浪 <a href="https://commons.wikimedia.org/wiki/File:Ferrari_458_Italia.ogg">Ferrari 458 Italia · Edvvc / Ed Pond</a> · 2010 古德伍德速度节起步实录 · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> · 已转码、调节音量并加入淡入淡出。<br><a href="https://sketchfab.com/models/8f8ef613e39746668b4f0268a3176dde">SF90 Spider 预览 / Ddiaz Design</a> · 车模改编 · <a href="https://sketchfab.com/models/2c80c667232544649328cf3589921bcd">SF90 XX Stradale / Ddiaz Design</a>（敞篷改装） · <a href="https://sketchfab.com/models/2071701c66d044f988ea610838fd690a">YEEZY HURACAN / Hammad</a> · <a href="https://sketchfab.com/models/285af8e962924feca3d1dc61550aa716">Lamborghini Urus / jakob.kush367</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 调整尺寸、车漆和材质。<br>声浪素材 · <a href="https://commons.wikimedia.org/wiki/File:Ferrari_SF90_-_engine_and_exhaust_sound_%28YouTube_hxXRbb6VFZw%29.opus">SF90 / Hungarian Supercar Spotters</a> · <a href="https://commons.wikimedia.org/wiki/File:Lamborghini_Urus_-_engine_and_exhaust_sound_%28YouTube_VohRqzrnZ2U%29.opus">URUS / Hungarian Supercar Spotters</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、均衡及混入合成胎噪。458 漂移混音沿用 CC BY-SA 3.0。车门、内饰和灯光为风格化改编。<br>Huracán EVO Spyder · <a href="https://freesound.org/people/JaimeLopes/sounds/564375/">Lamborghini Sounds / JaimeLopes</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 启动与行驶实录剪辑、均衡及音量调整，漂移版本混入合成胎噪。<br>RX-7 FD · <a href="https://sketchfab.com/3d-models/mazda-rx-7-9b06522c4bf84ee0908f4482ee4a506e">Mazda RX 7 / hidan1199</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 车漆、座舱和车门改编。<a href="https://commons.wikimedia.org/wiki/File:Mazda_RX-7_-_engine_and_exhaust_sound_(YouTube_4z0y1H2REvE).opus">RX-7 声浪 / Taz Ringer</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、调音及胎噪混音。</footer>
 
 
-<script src="lobby.js?v=44"></script><script defer src="garage31.js?v=45"></script>
-<script defer src="interaction.js?v=43"></script>
+<script src="lobby.js?v=49"></script><script defer src="garage31.js?v=49"></script>
+<script defer src="interaction.js?v=49"></script>
 </body>
 </html>

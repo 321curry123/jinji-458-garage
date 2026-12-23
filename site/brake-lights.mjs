@@ -42,7 +42,7 @@ const stopStrip = {
 const wetReflection = {
   vertexShader:`
     varying vec2 road,world;
-    varying vec3 leftLamp,rightLamp;
+    varying vec3 leftLamp,rightLamp,bodyPatch;
     uniform float spacing,height;
     vec3 projectLamp(float x,vec2 eye){
       vec2 lamp=vec2(x,0.);
@@ -60,12 +60,17 @@ const wetReflection = {
       vec2 eye=vec2(dot(view,modelMatrix[0].xyz),2.-dot(view,modelMatrix[1].xyz));
       leftLamp=projectLamp(-spacing,eye);
       rightLamp=projectLamp(spacing,eye);
+      // Approximate the painted bumper as a band below the lights. The
+      // mirror point moves with the chase camera, including during drifts.
+      float ratio=.56*height/(.56*height+max(cameraPosition.y,.2));
+      bodyPatch=vec3(road-eye*ratio,1.-ratio);
       world=pos.xz;
       gl_Position=projectionMatrix*viewMatrix*pos;
     }`,
   fragmentShader:`
     varying vec2 road,world;
-    varying vec3 leftLamp,rightLamp;
+    varying vec3 leftLamp,rightLamp,bodyPatch;
+    uniform vec3 paint;
     uniform float pressure;
     #ifdef ROAD_GRAIN
       uniform sampler2D grain;
@@ -73,8 +78,8 @@ const wetReflection = {
     vec2 reflection(vec3 lamp,float waviness){
       float lateral=lamp.x+waviness;
       float along=lamp.y;
-      float width=.126+.092*max(along,0.);
-      vec2 q=vec2(lateral/width,(along-lamp.z)*.93);
+      float width=.105+.081*max(along,0.);
+      vec2 q=vec2(lateral/width,(along-lamp.z)*.84);
       float streak=exp(-dot(q,q));
       float spill=exp(-3.*lateral*lateral-1.4*along*along);
       return vec2(streak,spill)*smoothstep(-.35,.24,along);
@@ -84,21 +89,29 @@ const wetReflection = {
       #ifdef ROAD_GRAIN
         grainNoise=texture2D(grain,world*vec2(.105,.088)).rb-.5;
       #endif
-      float roughness=.10*grainNoise.y;
+      float roughness=.13*grainNoise.y;
       vec2 light=reflection(leftLamp,roughness)+reflection(rightLamp,roughness);
       float fade=(1.-smoothstep(3.,4.5,road.y))*(1.-smoothstep(2.4,3.5,abs(road.x)));
-      vec3 c=light.x*vec3(.67,.044,.022)+light.y*vec3(.27,.009,.022);
-      gl_FragColor=vec4(c,fade*(.18+.82*pressure)*(.89+.31*grainNoise.x));
+      // Break the reflection up with the same grain already sampled for
+      // the lamps. Leave a dark gap below the tyres and exhaust.
+      vec2 patchUV=(bodyPatch.xy+vec2(roughness,.18*grainNoise.x))/bodyPatch.z;
+      float edge=abs(patchUV.x);
+      float bumper=(1.-smoothstep(.73,1.22,edge))*exp(-1.45*patchUV.y*patchUV.y);
+      bumper*=smoothstep(.04,.49,road.y)*(.52+.48*smoothstep(.17,.61,edge));
+      vec3 lamps=light.x*vec3(.82,.063,.037)+light.y*vec3(.32,.013,.026);
+      vec3 c=lamps*(.33+.67*pressure)+paint*bumper*.24;
+      gl_FragColor=vec4(c,fade*clamp(.82+.62*grainNoise.x,0.,1.));
     }`
 }
 
 export function createBrakeLights({quad,shader,geo,mesh,chassis,grain}) {
   const pressure={value:0},spacing={value:0},height={value:0}
+  const paint={value:null}
   const halfWidth={value:0},curve={value:0},drop={value:0}
   const options={transparent:true,depthWrite:false,toneMapped:false}
   const floor=quad(7,5,new shader({...options,...wetReflection,blending:2,
     defines:grain?{ROAD_GRAIN:1}:{},
-    uniforms:{pressure,spacing,height,grain}}))
+    uniforms:{pressure,spacing,height,grain,paint}}))
   floor.rotation.x=-Math.PI/2
   floor.renderOrder=3
   chassis.add(floor)
@@ -121,8 +134,9 @@ export function createBrakeLights({quad,shader,geo,mesh,chassis,grain}) {
     for(const lens of optics)lens.value=.35+2.75*level
   }
   return {
-    setCar(id,model){
+    setCar(id,model,colour=[0,0,0]){
       apply(0)
+      paint.value=colour
       // Only the race model owns these cloned guide and bloom uniforms.
       optics=model.children.map(m=>m.material?.uniforms?.power).filter(Boolean)
       const {centre:[x,y,w,c,d],lamps:[z,h,s]}=profiles[id]

@@ -1,5 +1,4 @@
-// Fixed Jinji Lake plate, shared between the showroom and the lacquer.
-// Only its skyline is sampled for the moving, panoramic driving view.
+// Color treatment of the reflection texture used by the Rosso paint and glass.
 export const cityGrade = `vec3 promenade(vec3 rgb,vec2 uv){
  float x=uv.x,y=uv.y;
  float dx=abs(x-.518);
@@ -50,25 +49,4 @@ export const cityGrade = `vec3 promenade(vec3 rgb,vec2 uv){
  stone+=vec3(.016,.022,.037)*exp(-730.*abs(nearEdge-.005));
  base=mix(base,stone,smoothstep(-.002,.001,nearEdge));
  return base;
-}`
-export const backdrop = `
-uniform sampler2D neonPlate;
-uniform float neonLift;
-${cityGrade}
-vec3 nightPlaza(vec2 uv){
- float aspect=dockSize.x/dockSize.y;
- // Crop the sides on portrait screens so the landmark keeps its proportions.
- float crop=clamp(aspect/1.77778,.31,1.);
- uv.x=.5+(uv.x-.5)*crop;
- uv.y=.5+(uv.y-.5)*min(1.,1.77778/aspect);
- uv.y-=neonLift*smoothstep(0.,.48,uv.y);
- vec3 wet=texture2D(neonPlate,uv).rgb;
-    float x=uv.x;
-    float skyline=x<.17?.705:x<.212?.693:x<.252?.758:x<.288?.812:
-                  x<.344?.731:x<.394?.622:x<.462?.665:x<.576?.789:
-                  x<.667?.681:x<.698?.68:x<.75?.773:x<.807?.724:.705;
-    float openSky=smoothstep(skyline-.011,skyline+.016,uv.y)*smoothstep(.133,.156,x)*(1.-smoothstep(.852,.861,x));
-    vec3 clouds=texture2D(neonPlate,uv,3.1).rgb;
-    wet=mix(wet,clouds*.69+vec3(.001,.003,.009),openSky);
-    return promenade(wet,uv)*mix(.67,.91,smoothstep(.15,.51,abs(uv.x-.5)));
 }`

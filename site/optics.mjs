@@ -7,6 +7,24 @@ export const cover458 = `
  float sky=smoothstep(.12,.68,bounce.y);
  c=mix(vec3(.12,.16,.21),vec3(.72,.82,.92),sky*.83+strip*.17);
  gl_FragColor.a=min(.63,.039+rim*.48+strip*.28+.055*sky);
+ if(P.y>1.40 && abs(P.x)>.54 && -P.z>.46){
+  // Stations along the two mirrored cover edges, measured in GLB rest space.
+  float y=P.y;
+  float outside=.838-.14*(y-1.428)-.056*max(y-1.584,0.)
+    -.048*max(y-1.71,0.)-.19*max(y-1.895,0.)
+    -.24*max(y-1.943,0.)-.39*max(y-1.987,0.)-.99*max(y-2.015,0.);
+  float d=outside-abs(P.x);
+  float width=clamp(fwidth(d),.0004,.006);
+  float edgeDist=abs(d-.003);
+  float clearZone=smoothstep(1.78,1.85,y)*(1.-smoothstep(1.93,1.994,y));
+  float lip=(1.-smoothstep(.0006,.0018+width,edgeDist))*(1.-.93*clearZone);
+  float arc=exp(-abs(d-.005)*103.)*smoothstep(1.49,1.63,y)*(1.-.84*clearZone);
+  float key=pow(max(0.,1.-abs(bounce.y+.11*bounce.z-.59)),38.);
+  float glint=.46*key+.18*strip;
+  c=mix(vec3(.19,.26,.31),vec3(.81,.91,1.),.41*sky+.54*rim);
+  c+=vec3(.46,.49,.51)*(glint+lip+.42*arc);
+  gl_FragColor.a=min(.94,.056+.10*sky+.25*rim+glint+.11*lip+.05*arc+lit*(.46*lip+.28*arc));
+ }
 `;
 
 export const housing458 = `
@@ -16,22 +34,34 @@ export const housing458 = `
   vec3 ray=inverseTransformDirection(reflect(-normalize(vViewPosition),N),viewMatrix);
   float refl=smoothstep(-.6,.8,ray.y);
   float gloss=pow(max(0.,dot(ray,normalize(vec3(-.47,.81,.35)))),16.);
-  float bright=.25+.4*refl+.32*smoothstep(.03,.15,abs(ray.y))+.08*gloss;
+  float bright=.17+.27*refl+.45*pow(abs(ray.y),5.)+.14*gloss;
   vec3 alloy=vec3(.91,.955,.985)*bright;
   c=vec3(.048,.054,.068)+vec3(.105,.12,.15)*refl+.08*edge+.11*gloss;
 
-  // Polished shelves behind the clear cover.
+  // The projector sits below the stepped row. Fit each diode to its own
+  // shelf, keeping the divider and its chrome facet visible when lit.
+  float h=-P.z;
+  float q=(h-.639)/.018;
+  float row=fract(q+.5)-.5;
   float u=abs(P.x)-(.800-.193*(P.y-1.50));
-  float rail=1.-smoothstep(.001,.0025+aa,abs(u+.027));
-  float q=(-P.z-.639)/.018;
-  float row=abs(fract(q+.5)-.5);
-  float led=1.-smoothstep(.64,1.+aa*32.,length(vec2(u/.011,row/.39)));
-  if(P.y<1.825 && -P.z>.648 && abs(u)<.038){
-   float fin=1.-smoothstep(.35,.47,row);
-   c=mix(c,alloy,.29*fin+.31*rail);
-   c+=vec3(.17,.19,.22)*exp(-abs(u)*76.)*(.6+lit);
-   c+=vec3(.73,.81,.87)*led*(.73+.50*lit);
-   c+=vec3(.12,.16,.21)*lit*exp(-abs(u)*93.);
+  if(P.y<1.806 && h>.63 && h<.765 && abs(u)<.056){
+   vec2 lens=vec2(u/.0125,row/.392);
+   float dist=length(lens);
+   float bevel=1.-smoothstep(.04,.15+aa*25.,abs(dist-1.15));
+   float led=1.-smoothstep(.63,1.+aa*23.,dist);
+   float fin=1.-smoothstep(.01,.08,abs(row+.39));
+   float rail=1.-smoothstep(.0006,.0028+aa,abs(u+.027));
+   float facets=max(.0,.9-abs(u+.018)*46.)*smoothstep(-.32,.46,row);
+   c*=.56;
+   c+=alloy*(.21*fin+.28*rail+.52*facets+.76*bevel);
+   c+=vec3(.095,.117,.134)*exp(-abs(u)*64.);
+   c+=vec3(.86,.93,1.)*(.63+lit*.77)*led;
+   c+=vec3(.52,.69,.82)*lit*(.88*exp(-.84*dist)+.36*exp(-abs(u)*77.));
+  }
+  if(P.y>1.85){
+   float lip=abs(h-.525-.38*(2.035-P.y));
+   float shine=exp(-54.*lip)*(.24+.24*refl);
+   c=c*.51+vec3(.86,.92,1.)*shine*(.63+.84*lit);
   }
 
   // Turned bezel, inner gasket and coated glass. The convex projector
@@ -43,7 +73,8 @@ export const housing458 = `
    float seat=1.-smoothstep(.0001,.0011+aa,abs(r-.048));
    vec2 radial=face/max(r,.0001);
    float turn=.54+.23*radial.y+.17*sin(9.*radial.x+4.*radial.y);
-   c=mix(c,alloy*turn+.12,ring)+trim*.39*alloy+seat*.54*alloy;
+   float lathe=.5+.5*cos((r-.051)*1580.);
+   c=mix(c*.43,alloy*(.36+.52*turn)+.06*lathe,ring)+trim*.61*alloy+seat*.85*alloy;
    c+=vec3(.07,.13,.21)*lit*exp(-26.*abs(r-.039));
    float glass=1.-smoothstep(.044-aa,.045+aa,r);
    vec2 p=face/.045;
@@ -53,7 +84,10 @@ export const housing458 = `
    bulb+=vec3(.63,.68,.69)*gloss+.19*smoothstep(.83,.96,ray.y);
    bulb+=vec3(.23,.28,.36)*exp(-32.*abs(p.y-.46+.14*p.x*p.x))*smoothstep(.0,.7,-p.x);
    float hot=1.-smoothstep(.54,1.1,length(p));
-   bulb=mix(bulb,vec3(.39,.61,.82)+vec3(.88,.71,.53)*hot,lit);
+   bulb*=.56+.38*smoothstep(.25,.5,length(p));
+   bulb+=vec3(.43,.51,.58)*exp(-abs(length(p)-.86)*45.);
+   bulb+=vec3(.95,1.,1.)*exp(-138.*dot(p-vec2(.28,.45),p-vec2(.28,.45)));
+   bulb=mix(bulb,vec3(.20,.37,.52)+vec3(1.08,.89,.71)*hot,lit);
    c=mix(c,bulb,glass)+vec3(.15,.21,.26)*lit*exp(-r*15.);
    c=mix(bucket,c,smoothstep(1.78,1.807,P.y)*(1.-smoothstep(1.848,1.875,P.y)));
   }

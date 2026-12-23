@@ -1,30 +1,27 @@
 #stage .scenery {position:absolute;top:15px;left:var(--pad);z-index:4;display:flex;align-items:center;gap:12px}
 #stage .scenery .location {position:relative;inset:auto}
-#style458 {display:flex;align-items:stretch;gap:3px;padding:3px;background:#04121dd9;border:1px solid #66ead099;transform:skew(-10deg);border-radius:5px;box-shadow:0 3px 18px #0107105c}
-#style458 button {font-size:14px;line-height:1.2;font-weight:750;padding:0 16px;min-height:32px;background:none;color:#c8e1ec;border:0;border-radius:3px;letter-spacing:.045em}
+#style458 {display:grid;grid-template-columns:1fr 1fr;gap:3px;padding:3px;background:linear-gradient(115deg,#071c28c9,#1d173bbf);border:1px solid #80f6de82;-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);border-radius:4px;box-shadow:0 3px 18px #0107105c}
+#style458 button {font-size:14px;line-height:1.2;font-weight:750;padding:0 14px;min-height:32px;background:none;color:#c8e1ec;border:0;border-radius:3px;letter-spacing:.045em}
 #style458 button:hover {background:#32667c88;color:white}
 #style458 button[aria-pressed=true]{background:linear-gradient(110deg,#a2ffe9,#45f2c5);color:#042321}
-#style458 #real458[aria-pressed=true] {background:linear-gradient(110deg,#77ecff,#c3a1ff 77%,#ffa6ef);color:#0d1334}
 #style458 button:focus-visible,.detail458 button:focus-visible {outline:2px solid white;outline-offset:1px}
-#style458[hidden],.tour #style458,.stills #style458,.detail458,body.neon458 #stage #view-next,body.neon458 #stage .location {display:none}
-#style458[aria-busy=true] #real458{animation:load458 .9s infinite alternate}
-@keyframes load458 {to{color:#89ffdf;background:#266a80}}
-body.neon458 .detail458 {display:flex;align-items:stretch;gap:5px;position:absolute;z-index:3;left:var(--pad);top:66px}
+#style458[hidden],.tour #style458,.tour .detail458,.stills .detail458,#stage:not([data-ready=true]) .detail458 {display:none}
+.detail458:not(:has(button:not([hidden]):not([data-trim]))){display:none}
+.detail458 {display:flex;align-items:stretch;gap:5px;position:absolute;z-index:3;left:var(--pad);top:66px}
 .detail458 button {font-size:12px;border:1px solid #8df9ff6e;background:#011326d9;border-radius:4px;min-height:32px;padding:5px 10px;color:white}
 .detail458 button[aria-pressed=true]{border-color:#78ffdf;color:#74ffda;background:#072b36e8}
 .detail458 #trim458 {display:flex;gap:5px}
-.detail458 [hidden],.detail458 #trim458[hidden],body.inspecting .detail458,.drifting .detail458 {display:none}
+.detail458 [hidden],.detail458 #trim458[hidden],body.inspecting #stage .detail458,#stage.drifting .detail458 {display:none}
 #trim458 button{width:30px;padding:0}
 #trim458 button:before{content:"";display:block;background:var(--trim);width:14px;height:14px;margin:auto;border-radius:50%;border:1px solid #fffb}
 @media(max-width:860px),(max-height:480px){
  #stage .scenery {gap:7px;top:8px}
  #style458 button {font-size:12px;min-height:25px;padding:0 9px}
- body.neon458 .detail458 {top:48px;gap:4px}
+ .detail458 {top:55px;gap:4px}
  .detail458 button {padding:4px 7px;font-size:11px;min-height:28px}
 }
 @media(max-width:680px) and (orientation:portrait),(max-width:580px){
  #stage .scenery{align-items:start;flex-direction:column}
- .detail458{max-width:calc(100% - 2 * var(--pad));flex-wrap:wrap}
+ .detail458{max-width:calc(100% - 2 * var(--pad));flex-wrap:wrap;top:91px}
  #style458 button{min-height:28px}
 }
-@media(prefers-reduced-motion:reduce){#style458[aria-busy=true] #real458{animation:none}}

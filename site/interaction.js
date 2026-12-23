@@ -79,7 +79,7 @@
       }
       return
     }
-    const group = event.target.closest('nav,#driverPick,.cards,#colors')
+    const group = event.target.closest('nav,#driverPick,.cards,#colors,#style458,#trim458')
     if (!group || !event.target.matches('button')) return
     const items = [...group.querySelectorAll('button:enabled')]
     const i = items.indexOf(event.target)

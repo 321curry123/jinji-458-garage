@@ -1,12 +1,12 @@
 import {BodyFeedback, createJets} from './feedback.mjs?v=44'
-import {createBrakeLights} from './brake-lights.mjs?v=43'
+import {createBrakeLights} from './brake-lights.mjs?v=49'
 import {cornering} from './handling.mjs?v=43'
 import {createRollingWheels} from './rolling.mjs?v=43'
 import {RaceAudio} from './race-audio.js?v=44'
 import {Drivetrain, isTuned} from './drivetrain.mjs?v=44'
 import {readTune} from './tuning.js?v=44'
 import {course, courseMap, STRAIGHT} from './course.mjs?v=44'
-import {detailTexture, panorama, pavement} from './shores.mjs?v=45'
+import {detailTexture, panorama, pavement} from './shores.mjs?v=48'
 import {loadCanopy, plantAvenue, lampHalo, exposureTravel} from './avenue.mjs?v=45'
 import {districts, districtBuilder, finishStructures} from './landmarks.mjs?v=44'
 import {RaceClock, recordKey, lapCount, formatTime as fmt, formatGap, validTrace} from './session.mjs?v=44'
@@ -15,7 +15,7 @@ import {buildChallenges} from './course-props.mjs?v=44'
 import {buildGuide,guideModes} from './guide.mjs?v=44'
 
 const tau=Math.PI*2,clamp=(a,l,h)=>Math.max(l,Math.min(h,a))
-export async function createRace({s,neonUniforms,car,waterfront,eastbank,shadow,phone,budget,scene,cam,group,mesh,plane,material,shader,texture,light,hemi,vec,exit}){
+export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,cam,group,mesh,plane,material,shader,texture,light,hemi,vec,exit}){
  const anisotropy=s.capabilities.getMaxAnisotropy()
  const trees=await loadCanopy(texture,anisotropy)
  const $=id=>document.getElementById(id),root=$('race'),hud=$('hud'),overlay=$('overlay'),world=new scene(),camera=new cam(53,1,.08,350)
@@ -60,7 +60,31 @@ export async function createRace({s,neonUniforms,car,waterfront,eastbank,shadow,
  const racerc=new group(),suspension=new group()
  world.add(racerc);racerc.add(suspension);suspension.add(car);car.rotation.y=-Math.PI/2
  car.children.forEach(m=>{if(m.material.uniforms?.power){m.material=m.material.clone();m.material.uniforms.power.value=1}})
- const shade=shadow.clone();shade.rotation.z=Math.PI/2;racerc.add(shade)
+ // Reuse the showroom quad. A soft chassis footprint and all four tyre
+ // contacts share this one pass, with no shadow map or texture reads.
+ const shadowOffset={value:vec()}
+ const contactShadow=new mesh(shadow.geometry,new shader({
+  transparent:true,depthWrite:false,uniforms:{offset:shadowOffset},
+  vertexShader:`
+   varying vec2 ground;
+   void main(){
+    ground=position.xy;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+   }`,
+  fragmentShader:`
+   uniform vec3 offset;
+   varying vec2 ground;
+   void main(){
+    vec2 d=max(abs(ground-offset.xy)-vec2(1.54,.59),0.);
+    float body=1.-smoothstep(.06,.93,length(d*vec2(.77,1.14)));
+    vec2 tyre=(abs(ground)-vec2(1.31,.82))*vec2(2.55,3.83);
+    float contact=1.-smoothstep(.1,1.3,length(tyre));
+    gl_FragColor=vec4(.004,.007,.016,max(.86*body,.98*contact));
+   }`
+ }))
+ contactShadow.rotation.set(-Math.PI/2,0,Math.PI/2)
+ contactShadow.position.set(0,.015,0)
+ racerc.add(contactShadow)
  world.add(new hemi(0xe2efff,0x586188,2))
  const overhead=new light(0xffdfb0,3.4),fill=new light(0x8bcaff,3.4)
  overhead.position.set(3,6,3);fill.position.set(-3,4,-5)
@@ -73,16 +97,20 @@ export async function createRace({s,neonUniforms,car,waterfront,eastbank,shadow,
   overhead.position.set(across*c+along*s,6.7,across*s-along*c)
   const strength=motion.matches?0:(.5+.5*Math.cos(phase))/(1+.013*across*across)
   const shade=district.shade(station)
+  // A short offset away from the street lamp keeps the shadow under
+  // the wheels, even when the suspension lifts or the car slides.
+  const cast=strength*(1-shade)
+  shadowOffset.value.set(-.029*along*cast,.024*across*cast,0)
   overhead.intensity=(2.55+strength*1.32)*(1-.37*shade)
   fill.intensity=3.4+shade*.94
   fill.color.set(route.key==='port'?0xffbd8a:drifting?0xc7a1ff:0x8bcaff)
  }
  const quad=(w,h,m)=>new mesh(new plane(w,h),m)
  const grain={value:detailTexture(texture,anisotropy)}
- const travel={value:vec()},viewport={value:vec()},night={value:0}
+ const travel={value:vec()},viewport={value:vec()}
  const wind={value:0},bearing={value:0}
  const sky=quad(2,2,new shader({depthWrite:false,depthTest:false,
-  uniforms:{night,neonPlate:neonUniforms.neonPlate,lake:{value:waterfront},marina:{value:eastbank},purple:accent,cruise,bearing,wind,grain},
+  uniforms:{lake:{value:waterfront},marina:{value:eastbank},purple:accent,cruise,bearing,wind,grain},
   ...panorama}))
  sky.frustumCulled=false;sky.renderOrder=-100;world.add(sky)
  const Attr=sky.geometry.attributes.position.constructor
@@ -102,7 +130,7 @@ export async function createRace({s,neonUniforms,car,waterfront,eastbank,shadow,
  const geometry=geo(pos,uv,idx)
  geometry.setAttribute('corner',new Attr(new Float32Array(corners),1))
  road=new mesh(geometry,new shader({side:2,
-  uniforms:{night,drift:accent,cruise,grain,span:{value:L/4},spacing:{value:interval*L/N},pace:{value:0},lane:{value:0},
+  uniforms:{drift:accent,cruise,grain,span:{value:L/4},spacing:{value:interval*L/N},pace:{value:0},lane:{value:0},
     cover:{value:vec(...district.tunnel,+(route.key==='port'))}},
   ...pavement}))
  trackGroup.add(road)
@@ -567,8 +595,7 @@ export async function createRace({s,neonUniforms,car,waterfront,eastbank,shadow,
   s.setDrawingBufferSize(W,H,Math.min(devicePixelRatio,phone?1.6:2,Math.sqrt(budget/(W*H))))
  }
  new ResizeObserver(size).observe(root)
- function start(mode,rx,id){
-  night.value=neonUniforms.neonActive.value
+ function start(mode,rx,id,paint){
   driverId=id;jets.setCar(id,rx||car)
   bull=id===2;mazda=id===4;free=mode==='free';cruise.value=+free
   if(rxModel!==rx){
@@ -577,7 +604,7 @@ export async function createRace({s,neonUniforms,car,waterfront,eastbank,shadow,
    rxModel=rx
   }
   car.visible=!rx
-  brakes.setCar(id,rx||car)
+  brakes.setCar(id,rx||car,paint)
   wheels.setCar(id,rx||car)
   root.classList.toggle('cruise',free);setView(0);zoom=0
   $('retry').textContent=free?'回到起点':'重新挑战'

@@ -1,6 +1,7 @@
 (()=>{
 const $=id=>document.getElementById(id),panel=document.querySelector('.panel'),body=document.body
-for(const id of ['lamps','cabin','engine','drift'])$('parts').before($(id))
+for(const id of ['lamps','cabin'])$('lids458').before($(id))
+for(const id of ['engine','drift'])$('parts').before($(id))
 const regular=[['经典红','#ef2631'],['竞速黄','#ffc513'],['海蓝','#388bea'],['珍珠白','#f4f7fd'],['石墨灰','#49505c']]
 const mazda=[['复古红','#bd2330'],['亮黑','#17191f'],['翡翠青','#267b75'],regular[3],['深梅紫','#513c58']]
 const lambo=[['螳螂绿','#83de19'],['珍珠黄','#ffc400'],['极光橙','#ff6200'],['天琴蓝','#00a6de'],['金属黑','#202127']]
@@ -26,7 +27,18 @@ start.onpointerleave=e=>{if(e.pointerType==='mouse')hide()}
 start.onfocus=explain;start.onblur=hide
 window.addEventListener('resize',hide)
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()})
+let starLaunch, cancelLaunch
+import('./start-drive.mjs?v=49').then(({createStart})=>{starLaunch=createStart(start)})
+ .catch(()=>{/* Keep the regular drive button on devices without a 2D canvas. */})
+function abortLaunch(){
+ if(!cancelLaunch)return
+ cancelLaunch()
+ cancelLaunch=null
+}
+window.addEventListener('keydown',e=>{if(e.key==='Escape')abortLaunch()})
+document.addEventListener('click',e=>{if(!start.contains(e.target))abortLaunch()},true)
 window.syncGarage=id=>{
+ abortLaunch()
  hide()
  const locked=![0,2,4].includes(id)
  start.setAttribute('aria-disabled',String(locked))
@@ -41,12 +53,22 @@ window.syncGarage(0)
 function inspect(active){body.classList.toggle('inspecting',active);$('parts').setAttribute('aria-expanded',String(active));if(active)panel.scrollTop=0}
 $('info').onclick=$('parts').onclick=()=>inspect(true)
 $('shut').onclick=()=>{if(+$('explode').value)$('reset').click();inspect(false)}
-start.onclick=()=>{if(start.getAttribute('aria-disabled')==='true'){explain();return} $('modes').showModal()}
+start.onclick=()=>{
+ if(start.getAttribute('aria-disabled')==='true'){explain();return}
+ if(cancelLaunch||start.disabled||$('modes').open)return
+ function show(){
+  cancelLaunch=null
+  if(!start.disabled&&start.getAttribute('aria-disabled')!=='true')$('modes').showModal()
+ }
+ if(!starLaunch||matchMedia('(prefers-reduced-motion: reduce)').matches)show()
+ else cancelLaunch=starLaunch(show)
+}
 $('cancelModes').onclick=()=>$('modes').close()
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modes').open&&!body.classList.contains('driving')&&body.classList.contains('inspecting'))$('shut').click()})
 new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study'),{attributes:true,attributeFilter:['hidden']})
 })()
 ;(()=>{
+ if(location.protocol==='file:')return // The static fallback has no race menu.
  const menu=document.querySelector('#modes'),options=menu.querySelectorAll('[data-mode]')
  let audio
  function chime(notes){
@@ -134,8 +156,9 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
   picks.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.driver===id)))
  }
  menu.addEventListener('cancel',e=>{if(menu.classList.contains('entering'))e.preventDefault()})
- document.querySelector('#challenge').addEventListener('click',()=>{
-  if(menu.open)driver(document.querySelector('[data-car][aria-pressed=true]').dataset.car)
+ const start=document.querySelector('#challenge')
+ start.addEventListener('click',()=>{
+  if(start.getAttribute('aria-disabled')!=='true')driver(document.querySelector('[data-car][aria-pressed=true]').dataset.car)
  })
  picks.forEach(b=>b.onclick=()=>{if(!menu.classList.contains('entering')){driver(b.dataset.driver);chime([587,880])}})
  select('time')

@@ -16,29 +16,41 @@ function finishCabin458(root){
      vec2 weave=vec2(trimPos.x+.58*trimPos.z,trimPos.y+.69*trimPos.z);
      float scale=length(fwidth(weave));
      float detail=1.-smoothstep(.001,.004,scale);
-     float sheen=pow(1.-abs(dot(normalize(normal),normalize(vViewPosition))),3.);
+     float sheen=pow(max(0.,1.-abs(dot(normalize(normal),normalize(vViewPosition)))),3.);
      vec3 baseTrim=diffuseColor.rgb;
      vec3 softLight=vec3(dot(outgoingLight,vec3(.24,.58,.18)));
      outgoingLight=mix(outgoingLight,softLight,.49)*vec3(.23,.32,.43)+baseTrim*vec3(.48,.59,.78);
      ${/Giallo|Rosso/.test(kind)?'outgoingLight=baseTrim*(.56+.58*softLight);':''}
      ${/Recess|suede|Nappa/.test(kind)?'outgoingLight=min(outgoingLight,.013+baseTrim*2.7);':''}
      ${kind==='Carbon'?`
-      vec2 tw=weave*2050.;
-      float fiber=sin(tw.x+tw.y)*sin(tw.y-tw.x*.55);
-      outgoingLight=outgoingLight*.66+baseTrim*(.22+.63*detail*fiber)+vec3(.022,.026,.034)*sheen;`:''}
+      // Two over, two under. Fade individual bundles before they alias.
+      vec2 tw=weave*295.;
+      float over=step(2.,mod(floor(tw.x)+floor(tw.y),4.));
+      float tow=mix(fract(tw.x),fract(tw.y),over);
+      float roll=sin(tow*3.14159);
+      vec3 reflection=reflect(-normalize(vViewPosition),normalize(normal));
+      float band=pow(max(.0,1.-abs(reflection.y-.22*reflection.x-.51)),8.);
+      float thread=roll*(.54+.46*mix(.5+.5*reflection.x,.5-.5*reflection.y,over));
+      outgoingLight=(outgoingLight*.59+baseTrim*.23)*(1.+(thread-.49)*detail);
+      outgoingLight+=vec3(.055,.067,.081)*(sheen+.77*band);`:''}
+     ${kind==='Titanium'?`
+      vec3 ray458=reflect(-normalize(vViewPosition),normalize(normal));
+      float highlight=pow(max(0.,1.-abs(ray458.y-.29*ray458.x-.42)),6.);
+      float brush=sin(weave.y*3400.)*detail*.019;
+      outgoingLight=mix(outgoingLight,vec3(.69,.74,.79)*(.12+.15*ray458.y+.53*highlight+.21*sheen+brush),.66);`:''}
      ${kind==='Seat insert'||kind==='Door inlay'?`
       float facing458=clamp(dot(normalize(normal),normalize(vec3(-.45,.8,1.))),0.,1.);
       float relief=clamp(softLight.r*.63,0.,.33)+.46*facing458+.26;
       outgoingLight=baseTrim*relief+vec3(.043,.031,.03)*sheen;
       float holes=1.-smoothstep(.1,.26,length(fract(weave*178.)-.5));
       outgoingLight*=1.-.64*holes*detail;`:''}
-     ${/suede|Nappa/.test(kind)?`
-      float grain=fract(sin(dot(floor(weave*1200.),vec2(13.2,77.1)))*20871.);
-      outgoingLight+=vec3(.021,.027,.04)*sheen+baseTrim*(grain-.5)*.21*detail;`:''}
      ${/Nappa|suede|Wheel grip|Seat edge|Bridge leather/.test(kind)?`
        float wrap458=dot(normalize(normal),normalize(vec3(-.55,.81,.54)))*.45+.61;
-       outgoingLight=baseTrim*(.32+wrap458)+min(vec3(.055),softLight*.145)+vec3(.049,.046,.047)*sheen;
-       outgoingLight+=baseTrim*.13*detail*(fract(sin(dot(floor(weave*1280.),vec2(12.43,3.57)))*23657.)-.5);`:''}
+       float pebble=fract(sin(dot(floor(weave*810.),vec2(12.43,3.57)))*23657.)-.5;
+       float gloss458=pow(max(0.,dot(normalize(normal),normalize(normalize(vViewPosition)+vec3(-.51,.75,.26)))),18.);
+       outgoingLight=baseTrim*(.32+wrap458)+min(vec3(.043),softLight*.13)+vec3(.049,.046,.047)*sheen;
+       outgoingLight+=vec3(.033,.036,.042)*gloss458;
+       outgoingLight*=1.+.29*detail*pebble;`:''}
      ${kind==='Contrast thread'?'outgoingLight=baseTrim*.83;':''}
      ${/^Rosso /.test(kind)?`
        vec3 nSeat=inverseTransformDirection(normalize(normal),viewMatrix);
@@ -58,7 +70,7 @@ function finishCabin458(root){
        outgoingLight+=vec3(.033,.017,.019)*pow(keyLight,19.);
      `:''}
      ${kind==='Graphite shell'?'outgoingLight=baseTrim*.34+softLight*.19+vec3(.09,.105,.13)*sheen;':''}
-     gl_FragColor.rgb=outgoingLight;
+     gl_FragColor.rgb=max(vec3(0.),outgoingLight);
      #include <tonemapping_fragment>`);
    };
  });
@@ -91,13 +103,13 @@ export function fitCabin(root,{C,doors,parts,redraw}){
  root.position.y=.025
  C[0].add(root)
  root.updateWorldMatrix(true,true)
- const panels=doors.filter(d=>!d.id).map(({side,hinge})=>{
+ for(const {side,hinge,id} of doors){
+   if(id!==0)continue
    const card=root.getObjectByName(side>0?'DoorL':'DoorR')
    hinge.attach(card)
    card.userData.doorSide=side
-   return card
- })
- const stock=parts.filter(o=>o.name.includes('_mm_cab_'))
+ }
+ for(const part of parts)if(part.name.includes('_mm_cab_'))part.visible=false
  const buttons=[...document.querySelectorAll('[data-trim]')]
  function trim(i){
    applyTrim458(materials,i)
@@ -105,9 +117,4 @@ export function fitCabin(root,{C,doors,parts,redraw}){
  }
  for(const [i,b] of buttons.entries())b.onclick=()=>{trim(i);redraw()}
  trim(0)
- return on=>{
-   root.visible=on
-   for(const panel of panels)panel.visible=on
-   for(const part of stock)part.visible=!on
- }
 }

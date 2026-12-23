@@ -1,6 +1,6 @@
 // The two finishes share the original GLB, tuning colors and moving wheels.
 // These highlights were art-directed in display space in the Rosso study.
-import {cityGrade} from './night.mjs?v=45'
+import {cityGrade} from './night.mjs?v=48'
 export function coat458(shader,glass){
  const vertex=`
    // Duct vertices below the front lamp lip.
@@ -11,12 +11,12 @@ export function coat458(shader,glass){
  shader.vertexShader='varying float recess458;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+vertex)
  shader.fragmentShader=`
  varying float recess458;
- uniform sampler2D neonPlate;
- uniform float neonActive,neonDrive;
+ uniform sampler2D reflection458;
+ uniform float realFinish,driving458;
  ${cityGrade}
  `+shader.fragmentShader.replace('#include <colorspace_fragment>',`
  #include <colorspace_fragment>
- if(neonActive>.5){
+ if(realFinish>.5){
    vec3 original=gl_FragColor.rgb;
    vec3 local458=vec3(-driverPoint.y,-driverPoint.z+.025,driverPoint.x);
    vec3 N=normalize(normal);
@@ -33,11 +33,11 @@ export function coat458(shader,glass){
    float streak=.18*exp(-4.*abs(arc))+.42*exp(-24.*abs(arc-.16))+.36*exp(-48.*abs(arc+.31));
    vec3 neon458=(neonTint*streak+mix(vec3(.1,.33,1.),vec3(.98,.04,.56),zone)*(.14*roof+.34*belt))*(.84+.51*fres);
    vec2 sampleUV=vec2(.5+.495*sin(az+local458.x*.16),clamp(.574+ray458.y*.62,.03,.98));
-   vec3 city458=sqrt(max(vec3(0.),promenade(texture2D(neonPlate,sampleUV,1.).rgb,sampleUV)))*vec3(.82,1.,1.12);
+   vec3 city458=sqrt(max(vec3(0.),promenade(texture2D(reflection458,sampleUV,1.).rgb,sampleUV)))*vec3(.82,1.,1.12);
    vec3 c;
    ${glass?`
      c=neon458*.39+vec3(.012,.021,.045)+city458*(.32+.31*fres)+.18*roof+.11*fres;
-     gl_FragColor.a=mix(clamp(.56+.28*fres+.38*roof+.17*belt,.42,.97),1.,neonDrive);
+     gl_FragColor.a=mix(clamp(.56+.28*fres+.38*roof+.17*belt,.42,.97),1.,driving458);
      gl_FragColor.rgb=c;
    `:`
      float key458=.5+.5*dot(W,normalize(vec3(-.5,.84,.53)));
@@ -75,7 +75,7 @@ export function coat458(shader,glass){
      c*=vec3(1.,.88,.84);
      c=mix(c,baseRed*.28+vec3(.012,.005,.008),smoothstep(0.,.73,recess458));
      // Keep light from moving street fixtures, brake lights and tunnels.
-     c+=neonDrive*min(vec3(.23),reflectedLight.directSpecular*.31);
+     c+=driving458*min(vec3(.23),reflectedLight.directSpecular*.31);
      float mask=smoothstep(.022,.076,diffuseColor.r-1.48*diffuseColor.g);
      gl_FragColor.rgb=mix(original,c,mask);
    `}

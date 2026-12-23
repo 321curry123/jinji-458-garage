@@ -1,0 +1,121 @@
+// Paint a low-resolution, stationary nebula once. Only the stars move at launch.
+function nebula(random) {
+  const clouds = document.createElement('canvas')
+  const width = clouds.width = 390, height = clouds.height = 100
+  const ctx = clouds.getContext('2d')
+  const pixels = ctx.createImageData(width,height)
+  const grid = Float32Array.from({length:65536},random)
+  function noise(x,y) {
+    const i=Math.floor(x), j=Math.floor(y), k=i+j*256
+    const a=x-i, b=y-j, t=a*a*(3-2*a), s=b*b*(3-2*b)
+    return ((1-t)*grid[k&65535]+t*grid[(k+1)&65535])*(1-s)
+         + ((1-t)*grid[(k+256)&65535]+t*grid[(k+257)&65535])*s
+  }
+  function layers(x,y) {
+    let sum=0, weight=.5
+    for(let i=0;i<6;i++){
+      sum+=weight*noise(x,y)
+      const next=x*1.71-y*1.22+8
+      y=y*1.71+x*1.22
+      x=next
+      weight*=.52
+    }
+    return sum
+  }
+  for(let j=0;j<height;j++)for(let i=0;i<width;i++){
+    const x=i/width, y=j/height, p=4*(i+j*width), u=x*5.4, v=y*2.3
+    const cloud=layers(u,v), wisps=layers(u*1.5+cloud*3,v+cloud*3)
+    const curve=y-.5-.13*Math.sin(6.28*x+.6)-.5*(cloud-.5)
+    const energy=Math.exp(-Math.pow((x-.5)*3.55,2)-Math.pow((y-.48)*1.15,2))
+    const glow=energy*(.79+cloud*.64)+.57*Math.exp(-curve*curve*10)*wisps*wisps
+    const grain=(random()-.5)*5
+    pixels.data[p]=1+glow*5+grain
+    pixels.data[p+1]=22+glow*125+grain
+    pixels.data[p+2]=22+glow*64+grain
+    pixels.data[p+3]=255
+  }
+  ctx.putImageData(pixels,0,0)
+  return clouds
+}
+
+export function createStart(button){
+  let seed=458
+  const random=()=> (seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
+  const field=document.createElement('canvas')
+  const width=field.width=936, height=field.height=240
+  const ctx=field.getContext('2d')
+  if(!ctx)return
+  const sky=nebula(random)
+  const stars=Array.from({length:211},()=>{
+    const x=random(), y=random(), r=.6+2.8*Math.pow(random(),4)
+    const behindText=x>.14&&x<.86&&y>.19&&y<.85
+    return [x,y,r,(.24+.68*random())*(behindText?.42:1)]
+  })
+  for(const [x,y,r] of [[.101,.45,2.4],[.272,.22,2.1],[.917,.375,2.8],[.796,.82,2.2],[.366,.855,1.6]]){
+    stars.push([x,y,r,.94,true])
+  }
+
+  function draw(t){
+    ctx.globalAlpha=1
+    ctx.globalCompositeOperation='source-over'
+    ctx.drawImage(sky,0,0,width,height)
+    ctx.globalCompositeOperation='lighter'
+    const pulse=Math.sin(Math.PI*t)
+    const zoom=1+1.35*t*t
+    for(const [u,v,r,alpha,flare] of stars){
+      const dx=(u-.5)*width*zoom, dy=(v-.5)*height*zoom
+      const x=width/2+dx, y=height/2+dy
+      const streak=pulse*(.12+.10*r)
+      if(streak>0){
+        const x0=x-dx*streak,y0=y-dy*streak
+        const beam=ctx.createLinearGradient(x0,y0,x,y)
+        beam.addColorStop(0,'transparent')
+        beam.addColorStop(.62,r<1.1?'#88eaff':'#a3ffb0')
+        beam.addColorStop(1,'white')
+        ctx.globalAlpha=Math.min(1,alpha*2)*pulse
+        ctx.strokeStyle=beam
+        ctx.lineWidth=1+r*.83
+        ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x,y);ctx.stroke()
+      }
+      const halo=ctx.createRadialGradient(x,y,0,x,y,6*r)
+      halo.addColorStop(0,'#e9ffffaa')
+      halo.addColorStop(.22,'#bcffde48')
+      halo.addColorStop(1,'#70ffb600')
+      ctx.globalAlpha=alpha
+      ctx.fillStyle=halo
+      ctx.fillRect(x-6*r,y-6*r,12*r,12*r)
+      ctx.fillStyle='white'
+      ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()
+      if(flare){
+        ctx.beginPath()
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4, s=r*(i%2?.53:i%4?5.1:3.9)
+          ctx.lineTo(x+Math.cos(a)*s,y+Math.sin(a)*s)
+        }
+        ctx.closePath();ctx.fill()
+      }
+    }
+  }
+  draw(0)
+  field.setAttribute('aria-hidden','true')
+  button.prepend(field)
+  button.classList.add('cosmic')
+  let frame
+  const stop=()=>{
+    cancelAnimationFrame(frame)
+    button.classList.remove('ignition')
+    draw(0)
+  }
+  return function launch(finish){
+    const start=performance.now()
+    const tick=now=>{
+      const t=Math.min(1,Math.max(0,(now-start)/480))
+      if(t>=1){finish();stop();return}
+      draw(t)
+      frame=requestAnimationFrame(tick)
+    }
+    button.classList.add('ignition')
+    frame=requestAnimationFrame(tick)
+    return stop
+  }
+}

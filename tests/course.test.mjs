@@ -21,18 +21,52 @@ test('Jinji Lake has a full standing-start straight, three splits and linked S b
     const k=sample(d).k
     if(Math.abs(k)>.001 && Math.sign(k)!==signs.at(-1)) signs.push(Math.sign(k))
   }
-  assert.deepEqual(signs,[-1,1,-1,1,-1,1,-1,1,-1,1,-1])
+  assert.deepEqual(signs,[-1,1,-1,1,-1,1,-1,1,-1,1,-1,1,-1])
   const {bends}=course(false)
-  assert.equal(bends.length,13)
+  assert.equal(bends.length,15)
+  assert.equal(bends[0].entry,3200)
   assert.deepEqual(bends.slice(1,-1).map(b=>b.turn),signs)
   for(const [i,bend] of bends.entries()){
     assert.ok(bend.start<=bend.apex && bend.apex<=bend.end)
     assert.ok(i===0 || bend.start>bends[i-1].end)
     assert.equal(Math.sign(sample(bend.apex).k),bend.turn)
-    assert.ok(bend.advisory>=140 && bend.advisory<=245)
+    assert.ok(bend.advisory>=100 && bend.advisory<=245)
   }
-  assert.ok(bends.filter(b=>b.advisory<=150).length>=5)
+  assert.ok(bends.filter(b=>b.advisory<=120).length>=6)
+  assert.ok(bends.some(b=>b.advisory>=190),'retain a fast sweeper between technical sections')
+  assert.ok(bends.at(-1).entry-finalBend>300,'the last turn tightens late')
 })
+
+for(const key of ['lake','port','drift']){
+  const {sample,p,L,bends,practice}=course(key==='drift',key)
+  test(key+' keeps both road edges continuous and separate from other parts of the lap',()=>{
+    for(const [i,v] of p.entries()){
+      const next=p[(i+1)%p.length]
+      assert.ok(Math.abs(v.k)*8<.55,'inside edge must not fold over')
+      assert.ok(Math.abs(v.k-next.k)<(key==='drift'?.009:.0015),'abrupt change at sample '+i)
+    }
+    // At 8 m intervals even the nearest pair of samples to a crossing
+    // would be within 8 m of one another. Allow for two 8 m half-widths.
+    const points=[]
+    for(let d=0;d<L;d+=8)points.push(sample(d))
+    for(let i=0;i<points.length;i++)for(let j=i+6;j<points.length&&(j-i)*8<=L-48;j++){
+      assert.ok(distance(points[i],points[j])>24,'overlapping track at '+i*8+' and '+j*8)
+    }
+  })
+  if(key!=='drift')test(key+' pace notes and S training use the new corner positions',()=>{
+    for(const [i,b] of bends.entries()){
+      assert.ok(b.entry<=b.apex && b.apex<=b.end)
+      assert.equal(Math.sign(sample(b.apex).k),b.turn)
+      if(i){
+        assert.ok(b.entry>bends[i-1].apex+75)
+        assert.equal(Math.sign(sample(b.entry).k),b.turn)
+      }
+    }
+    const pair=bends.filter(b=>b.apex>practice&&b.apex<practice+430)
+    assert.ok(pair.length>=2)
+    assert.equal(pair[0].turn,-pair[1].turn)
+  })
+}
 
 for(const drift of [false,true]){
   const route=drift?'waterfront drift':'Jinji Lake'

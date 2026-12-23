@@ -42,7 +42,8 @@ function comparison(trace,metres,seconds){
 export function recordKey(driverId,route,laps,custom) {
   const car=({0:'458',2:'huracan',4:'rx7'})[driverId]
   const event=route==='drift'?'drift90':'tt.'+route+'.'+lapCount(laps)
-  return 'jinji.'+car+'.'+event+'.v44'+(custom?'.custom':'')
+  // Equal lap lengths do not make splits and ghosts from the previous layout comparable.
+  return 'jinji.'+car+'.'+event+'.v46'+(custom?'.custom':'')
 }
 
 // Timed sessions have one continuous stopwatch. Interpolate the precise time

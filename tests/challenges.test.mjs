@@ -20,7 +20,18 @@ for(const key of ['lake','port','drift']){
       if(e.kind==='block'&&e.d<=3200&&key==='lake')assert.ok(Math.abs(e.x)>e.half+.86)
     }
     assert.ok(layout(key,0,false).every(e=>e.kind==='block'))
-    if(key==='drift')assert.ok(plan.every(e=>e.kind!=='block'))
+    if(key==='drift'){
+      assert.ok(plan.every(e=>e.kind!=='block'))
+      const slides=plan.filter(e=>e.kind==='slide')
+      assert.ok(slides.length>=6)
+      assert.deepEqual(slides.map(e=>Math.sign(track.sample(e.d).k)),[-1,1,-1,1,-1,1])
+    }else{
+      const start=new ChallengeRun(key,true,track.practice)
+      assert.ok(start.next.d-track.practice>65,'clear run to the first event after starting S training')
+      for(const e of plan.filter(e=>e.kind==='block')){
+        assert.ok(track.bends.every(b=>Math.abs(b.apex-e.d)>40),'obstruction on apex at '+e.d)
+      }
+    }
     const {shade,tunnel}=districts(key)
     assert.equal(shade(0),0)
     assert.equal(shade((tunnel[0]+tunnel[1])/2),1)
@@ -75,7 +86,8 @@ test('a stationary or repeated crossing cannot farm nitro',()=>{
 })
 
 test('drift and speed gates check speed, slip and contact at the crossing',()=>{
-  const collect=(v,angle,hit,from=4880)=>{
+  const driftGate=layout('lake').find(e=>e.kind==='slide')
+  const collect=(v,angle,hit,from=driftGate.d-1)=>{
     const r=new ChallengeRun('lake',true,from)
     const {d,x}=r.next
     return r.cross(d-1,d+1,x,x,v,angle,hit)

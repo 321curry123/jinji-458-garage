@@ -5,14 +5,14 @@ import {createRollingWheels} from './rolling.mjs?v=43'
 import {RaceAudio} from './race-audio.js?v=44'
 import {Drivetrain, isTuned} from './drivetrain.mjs?v=44'
 import {readTune} from './tuning.js?v=44'
-import {course, courseMap, STRAIGHT} from './course.mjs?v=44'
+import {course, courseMap} from './course.mjs?v=46'
 import {detailTexture, panorama, pavement} from './shores.mjs?v=48'
 import {loadCanopy, plantAvenue, lampHalo, exposureTravel} from './avenue.mjs?v=45'
 import {districts, districtBuilder, finishStructures} from './landmarks.mjs?v=44'
-import {RaceClock, recordKey, lapCount, formatTime as fmt, formatGap, validTrace} from './session.mjs?v=44'
-import {ChallengeRun, gateLabel, raceGrade, bypass} from './challenges.mjs?v=44'
-import {buildChallenges} from './course-props.mjs?v=44'
-import {buildGuide,guideModes} from './guide.mjs?v=44'
+import {RaceClock, recordKey, lapCount, formatTime as fmt, formatGap, validTrace} from './session.mjs?v=46'
+import {ChallengeRun, gateLabel, raceGrade, bypass} from './challenges.mjs?v=46'
+import {buildChallenges} from './course-props.mjs?v=46'
+import {buildGuide,guideModes} from './guide.mjs?v=46'
 
 const tau=Math.PI*2,clamp=(a,l,h)=>Math.max(l,Math.min(h,a))
 export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,cam,group,mesh,plane,material,shader,texture,light,hemi,vec,exit}){
@@ -118,7 +118,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   const g=new plane(1,1);g.deleteAttribute('normal');g.setAttribute('position',new Attr(new Float32Array(pos),3));g.setAttribute('uv',new Attr(new Float32Array(uv),2));g.setIndex(idx);return g
  }
  function buildTrack(drift){
- const N=p.length,interval=drift?16:12
+ const N=route.segments,interval=drift?16:12
  const pos=[],uv=[],idx=[],corners=[]
  for(let i=0;i<=N;i++){
   let d=L*i/N
@@ -186,7 +186,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
     strip(d,d+.25,7.83,1.03,7.83,1.24,0x91fff4)
     halo(d,6.67,-6.36);halo(d,1.16,7.81)
    }
-   const curve=sample(d+(drift?7:35)).k
+   const curve=sample(d+(drift?7:route.key==='port'?16:24)).k
    if(i%(drift?6:10)===0&&Math.abs(curve)>(drift?.003:.0033)){
     let side=Math.sign(curve),x=-side*7.75
     let bias=0;const a=(dx,y)=>sample(d+side*dx*.6+bias,y,x+dx*.8)
@@ -246,26 +246,50 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   finishLine=gate(L,'FINISH')
   lapLine=gate(L,'LAP')
   entryGate=gate(32,route.banner)
-  if(route.key==='port')return
-  // A 480 km/h approach covers 133 m per second. Start warning well
-  // before the corner is visible through the fog.
-  const {finalBend}=route
-  for(const metres of [600,400,300,200,100]){
+  const signs=new Map(),post=new material({color:0x627881,side:2})
+  function distanceSign(metres,turn){
+   const key=metres*turn
+   if(signs.has(key))return signs.get(key)
    const board=document.createElement('canvas');board.width=384;board.height=192
    const b=board.getContext('2d')
    const stripe=metres>300?'#ffdf79':metres>100?'#ff9439':'#ff414c'
    b.fillStyle='#071320';b.fillRect(0,0,384,192)
    b.fillStyle=stripe;b.fillRect(0,0,384,15);b.fillRect(0,177,384,15)
-   b.fillStyle='#fff';b.font='900 129px Arial';b.fillText(metres,12,140)
+   b.fillStyle='#fff';b.font='900 129px Arial';b.textAlign='right';b.fillText(metres,227,140,210)
+   b.textAlign='left'
    b.font='bold 45px Arial';b.fillText('m',234,139)
    b.fillStyle=stripe
+   if(turn<0){b.translate(647,0);b.scale(-1,1)}
    b.beginPath();b.moveTo(281,40);b.lineTo(316,40);b.lineTo(366,96)
    b.lineTo(316,152);b.lineTo(281,152);b.lineTo(330,96);b.closePath();b.fill()
    const tex=new texture(board);tex.colorSpace='srgb'
    const sign=new material({map:tex,toneMapped:false})
-   for(const bend of metres>300?[STRAIGHT]:[STRAIGHT,finalBend]){
-    for(const side of [-1,1]){
-     const a=sample(bend-metres,1.97,side*8.1),panel=quad(3.8,1.9,sign)
+   signs.set(key,sign)
+   return sign
+  }
+  // Place the same reference used by the HUD on the outside of each turn.
+  // In a chicane don't show the next arrow until past the previous apex.
+  for(const [i,bend] of bends.entries()){
+   const runway=i===0&&route.key==='lake'
+   const clear=bend.entry-(i?bends[i-1].apex+20:50)
+   const distances=runway?[600,400,300,200,100]:[300,200,100,50]
+   for(const metres of distances){
+    if(metres>clear)continue
+    const d=bend.entry-metres
+    if(check.some(cp=>Math.abs(cp-d)<14))continue
+    const sign=distanceSign(metres,bend.turn)
+    const tunnel=district.within(d,district.tunnel)
+    for(const side of runway?[-1,1]:[-bend.turn]){
+     // Tunnel walls sit at ±8.72 m. Mount panels inboard and above the
+     // chevrons so both the number and the direction remain visible.
+     const raised=tunnel||!runway
+     const a=sample(d,raised?3.46:1.97,side*(tunnel?6.95:8.1))
+     const panel=raised?quad(3,1.5,sign):quad(3.8,1.9,sign)
+     if(raised){
+      const pole=quad(.18,1.9,post)
+      pole.position.set(tunnel?side*1.1:0,-1.58,-.06)
+      panel.add(pole)
+     }
      panel.position.set(a.x,a.y,a.z);panel.rotation.y=-a.h-side*.1
      trackGroup.add(panel)
     }
@@ -300,9 +324,10 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
  }
  function updateAdvice(){
   signalEvent()
-  const next=bends.find(b=>b.apex>=dist-32)
+  // Hand off just after the apex, before the next chicane sign comes into view.
+  const next=bends.find(b=>b.apex>=dist-12)
   const note=$('paceNote')
-  const approach=next&&next.start-dist
+  const approach=next&&next.entry-dist
   const show=!!next&&approach<Math.max(240,vel*5.2)
   if(note.hidden===show)note.hidden=!show
   if(show){
@@ -527,7 +552,8 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
  function celebrate(pb){
   quiet();clear();hud.hidden=true;page.hidden=false;page.classList.add('finished');victory.hidden=false
   const score=$('score37'),value=drifting?total:elapsed
-  const par=route.key==='port'?(mazda?105:93):(mazda?152:124)
+  // Extra braking zones on the lake return add time even on a clean lap.
+  const par=route.key==='port'?(mazda?105:93):(mazda?152:133)
   const average=elapsed/laps
   $('grade').textContent=drifting?(total>=20000?'S':total>=10000?'A':total>=3500?'B':'C'):raceGrade(average,par,challenges,laps)
   $('badge').textContent=pb?'NEW RECORD　///':drifting?'DRIFT　///':'TIME ATTACK　///'
@@ -585,7 +611,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
    celebrate(pb);return
  }
  $('hold').onclick=pause;$('resume').onclick=resume;$('retry').onclick=()=>restart()
- $('practice').onclick=()=>{if(free&&paused)restart(bends[2].start-115)}
+ $('practice').onclick=()=>{if(free&&paused)restart(route.practice)}
  $('back').onclick=()=>{resetResult();open=false;clear();quiet();root.hidden=true;document.body.classList.remove('driving');document.querySelector('main').inert=false;exit()}
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});window.addEventListener('blur',pause)
  function size(){

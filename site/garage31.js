@@ -3873,7 +3873,16 @@ const premium=!touch&&(globalThis.navigator?.hardwareConcurrency||4)>=12&&(globa
 const profile=phone?[1.25,512,15,384,24,1050000]:tablet?[1.5,1024,18,512,30,1800000]:premium?[2,2048,24,640,40,3600000]:[1.65,1024,24,640,30,2600000];
 const [pixelLimit,shadowSize,ambientHz,mirrorWidth,mirrorHz,pixelBudget]=profile;
 let fullDpr=Math.min(devicePixelRatio,pixelLimit),currentDpr=fullDpr;
-s.setPixelRatio(fullDpr),Di.prepend(s.domElement);let e=new Hs,t=new pt(33,1,.05,90),n=new ua(t,s.domElement);n.enablePan=!1,n.enableDamping=!zu,n.minDistance=3,n.maxDistance=28,n.maxPolarAngle=Math.PI*.491,n.minPolarAngle=.26,n.touches.ONE=pn.ROTATE,n.touches.TWO=pn.DOLLY_PAN;let i=_r(-4.65,1.42,6.92),r=_r(-.12,.825,0),o=!1;function a(){n.target.copy(r),t.position.copy(i),n.update()}let l=(F,J,he,Pe,$e)=>{let et=new bi(F,J);et.position.set(he,Pe,$e),e.add(et)};e.add(new nr(10931687,2564394,1.55)),l(16737358,3.15,-4,6,3),l(3667437,1.65,-3,2,-5),l(16755764,3,5,3,1);let c=document.createElement("canvas");c.width=128,c.height=128;let h=c.getContext("2d"),u=h.createRadialGradient(64,64,12,64,64,64);u.addColorStop(0,"rgba(0,0,0,.82)"),u.addColorStop(1,"rgba(0,0,0,0)"),h.fillStyle=u,h.fillRect(0,0,128,128);let d=new _t(new yi(6,3.7),new Zt({map:new Js(c),transparent:!0,depthWrite:!1}));d.rotation.x=-Math.PI/2,d.position.y=.015,e.add(d);const [{scene:p},waterfront,eastbank,port,lake]=await Promise.all([ku(),...['lakeside-30.webp','eastbank-30.webp','harbour26.webp','sky30.jpg'].map(panoramaMap)]);e.add(p);let g=F=>p.getObjectByProperty("name",F),x=g("LOD_A_FRONTBUMPER_mm_ext_3"),m=g("LOD_A_REARBUMPER_mm_ext_17");if(!x||!m)throw new Error("Model markers unavailable");let f=F=>new At().setFromObject(F).getCenter(_r()),E=f(x).sub(f(m));p.rotation.y=Math.PI+Math.atan2(E.z,E.x),p.updateMatrixWorld(!0);let T=new At().setFromObject(p);p.scale.setScalar(4.53/T.getSize(_r()).x),p.updateMatrixWorld(!0);let v=new At().setFromObject(p),R=v.getCenter(_r());p.position.set(-R.x,-v.min.y+.025,-R.z),p.updateMatrixWorld(!0);let w=new bt;e.add(w);let C=[new bt,new bt,new bt,new bt];for(let F of C)w.add(F);let U=[],S=[];p.traverse(F=>{F.name.startsWith("LOD_A_")&&S.push(F)});for(let F of S){let J=F.name;if(J.includes("TYRE")){let he=new bt;w.add(he),he.attach(F),U.push({group:he,side:Math.sign(f(he).z)||1}),F.userData.part=2}else{let he=/CHASSIS|EXHAUST/.test(J)?3:/INTERIOR|STEERING|SEAT/.test(J)?0:1;C[he].attach(F),F.userData.part=he}}w.updateMatrixWorld(!0),p.removeFromParent();// Turn each complete assembly outward without a negative scale.
+s.setPixelRatio(fullDpr),Di.prepend(s.domElement);let e=new Hs,t=new pt(33,1,.05,90),n=new ua(t,s.domElement);n.enablePan=!1,n.enableDamping=!zu,n.minDistance=3,n.maxDistance=28,n.maxPolarAngle=Math.PI*.491,n.minPolarAngle=.26,n.touches.ONE=pn.ROTATE,n.touches.TWO=pn.DOLLY_PAN;let i=_r(-4.65,1.42,6.92),r=_r(-.12,.825,0),o=!1;function a(){n.target.copy(r),t.position.copy(i),n.update()}let l=(F,J,he,Pe,$e)=>{let et=new bi(F,J);et.position.set(he,Pe,$e),e.add(et)};e.add(new nr(10931687,2564394,1.55)),l(16737358,3.15,-4,6,3),l(3667437,1.65,-3,2,-5),l(16755764,3,5,3,1);let c=document.createElement("canvas");c.width=128,c.height=128;let h=c.getContext("2d"),u=h.createRadialGradient(64,64,12,64,64,64);u.addColorStop(0,"rgba(0,0,0,.82)"),u.addColorStop(1,"rgba(0,0,0,0)"),h.fillStyle=u,h.fillRect(0,0,128,128);let d=new _t(new yi(6,3.7),new Zt({map:new Js(c),transparent:!0,depthWrite:!1}));d.rotation.x=-Math.PI/2,d.position.y=.015,e.add(d);
+const pendingCars=new Map();
+// The Rosso lighting reference belongs to the 458 material, never the panorama.
+const [{scene:p},waterfront,eastbank,port,lake,
+ {cover458,housing458},{coat458},{latchSound},cabin458,{fitCabin},reflectionMap]=await Promise.all([
+ ku(),...['lakeside-30.webp','eastbank-30.webp','harbour26.webp','sky30.jpg'].map(panoramaMap),
+ import('./optics.mjs?v=49'),import('./rosso/paint.mjs?v=48'),import('./rosso/latches.mjs?v=45'),
+ carSource('rosso/cabin'),import('./rosso/cabin.mjs?v=49'),panoramaMap('rosso/lake.webp')
+]);
+e.add(p);let g=F=>p.getObjectByProperty("name",F),x=g("LOD_A_FRONTBUMPER_mm_ext_3"),m=g("LOD_A_REARBUMPER_mm_ext_17");if(!x||!m)throw new Error("Model markers unavailable");let f=F=>new At().setFromObject(F).getCenter(_r()),E=f(x).sub(f(m));p.rotation.y=Math.PI+Math.atan2(E.z,E.x),p.updateMatrixWorld(!0);let T=new At().setFromObject(p);p.scale.setScalar(4.53/T.getSize(_r()).x),p.updateMatrixWorld(!0);let v=new At().setFromObject(p),R=v.getCenter(_r());p.position.set(-R.x,-v.min.y+.025,-R.z),p.updateMatrixWorld(!0);let w=new bt;e.add(w);let C=[new bt,new bt,new bt,new bt];for(let F of C)w.add(F);let U=[],S=[];p.traverse(F=>{F.name.startsWith("LOD_A_")&&S.push(F)});for(let F of S){let J=F.name;if(J.includes("TYRE")){let he=new bt;w.add(he),he.attach(F),U.push({group:he,side:Math.sign(f(he).z)||1}),F.userData.part=2}else{let he=/CHASSIS|EXHAUST/.test(J)?3:/INTERIOR|STEERING|SEAT/.test(J)?0:1;C[he].attach(F),F.userData.part=he}}w.updateMatrixWorld(!0),p.removeFromParent();// Turn each complete assembly outward without a negative scale.
 for(const dst of U.filter(item=>item.side<0)){
  const cx=f(dst.group).x;
  const src=U.find(item=>item.side>0 && Math.abs(f(item.group).x-cx)<.1);
@@ -3894,12 +3903,6 @@ const doors=[1,-1].map(side=>{
  }
  return {side,hinge,amount:0,id:0};
 });
-const pendingCars=new Map();
-// The Rosso lighting reference belongs to the 458 material, never the panorama.
-const [{cover458,housing458},{coat458},{latchSound},cabin458,{fitCabin},reflectionMap]=await Promise.all([
- import('./optics.mjs?v=49'),import('./rosso/paint.mjs?v=48'),import('./rosso/latches.mjs?v=45'),
- carSource('rosso/cabin'),import('./rosso/cabin.mjs?v=49'),panoramaMap('rosso/lake.png')
-])
 const realFinish={value:1},driving458={value:0},reflection458={value:reflectionMap}
 // Give glazing a separate program from lamp lenses sharing the same material.
 for(const part of S)if(/^LOD_A_GLASS_/.test(part.name))part.traverse(o=>{
@@ -6471,7 +6474,12 @@ Gu=F=>{if(F)stow458();if(F&&!activeCar&&!Wu)requestKit();Ot('study').hidden=!F;i
  for(let obj=he?.object;obj;obj=obj.parent)if(obj.userData.doorSide&&V<.01&&k===0){
  Ni();setDoor(opened?0:obj.userData.doorSide);return
 }
-for(let Pe=he?.object;Pe;Pe=Pe.parent)if(Pe.userData.part!==void 0){Xu(Pe.userData.part);break}}),Hu.setAttribute("aria-busy","false"),Hu.textContent="3D \u5C31\u7EEA",Ot("enter").disabled=!1,document.querySelectorAll("[data-control]").forEach(F=>F.disabled=!1),Di.dataset.ready="true",s.setAnimationLoop(()=>{if(racing){racing.frame();return}if(Ot('modes').open)return;V=zu||Math.abs(k-V)<.001?k:V+(k-V)*.15;
+for(let Pe=he?.object;Pe;Pe=Pe.parent)if(Pe.userData.part!==void 0){Xu(Pe.userData.part);break}});
+// Queue the model's hidden liners and lights with its visible materials.
+// The renderer can compile these in parallel without fetching assembly.glb.
+if(s.extensions.has('KHR_parallel_shader_compile'))s.compile(w,t,e);
+function renderFrame(){
+ if(racing){racing.frame();return}if(Ot('modes').open)return;V=zu||Math.abs(k-V)<.001?k:V+(k-V)*.15;
  if(document.hidden)return;
  if(!activeCar&&V>0&&!Wu){requestKit();V=0}
  const time=performance.now();
@@ -6481,7 +6489,17 @@ for(let Pe=he?.object;Pe;Pe=Pe.parent)if(Pe.userData.part!==void 0){Xu(Pe.userDa
  tickDoors();if(!opened&&!cabinMove)cabinZoom=1;t.zoom*=cabinZoom;
  // Leave room for the car title when rotating a phone into landscape.
  if(!activeCar&&!opened&&!run)t.zoom*=1-.115*bs(1.86,2.36,t.aspect)
- t.updateProjectionMatrix();animateView();tickDrift();showroomOrbit();wetRender()})}const driftSound=new Audio();driftSound.preload='none';driftSound.src='drift0.mp3';const sound=Ot('engine-sound'),playEngine=Ot('engine');
+ t.updateProjectionMatrix();animateView();tickDrift();showroomOrbit();wetRender()
+}
+// Keep the loading artwork in place until the first draw is submitted.
+renderFrame();
+Hu.setAttribute("aria-busy","false");Hu.textContent="3D 就绪";
+Ot("enter").disabled=false;
+document.querySelectorAll("[data-control]").forEach(F=>F.disabled=false);
+Di.dataset.ready="true";
+s.setAnimationLoop(renderFrame)
+}
+const driftSound=new Audio();driftSound.preload='none';driftSound.src='drift0.mp3';const sound=Ot('engine-sound'),playEngine=Ot('engine');
 function audioState(active,msg){
  playEngine.setAttribute('aria-pressed',String(active));
  Ot('audio-label').textContent=msg||(active?'停止播放':'发动机声浪');

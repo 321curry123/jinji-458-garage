@@ -68,6 +68,7 @@ export function createRollingWheels({group,mesh,vec,plane}){
       if(!rigs.has(model))rigs.set(model,rig(model,group,mesh,vec,plane))
       wheels=rigs.get(model)
       last=rear=0
+      return wheels
     },
     update(distance,steer,slip,handbrake){
       if(distance<last)rear=0

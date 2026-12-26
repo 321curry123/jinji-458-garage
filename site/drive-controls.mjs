@@ -1,6 +1,6 @@
 // Keyboard codes and pointer IDs share the same action map. Each finger
 // owns its own entry, even when two fingers touch the same button.
-export function bindControls(hud, active) {
+export function bindControls(hud, active, onPress) {
   const buttons = [...hud.querySelectorAll('[data-btn]')]
   const held = new Map()
   const partner = {left:'right', right:'left', gas:'brake', brake:'gas'}
@@ -12,9 +12,13 @@ export function bindControls(hud, active) {
     for (const b of buttons) b.classList.toggle('on', down(b.dataset.btn))
   }
   function input(id, action) {
+    // A tap can begin and end between frames. Report the first down edge
+    // across both Shift keys and all fingers, never the auto-repeat.
+    const press = action && !down(action)
     if (action) held.set(id, action)
     else if (!held.delete(id)) return
     refresh()
+    if (press) onPress?.(action)
   }
   function clear() {
     held.clear()

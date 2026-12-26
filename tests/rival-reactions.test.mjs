@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {bindReactions, createPassDetector} from '../site/rival-reactions.mjs'
 import {RaceAudio} from '../site/race-audio.js'
+import {createLinePicker,radioLines,lineSeconds} from '../site/race-radio.mjs'
 
 function field(gaps, distance = 100, finished, speed = 30) {
   const rows = [{id:'player', progress:distance, vel:speed}]
@@ -136,6 +137,75 @@ test('reward ignores lap traffic, a rank swap, finishers, contact, launch and pa
   assert.equal(d.update(6,field([-9,10,4230])),undefined)
 })
 
+function chase(gap, x = -2.5, d = 120) {
+  return field([gap],d).map(c=>c.id==='player'?{...c,x:0}:{...c,x,vel:28})
+}
+
+test('a real attack must draw alongside and drop back long enough across the line',()=>{
+  const d=createPassDetector()
+  d.update(8,chase(-11,-2,4188))
+  d.update(8.5,chase(-2.6,-2,4199))
+  d.update(8.7,chase(-1.2,-2,4204))
+  d.update(9.3,chase(-8.3,-2,4228))
+  assert.equal(d.update(9.61,chase(-9,-2,4241)),undefined)
+  d.update(9.7,chase(-7.7,-2,4244))
+  d.update(10,chase(-10,-2,4254))
+  assert.deepEqual(d.update(10.36,chase(-13,-2,4272)),{
+    kind:'defend',id:'ai1',name:'NEON 17',right:false
+  })
+  assert.equal(d.update(11,chase(-16)),undefined)
+  // A completed pass after the line still belongs to the actual rival.
+  d.update(14,chase(-7))
+  d.update(14.5,chase(6))
+  assert.equal(d.update(15,chase(10)).kind,'loss')
+})
+
+test('following, fly-bys, lapping, contact, launch and pause cannot trigger a comeback',()=>{
+  for(const reason of ['following','brief','distant','lapped','contact','interrupt','launch','slow','finished','late','nose']){
+    const d=createPassDetector()
+    const update=(t,gap)=>{
+      const cars=chase(gap-(reason==='lapped'?4200:0),reason==='following'?0:reason==='distant'?9:2.3)
+      if(reason==='slow')cars[0].vel=2
+      if(reason==='finished'&&t>1)cars[1].finished=true
+      return d.update(t+(reason==='launch'?0:10),cars)
+    }
+    update(0,-12)
+    update(.6,-3)
+    update(reason==='brief' ? .65 : .9,-2)
+    if(reason==='nose')update(1,1)
+    if(reason==='interrupt'||reason==='contact')d[reason](11)
+    const at=reason==='late'?8:1.4
+    assert.equal(update(at,-10),undefined,reason)
+    assert.equal(update(at+.4,-14),undefined,reason)
+  }
+})
+
+test('failed attacks rearm only after a fresh approach and cooldown',()=>{
+  const d=createPassDetector()
+  function defend(time) {
+    for (const [t,gap] of [[0,-11],[.5,-3],[.7,-2],[1.5,-9]]) d.update(time+t,chase(gap,2))
+    return d.update(time+2,chase(-12,2))
+  }
+  assert.equal(defend(5).right,true)
+  assert.equal(defend(10),undefined)
+  assert.equal(defend(27),undefined)
+  assert.equal(defend(38).kind,'defend')
+})
+
+test('four voices use distinct clips and shuffled captions, with no repeat at a deck boundary',()=>{
+  const pick=createLinePicker(()=>.999)
+  const clips=Object.values(radioLines).flat()
+  assert.deepEqual(clips.map(c=>c.slot),Array.from({length:clips.length},(_,i)=>i))
+  assert.equal(new Set(clips.map(c=>c.text)).size,clips.length)
+  const {player,...rivals}=radioLines
+  assert.ok(Object.values(rivals).flat().length>=16&&player.length>=6)
+  for(const [speaker,deck] of Object.entries(radioLines)){
+    const lines=Array.from({length:deck.length*2},()=>pick(speaker))
+    assert.equal(new Set(lines.slice(0,deck.length)).size,deck.length)
+    assert.ok(lines.every((line,i)=>deck.includes(line)&&line!==lines[i-1]))
+  }
+})
+
 test('the HUD is race-only, hides on pause, expires on race time and works without storage', () => {
   const toggle = {setAttribute(key,value) { this[key] = value }}
   const number = {}, text = {}
@@ -157,8 +227,11 @@ test('the HUD is race-only, hides on pause, expires on race time and works witho
   pass()
   assert.equal(cue.hidden, false)
   assert.equal(number.textContent, '#17')
-  assert.equal(text.textContent, '先走啦！')
+  assert.ok(radioLines.ai1.some(line=>line.text===text.textContent))
+  assert.equal(sounds[0][3].text,text.textContent)
   ui.update(6.9, field([13]))
+  assert.equal(cue.hidden,false)
+  ui.update(7.9,field([17]))
   assert.ok(cue.hidden)
   ui.reset(true)
   pass()
@@ -185,7 +258,58 @@ test('the HUD is race-only, hides on pause, expires on race time and works witho
   assert.equal(sounds.length,3)
 })
 
-test('pass audio uses opposite sweeps, replaces the previous cue and fades on quiet', () => {
+test('pending voice loads cannot speak after muting or over a new race',async()=>{
+  const audio=new RaceAudio()
+  const gain={setTargetAtTime(){},cancelScheduledValues(){}}
+  let sources=0
+  const node=()=>({connect(){},gain})
+  audio.ctx={currentTime:0,state:'running',createGain:node,
+    createBufferSource(){sources++;return {connect(){},start(){}}}}
+  let ready
+  audio.loadRadio=()=>new Promise(resolve=>{ready=resolve})
+  for(const reason of ['pause','delay']){
+    audio.mix={bus:node(),fade(){}}
+    audio.radio=null
+    audio.pass('loss',false,1,radioLines.ai3[0])
+    if(reason==='pause')audio.quiet()
+    else audio.ctx.currentTime+=1
+    audio.radio={}
+    ready()
+    await Promise.resolve()
+    assert.equal(sources,0)
+  }
+})
+
+test('nitro fill rises, a dry valve drops twice and rapid re-presses stay quiet',()=>{
+  const sweeps=[],dips=[]
+  const param=()=>({
+    setValueAtTime(v){this.from=v},linearRampToValueAtTime(){},
+    exponentialRampToValueAtTime(v){if(this.from>0)sweeps.push(Math.sign(v-this.from))},
+    cancelScheduledValues(){},setTargetAtTime(v){dips.push(v)}
+  })
+  const node=()=>({connect(){},start(){},stop(){},gain:param(),frequency:param(),Q:{}})
+  const audio=new RaceAudio()
+  audio.ctx={currentTime:0,state:'running',createGain:node,createBiquadFilter:node,
+    createBufferSource:node,createOscillator:node}
+  audio.mix={nitroDip:param(),fade(){}}
+  audio.nitro('empty')
+  audio.ctx.currentTime=.1
+  audio.nitro('empty')
+  assert.deepEqual(sweeps,[-1,-1,-1,-1,-1,-1])
+  assert.deepEqual(dips,[.35,1])
+  sweeps.length=0
+  audio.nitro('fill')
+  assert.deepEqual(sweeps,[1,1,1])
+  audio.ctx.currentTime=.35
+  audio.nitro('empty')
+  assert.equal(sweeps.length,9)
+  audio.quiet()
+  audio.nitro('fill')
+  assert.equal(sweeps.length,9)
+  assert.equal(audio.valve,null)
+})
+
+test('spoken lines use the matching audio segment, the counter-pass cuts them off and quiet fades', () => {
   const audio = new RaceAudio()
   const sweeps = [], targets = []
   function param() {
@@ -196,16 +320,23 @@ test('pass audio uses opposite sweeps, replaces the previous cue and fades on qu
       setTargetAtTime(v) { targets.push(v) }
     }
   }
-  const node = () => ({connect(){},start(){},stop(){},gain:param(),frequency:param(),Q:{}})
+  const voices = [], stops=[]
+  const node = () => ({connect(){},start(...args){if(this.buffer)voices.push([this.buffer,...args])},
+    stop(t){stops.push(t)},gain:param(),frequency:param(),Q:{}})
   audio.ctx = {state:'running',currentTime:4,createGain:node,createBufferSource:node,
     createOscillator:node,createBiquadFilter:node}
   audio.mix = {bus:node(),fade(){}}
-  audio.pass('loss',false,1)
-  assert.deepEqual(sweeps,[-1,-1,-1,-1,-1,-1])
-  sweeps.length = 0
+  const line=radioLines.ai2[0]
+  audio.radio={duration:74}
+  audio.pass('loss',false,1,line)
+  assert.deepEqual(voices,[[audio.radio,4,line.slot*lineSeconds,lineSeconds]])
+  assert.deepEqual(sweeps,[])
   audio.pass('gain',true,.35)
+  assert.ok(stops.some(t=>t>=4&&t<=4.06))
   assert.deepEqual(sweeps,[1,1,1,1])
   assert.equal(targets.filter(v=>v===0).length,1)
+  audio.pass('defend',false,.35,radioLines.player[0])
+  assert.equal(voices[1][2],radioLines.player[0].slot*lineSeconds)
   audio.quiet()
   assert.equal(targets.at(-1),0)
   assert.equal(audio.cue,null)

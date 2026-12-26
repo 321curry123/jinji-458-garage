@@ -1,0 +1,89 @@
+/* Four-car race. Keep the mirror within the timing stack so it shares
+   notch, aspect and caption offsets without covering either thumb zone. */
+#race.gridRace .clock {gap:clamp(3px,.65dvh,7px);pointer-events:none}
+#race.gridRace #lapLive {margin-top:0}
+#race.gridRace #angle {display:none}
+#rear {
+  width:clamp(133px,min(27vw,43dvh),394px);aspect-ratio:4.5;
+  outline:2px solid #0a202b;border-radius:3px;position:relative;
+  box-shadow:0 0 0 3px #94ffed85,0 6px 13px #020d18a8;
+  background:linear-gradient(#020d2540,transparent 22%,transparent 85%,#06496166)
+}
+#rear::before,#rear::after {
+  content:"";position:absolute;top:0;bottom:0;width:3%;border-block:2px solid #abffec;
+  border-inline-start:2px solid #abffec;left:0
+}
+#rear::after {left:auto;right:0;transform:scaleX(-1)}
+#rear.radar {background:#021426db}
+#rear canvas {position:absolute;inset:0;width:100%;height:100%}
+#race.gridRace #notice {top:34%}
+#race .blind {
+  pointer-events:none;top:43%;height:clamp(42px,13dvh,122px);width:clamp(10px,1.7vw,28px);
+  background:linear-gradient(180deg,transparent,var(--warning) 35%,white 50%,var(--warning) 65%,transparent);
+  clip-path:polygon(100% 0,48% 50%,100% 100%,52% 100%,0 50%,52% 0)
+}
+#blindLeft {left:.6%}
+#blindRight {right:.6%;transform:scaleX(-1)}
+#race #mirrorMode {color:#9bffed}
+#race #watchRace {background:#074557;color:#bdfff4}
+#race #watchRace:hover {background:#beffed;color:#042534}
+#race .sheet {touch-action:pan-y;overscroll-behavior:contain}
+@media (max-width:990px) and (orientation:landscape) {
+  #modes[data-choice=race] #routePick small,#pacePick span {display:none}
+  #modes[data-choice=race] #raceOptions {gap:10px;font-size:clamp(10px,1.52vw,14px)}
+  #modes[data-choice=race] #raceOptions button {padding-inline:.47em}
+}
+@media (orientation:portrait) {
+  #modes[data-choice=race] #pacePick {flex-basis:94%}
+  #race.gridRace .clock {top:max(72px,10dvh)}
+  #race.gridRace #notice {top:37%}
+  #rear {width:min(48vw,210px)}
+}
+@media (max-height:520px) {
+  #race.gridRace #lapLive {display:none}
+  #race.gridRace .clock {gap:3px}
+  #race.gridRace #notice {top:31%}
+  #race.gridRace #overlay .sheet #resume {grid-column:1/-1}
+  #race.gridRace .sheet #back {grid-column:auto}
+  #race.gridRace .sheet .guideActions {grid-column:span 2}
+}
+@media (max-height:375px) {
+  #race.gridRace .sheet small {display:none}
+  #race.gridRace .sheet #stats {font-size:11px;line-height:1.25}
+  #race.gridRace .sheet {gap:4px 8px}
+  #race.gridRace .sheet strong {font-size:17px}
+  #race.gridRace .sheet button {min-height:30px;padding-block:4px}
+  #race.gridRace #notice {top:33%}
+}
+@media (max-width:430px) {
+  #race.gridRace .finishPanel .finishActions {gap:1.6cqw}
+  #race.gridRace .finishPanel .finishActions button {font-size:3.4cqw}
+}
+@media (max-height:690px) and (orientation:portrait) {
+  #race.gridRace .sheet {gap:6px;padding:12px}
+  #race.gridRace .sheet button {min-height:38px;padding-block:6px}
+  #race.gridRace .sheet strong {font-size:23px}
+  #race.gridRace .sheet #stats {font-size:12px;line-height:1.45}
+}
+@media (min-width:361px) and (max-width:392px) and (orientation:portrait) {
+  #race.gridRace:has(#nitro:not([hidden])) .meter {width:28vw}
+}
+#cinema {
+  position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;
+  padding:max(4vh,env(safe-area-inset-top)) max(4vw,env(safe-area-inset-right))
+    max(4vh,env(safe-area-inset-bottom)) max(4vw,env(safe-area-inset-left));
+  background:linear-gradient(#010d1ee6,transparent 22%,transparent 77%,#010c1df7);
+  font:italic 800 clamp(13px,1.7vw,23px)/1.25 Arial,sans-serif;
+  text-shadow:0 1px 5px #000
+}
+.reelHeader,.reelPanel {display:flex;align-items:center;gap:clamp(8px,1.4vw,26px)}
+.reelHeader b {letter-spacing:.16em;font-size:.74em;color:#02302d;background:#60ffe0;
+  padding:.37em .78em;transform:skewX(-12deg);text-shadow:none}
+#reelSpeed {margin-right:auto;font-size:1.28em;font-variant-numeric:tabular-nums}
+#race .reelPanel button {font-size:clamp(12px,1.45vw,17px);padding:.55em 1.2em}
+#reelProgress {position:absolute;bottom:0;left:0;right:0;height:4px;
+  background:#60ffe0;transform-origin:left;box-shadow:0 0 9px #33ffd0}
+@media (max-width:405px){
+  #race .reelPanel button {padding:.5em .85em}
+  #reelSpeed {font-size:1.02em}
+}

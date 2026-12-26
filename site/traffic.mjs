@@ -154,7 +154,7 @@ export function createContacts(L, sample) {
           a.vel = Math.max(0,a.vel-drag*(rear && hit.u<0 ? .16 : 1))
           b.vel = Math.max(0,b.vel-drag*(rear && hit.u>0 ? .16 : 1))
           if (!cooldown && (!event || event.strength<strength)) {
-            event = {side,strength,kind:strength>=.8?'重撞':rear?(hit.u>0?'追尾':'后方撞击'):'侧擦'}
+            event = {side,strength,end:rear?Math.sign(hit.u):0,kind:strength>=.8?'重撞':rear?(hit.u>0?'追尾':'后方撞击'):'侧擦'}
           }
         }
         if (separate(a,b,hit,dt)>1e-6) changed = true

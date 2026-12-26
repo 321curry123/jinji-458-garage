@@ -109,6 +109,8 @@ export function createJets({quad, shader, group, chassis, geo, mesh, world}) {
     ...common, uniforms, depthTest:false, ...speedLines
   }))
   rays.frustumCulled=false
+  // Screen-space speed streaks belong to the driver's lens only.
+  rays.layers?.set(1)
   rays.renderOrder=100
   world.add(rays)
   // Tune the road reflection to the two banks of the Huracán or a single outlet group.

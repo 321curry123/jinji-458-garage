@@ -1,11 +1,49 @@
+import {createLinePicker,lineSeconds} from './race-radio.mjs?v=59'
+
+// An attack starts behind the player, draws alongside in a different
+// lane and then falls back. Mere following or an aborted lane change
+// never qualifies. Any lead change belongs to the usual pass detector.
+function defended(state, time, gap, car, player) {
+  if (gap >= 0 || gap < -42 || player.vel < 8 || car.vel < 5) {
+    state.attack = null
+    return false
+  }
+  if (state.attack && time > state.attack.until) state.attack = null
+  if (!state.attack && gap <= -5.5) state.attack = {until:time+4}
+  const attack = state.attack
+  if (!attack) return false
+  if (!attack.alongside) {
+    if (gap <= -5.5) attack.until = time+4
+    const apart = Math.abs(car.x-player.x)
+    if (gap < -3.6 || !(apart >= 1.6 && apart <= 6.5)) {
+      attack.close = null
+      return false
+    }
+    attack.close ??= time
+    if (time-attack.close >= .12) {
+      attack.alongside = true
+      attack.until = time+5
+    }
+    return false
+  }
+  if (gap > -8) {
+    attack.clear = null
+    return false
+  }
+  attack.clear ??= time
+  if (time-attack.clear < .35) return false
+  state.attack = null
+  return true
+}
+
 // Compare official cumulative progress, never the lap-local station or the map.
 export function createPassDetector() {
   const cars = new Map()
-  let lastRank, next = 0, blocked = 0, chain
+  let lastRank, next = 0, blocked = 0, nextDefense = 0, chain
 
   function interrupt() {
     lastRank = chain = undefined
-    for (const state of cars.values()) state.pass = null
+    for (const state of cars.values()) state.pass = state.attack = null
   }
 
   function contact(time) {
@@ -21,7 +59,7 @@ export function createPassDetector() {
     }
     const rank = player.position
     if (chain && (rank > lastRank || time > chain.until)) chain = undefined
-    let loss, gained = 0, from = rank
+    let loss, defense, gained = 0, from = rank
     for (const car of order) {
       if (car === player) continue
       if (car.finished) {
@@ -31,9 +69,13 @@ export function createPassDetector() {
       const gap = car.progress - player.progress
       let state = cars.get(car.id)
       if (!state) {
-        state = {side:0, pass:null, next:0}
+        state = {side:0, pass:null, next:0, attack:null, nextDefense:0}
         cars.set(car.id, state)
       }
+      if (time < 4 || time < blocked || time < next || time < nextDefense ||
+          time < state.nextDefense || (lastRank !== undefined && rank !== lastRank)) {
+        state.attack = null
+      } else if (defended(state,time,gap,car,player)) defense = car
       // +1 means the rival is ahead. Arm at a full car length even during
       // launch protection. Consume each crossing once, including suppressed ones.
       const side = gap === 0 ? (car.position < rank ? 1 : -1) : Math.sign(gap)
@@ -78,11 +120,16 @@ export function createPassDetector() {
       return {kind:'gain', from:start, rank:start-count, count}
     }
     if (loss) return {kind:'loss', id:loss.id, name:loss.name, right:loss.x > player.x}
+    if (defense) {
+      next = time+lineSeconds
+      nextDefense = time+10
+      cars.get(defense.id).nextDefense = time+30
+      return {kind:'defend', id:defense.id, name:defense.name, right:defense.x > player.x}
+    }
   }
   return {update, contact, interrupt}
 }
 
-const lines = {ai1:'先走啦！', ai2:'跟得上吗？', ai3:'下个弯见！'}
 const preference = 'jinji.race.reactions'
 const volumeKey = 'jinji.race.passVolume'
 
@@ -92,13 +139,13 @@ function place(cue, right) {
   const hud = cue.parentElement
   const box = hud.getBoundingClientRect()
   const w = cue.offsetWidth, h = cue.offsetHeight
-  const obstacles = [...hud.querySelectorAll('.clock,.tools,#pb,#track,#paceNote,#routeCall,#notice,#earn,.guideActions,#shifts')]
+  const obstacles = [...hud.querySelectorAll('.clock,.tools,#pb,#track,#paceNote,#routeCall,#notice,#earn,.guideActions,#shifts,#nitro,.arrows,.feet,.meter')]
     .map(el => el.getBoundingClientRect()).filter(r => r.width && r.height)
   const fits = (x,y) => obstacles.every(r =>
     x+w+5 <= r.left || x-5 >= r.right || y+h+9 <= r.top || y-5 >= r.bottom)
   const portrait = box.height > box.width
   const center = box.left + box.width / 2
-  for (const row of (portrait ? [.30,.36,.23,.12] : [.245,.19,.30,.13,.05])) {
+  for (const row of (portrait ? [.30,.36,.23,.12,.4,.45] : [.245,.19,.30,.13,.05,.36,.405])) {
     const y = Math.max(box.top, box.top + box.height*row - h/2)
     for (const sign of (right ? [1,-1] : [-1,1])) {
       for (const offset of [.24,.31,.19,.38,.45]) {
@@ -116,7 +163,8 @@ function place(cue, right) {
 
 export function bindReactions(cue, toggle, liveries, volume, play) {
   // The garage may already be open with the previous HTML when race.js loads.
-  if (!volume) return {reset(){}, interrupt(){}, contact(){}, update(){}}
+  if (!volume) return {reset(){}, interrupt(){}, contact(){}, update(){}, radioOn:()=>false}
+  const pick = createLinePicker()
   let detector, until, enabled = true, level = 2, right, layout
   try {
     enabled = localStorage.getItem(preference) !== '0'
@@ -125,7 +173,7 @@ export function bindReactions(cue, toggle, liveries, volume, play) {
   } catch {}
   function label() {
     toggle.setAttribute('aria-pressed', String(enabled))
-    toggle.textContent = '对手调侃　' + (enabled ? '开' : '关')
+    toggle.textContent = '竞速调侃　' + (enabled ? '开' : '关')
     volume.textContent = '超车音效　' + ['关','轻柔','标准'][level]
   }
   label()
@@ -142,6 +190,7 @@ export function bindReactions(cue, toggle, liveries, volume, play) {
   const hud = cue.parentElement
   const signs = ['routeCall','paceNote','notice','earn'].map(id => cue.ownerDocument.getElementById(id))
   return {
+    radioOn: () => enabled && level > 0,
     reset(active) {
       detector = active ? createPassDetector() : null
       toggle.hidden = volume.hidden = !active
@@ -161,25 +210,34 @@ export function bindReactions(cue, toggle, liveries, volume, play) {
       const event = detector.update(time, order)
       if (event && (enabled || event.kind === 'gain')) {
         const gain = event.kind === 'gain'
+        const defend = event.kind === 'defend'
+        const speaker = defend ? 'player' : event.id
+        const line = gain ? null : pick(speaker)
         const lead = event.rank === 1
         right = gain ? false : event.right
         cue.dataset.kind = event.kind
-        cue.dataset.rival = event.id || ''
+        cue.dataset.rival = speaker || ''
         cue.dataset.lead = String(lead)
-        cue.style.setProperty('--paint',gain ? (lead ? '#ffdc68' : liveries.player) : liveries[event.id])
+        cue.style.setProperty('--paint',gain ? (lead ? '#ffdc68' : liveries.player) : liveries[speaker])
+        const duration = gain ? 1.45 : lineSeconds+.18
+        cue.style.setProperty('--cue-duration', duration+'s')
         cue.querySelector('b').textContent = gain
           ? 'P'+event.from+' → P'+event.rank
-          : '#' + event.name.split(' ').at(-1)
+          : (defend ? '我　守住了 #' : '#') + event.name.split(' ').at(-1)
         const combo = event.count > 1 ? '连超 '+event.count : ''
         cue.querySelector('span').textContent = gain
           ? (lead ? (combo ? combo+' · 领跑！' : '夺回领先！') : combo || '漂亮超车！')
-          : lines[event.id]
+          : line.text
         cue.hidden = false
         // Alternate animation names so a combo can replace a live cue without reflow.
         cue.classList.toggle('odd')
-        until = time + 1.45
+        until = time + duration
         layout = null
-        if (level) play(event.kind, lead, level === 1 ? .35 : 1)
+        if (level) {
+          const mix = level === 1 ? .35 : 1
+          if (gain) play(event.kind,lead,mix)
+          else play(event.kind,lead,mix,line)
+        }
       }
       if (cue.hidden) return
       if (time >= until) { cue.hidden = true; return }

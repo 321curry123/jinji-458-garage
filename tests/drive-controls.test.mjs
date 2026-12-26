@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {bindControls} from '../site/drive-controls.mjs'
 
-function fixture(){
+function fixture(onPress){
   const win = new EventTarget(), orientation = new EventTarget()
   win.matchMedia = () => orientation
   let active = true
@@ -18,7 +18,7 @@ function fixture(){
     querySelectorAll:()=>Object.values(buttons),
     ownerDocument:{defaultView:win, elementFromPoint:key=>buttons[key]}
   }
-  const controls = bindControls(hud,()=>active)
+  const controls = bindControls(hud,()=>active,onPress)
   const touch = (pointerId,clientX) => ({button:0,pointerId,pointerType:'touch',clientX,preventDefault(){}})
   function check(...expected){
     for(const [key,b] of Object.entries(buttons)){
@@ -28,6 +28,24 @@ function fixture(){
   }
   return {buttons,touch,controls,check,win,orientation,pause(){active=false;controls.clear()}}
 }
+
+test('boost presses include sub-frame taps, but not repeats or extra fingers',()=>{
+  const actions=[]
+  const {buttons:b,touch,controls,pause}=fixture(action=>actions.push(action))
+  b.boost.onpointerdown(touch(1))
+  b.boost.onpointerup(touch(1))
+  controls.input('ShiftLeft','boost')
+  controls.input('ShiftLeft','boost')
+  controls.input('ShiftRight','boost')
+  b.boost.onpointerdown(touch(2))
+  controls.input('ShiftLeft')
+  controls.input('ShiftRight')
+  b.boost.onpointerup(touch(2))
+  b.boost.onpointerdown(touch(3))
+  pause()
+  b.boost.onpointerdown(touch(4))
+  assert.deepEqual(actions,['boost','boost','boost'])
+})
 
 test('independent thumbs transfer across steering and pedals without firing adjacent controls',()=>{
   const {buttons:b,touch,check}=fixture()

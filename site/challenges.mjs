@@ -60,14 +60,15 @@ export function bypass(e,sample) {
 }
 
 export class ChallengeRun {
-  constructor(key,nitro,offset=0){
+  constructor(key,nitro,offset=0,fixedEvents){
     this.key=key
     this.nitro=nitro
+    this.fixedEvents=fixedEvents
     this.streak=this.peak=this.passed=this.hits=this.scraping=0
     this.begin(0,offset)
   }
   begin(lap,offset=0){
-    this.events=layout(this.key,lap,this.nitro)
+    this.events=this.fixedEvents??layout(this.key,lap,this.nitro)
     this.index=0
     while(this.next?.d<offset)this.index++
   }

@@ -1,3 +1,5 @@
+import {shoreSample} from './shore-view.mjs?v=61'
+
 // Stationary, band-limited detail for both road aggregate and capillary waves.
 // Each channel has an independent seed. The GPU filters the mip chain as
 // perspective compresses the surface; no screen-space random speckle.
@@ -34,27 +36,7 @@ export const panorama={
  uniform sampler2D lake,marina,grain;
  uniform float cruise,purple,bearing,wind;
  varying vec3 ray;
- vec3 shore(float section,float offset,float height){
-   float idx=mod(section,4.);
-   float level=idx<.5?.633:idx<1.5?.139:idx<2.5?.632:.126;
-   float base=(idx<.5||(idx>1.5&&idx<2.5))?.5:0.;
-   vec2 st=vec2(clamp(.5+offset*.526,.003,.997),clamp(level+height,.004+base,.496+base));
-   vec3 c=idx<1.5?texture2D(lake,st).rgb:texture2D(marina,st).rgb;
-   return mix(c,vec3(.003,.025,.056),smoothstep(.28,.39,height));
- }
- vec3 scenery(float a,float h){
-   float t=a/1.57079633;
-   float q=floor(t+.5),u=t-q;
-   vec3 c=shore(q,u*1.57079633,h);
-   // Narrow the crossfade above the tree line so buildings stay opaque.
-   float blend=mix(.085,.006,smoothstep(.006,.094,h));
-   if(abs(u)>.5-blend){
-     float d=sign(u);
-     vec3 edge=shore(q+d,(u-d)*1.57079633,h);
-     c=mix(c,edge,smoothstep(.5-blend,.5+blend,abs(u)));
-   }
-   return c;
- }
+ ${shoreSample()}
  void main(){
    vec3 dir=normalize(ray);
    float elevation=asin(dir.y);
@@ -93,10 +75,12 @@ export const panorama={
 export const pavement={
  vertexShader:`
  attribute float corner;
+ varying vec3 roadPoint;
  varying vec2 v;
  varying float dep,curve;
  void main(){
    v=uv;curve=corner;
+   roadPoint=position;
    vec4 eye=modelViewMatrix*vec4(position,1.);
    dep=-eye.z;
    gl_Position=projectionMatrix*eye;
@@ -104,7 +88,10 @@ export const pavement={
  fragmentShader:`
  varying vec2 v;
  varying float dep,curve;
- uniform sampler2D grain;
+ varying vec3 roadPoint;
+ uniform sampler2D grain,asphalt,wearMap,lake,marina;
+ uniform float bearing,wetDetail;
+ ${shoreSample()}
  uniform float drift,cruise,span,lane,pace,spacing;
  uniform vec3 cover;
  float band(float width,float edge,float s){
@@ -117,15 +104,26 @@ export const pavement={
    vec3 large=texture2D(grain,v*vec2(.00056,.00032)).rgb-.5;
    vec3 medium=texture2D(grain,v*vec2(.008,.003)).rgb-.5;
    vec3 fine=texture2D(grain,v*vec2(.105,.088)).rgb-.5;
-   float stone=dot(fine,vec3(.075,.048,.024))+medium.b*.025;
+   // Fit a whole number of wear tiles per lap, even on the shorter course.
+   float tile=y*floor(span/16.+.5)/(4.*span);
+   vec3 condition=texture2D(wearMap,vec2(x/16.+.5+.045*sin(18.84956*y/span),tile)).rgb;
+   // Stagger tyre marks and attenuate the repeat on long straights.
+   condition=mix(vec3(0.,.502,.502),condition,.64+.36*smoothstep(-.18,.11,large.g));
+   vec3 chip=texture2D(asphalt,v*.25).rgb-.5;
+   float nearRoad=1.-smoothstep(12.,65.,dep);
+   float stone=dot(fine,vec3(.061,.039,.019))+medium.b*.023+chip.b*.113;
+   float film=smoothstep(.29,.79,condition.r+medium.r*.47+fine.b*.14+large.b*.23);
+   float patches=(condition.g-.502)*nearRoad;
    float wet=.57+large.r*.38+medium.g*.14+fine.r*.31;
    float normal=large.g*.11+medium.r*.25+fine.b*.21;
+   normal+=chip.r*(.6-.45*film);
+   wet+=film*.37;
    float racing=abs(x-clamp(curve*510.,-4.4,4.4));
    float rubber=band(.39,.35,racing-.82)*min(1.,abs(curve*215.));
    float wear=band(.48,.32,abs(r-2.36)-1.5);
    vec3 c=vec3(.102,.125,.162)+stone+large.b*.028;
    c+=vec3(.027,.041,.067)*wet+vec3(.032,.044,.056)*wear;
-   c*=1.-.23*rubber;
+   c*=1.-.31*rubber-.17*film;
    // Broad sky reflection fades into narrow, broken highlights under lamps.
    float pole=fract(y/spacing);
    float puddle=pow(.5+.5*cos(6.2831853*(pole-.38+normal*.33)),3.);
@@ -144,17 +142,37 @@ export const pavement={
    c=c*(1.-shade*.44)+shade*wet*reflection*neon*(.58+.7*puddle);
    c+=shade*vec3(.14,.2,.27)*wet*shine((r-1.27+normal)*3.4);
    c+=vec3(.13,.144,.145)*shine((x-lane+normal)*.34)*smoothstep(6.,15.,dep)*(1.-smoothstep(16.,47.,dep));
+   // The same four horizon sectors as the sky, broken up by the road normal.
+   // Smooth mode keeps the broad lamp reflections and skips the sky lookup.
+   if(wetDetail>.5){
+     vec3 view=normalize(roadPoint-cameraPosition);
+     float az=atan(view.x,-view.z)+bearing;
+     float h=clamp(-.39*view.y+.019*normal,-.034,.33);
+     vec3 reflected=scenery(az+.045*normal,h+chip.g*.009);
+     float gloss=(.14+.86*film)*nearRoad*(1.-shade)*smoothstep(.1,.95,1.+view.y);
+     c+=min(reflected*vec3(.64,.75,.89),vec3(.48))*gloss;
+     c+=vec3(.055,.081,.116)*gloss*(1.+.62*normal);
+   }
+   c*=1.+1.21*patches;
+   c+=vec3(.052,.065,.089)*(condition.b-.502)*nearRoad;
    // Painted lane stripes, small edge reflectors and ribbed rumble strips.
    float dash=band(2.,along,mod(y+2.,10.)-5.);
    float white=max(band(.078,aa,r-2.5)*dash,band(.105,aa,r-7.18));
-   c=mix(c,vec3(.76,.82,.85)+stone*1.4,white*.94);
+   float fleck=smoothstep(.15,.49,chip.b+medium.g*.34+fine.g*.18);
+   float paint=.948-nearRoad*(.47*fleck+.26*abs(patches));
+   vec3 stripe=vec3(.75,.81,.85)+stone*1.55+.08*film;
+   c=mix(c,stripe,white*paint);
    float stud=band(.07,aa,r-7.5)*band(.15,along,mod(y,5.)-2.5);
    c+=vec3(.95,.8,.5)*stud*(1.-smoothstep(22.,64.,dep));
    vec3 tint=mix(vec3(.07,.83,.83),vec3(.94,.17,.79),drift);
    float curb=max(drift,smoothstep(.002,.006,abs(curve)));
    float bars=smoothstep(-min(1.,along*1.5),min(1.,along*1.5),sin(y*2.0944));
    vec3 edge=mix(vec3(.75,.065,.075),vec3(.83,.86,.87),bars);
-   c=mix(c,edge+stone,curb*smoothstep(6.68-aa,6.75+aa,r)*.86);
+   float rib=sin(y*12.56637)*(1.-smoothstep(.035,.25,along));
+   float seam=band(.027,along,mod(y+.75,1.5)-.75)*(1.-smoothstep(.04,.21,along));
+   edge*=1.+.125*rib-.47*seam-.19*fleck;
+   edge+=vec3(.17,.16,.14)*band(.027,aa,r-6.78);
+   c=mix(c,edge+stone,curb*smoothstep(6.68-aa,6.75+aa,r)*.88);
    c+=tint*shine((r-6.42+normal)*2.3)*(.15+.76*drift)*(.21+puddle)*wet;
    if(drift+cruise<.5){
      float ahead=y<32.?32.-y:mod(-y,span);

@@ -1,27 +1,32 @@
-import {BodyFeedback, createJets} from './feedback.mjs?v=44'
+import {BodyFeedback, createJets} from './feedback.mjs?v=58'
 import {createBrakeLights} from './brake-lights.mjs?v=49'
 import {cornering} from './handling.mjs?v=43'
-import {createRollingWheels} from './rolling.mjs?v=43'
-import {RaceAudio} from './race-audio.js?v=57'
+import {createRollingWheels} from './rolling.mjs?v=61'
+import {contactMaterial,fitContact} from './contact-shadow.mjs?v=61'
+import {RaceAudio} from './race-audio.js?v=59'
 import {Drivetrain, isTuned} from './drivetrain.mjs?v=44'
 import {readTune} from './tuning.js?v=44'
 import {course, courseMap} from './course.mjs?v=46'
-import {detailTexture, panorama, pavement} from './shores.mjs?v=48'
-import {loadCanopy, plantAvenue, lampHalo, exposureTravel} from './avenue.mjs?v=45'
-import {districts, districtBuilder, finishStructures} from './landmarks.mjs?v=44'
+import {detailTexture, panorama, pavement} from './shores.mjs?v=61'
+import {roadSurfaces} from './road-surface.mjs?v=61'
+import {loadCanopy, plantAvenue, lampHalo, exposureTravel} from './avenue.mjs?v=60'
+import {districts, districtBuilder, finishStructures} from './landmarks.mjs?v=61'
 import {RaceClock, recordKey, lapCount, formatTime as fmt, formatGap, validTrace} from './session.mjs?v=46'
-import {ChallengeRun, gateLabel, raceGrade, bypass, layout} from './challenges.mjs?v=46'
-import {createRivals} from './rivals.mjs?v=53'
-import {bindReactions} from './rival-reactions.mjs?v=57'
-import {heading} from './traffic.mjs?v=53'
-import {bindControls} from './drive-controls.mjs'
+import {ChallengeRun, gateLabel, raceGrade, bypass, layout} from './challenges.mjs?v=58'
+import {createRivals} from './rivals.mjs?v=58'
+import {awareness} from './awareness.mjs?v=60'
+import {createImpacts} from './impacts.mjs?v=58'
+import {createHighlights, replayFrame, shotCamera} from './highlights.mjs?v=58'
+import {bindReactions} from './rival-reactions.mjs?v=59'
+import {heading} from './traffic.mjs?v=58'
+import {bindControls} from './drive-controls.mjs?v=59'
 import {bindGuidePause} from './driving-guide.mjs?v=55'
-import {createOpponents, liveries, resultRows} from './opponents.mjs?v=53'
+import {createOpponents, liveries, resultRows} from './opponents.mjs?v=61'
 import {buildChallenges} from './course-props.mjs?v=46'
 import {buildGuide,guideModes} from './guide.mjs?v=46'
 
 const tau=Math.PI*2,clamp=(a,l,h)=>Math.max(l,Math.min(h,a))
-export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,scene,cam,group,mesh,plane,material,shader,texture,light,hemi,vec,exit}){
+export async function createRace({s,car,waterfront,eastbank,surfaceView,reflectedCoast,shadow,phone,quality,target,scene,cam,group,mesh,plane,material,shader,texture,light,hemi,vec,exit}){
  const anisotropy=s.capabilities.getMaxAnisotropy()
  const trees=await loadCanopy(texture,anisotropy)
  const $=id=>document.getElementById(id),root=$('race'),hud=$('hud'),overlay=$('overlay'),world=new scene(),camera=new cam(53,1,.08,350)
@@ -66,30 +71,14 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
  const racerc=new group(),suspension=new group()
  world.add(racerc);racerc.add(suspension);suspension.add(car);car.rotation.y=-Math.PI/2
  car.children.forEach(m=>{if(m.material.uniforms?.power){m.material=m.material.clone();m.material.uniforms.power.value=1}})
- // Reuse the showroom quad. A soft chassis footprint and all four tyre
- // contacts share this one pass, with no shadow map or texture reads.
- const shadowOffset={value:vec()}
- const contactShadow=new mesh(shadow.geometry,new shader({
-  transparent:true,depthWrite:false,uniforms:{offset:shadowOffset},
-  vertexShader:`
-   varying vec2 ground;
-   void main(){
-    ground=position.xy;
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-   }`,
-  fragmentShader:`
-   uniform vec3 offset;
-   varying vec2 ground;
-   void main(){
-    vec2 d=max(abs(ground-offset.xy)-vec2(1.54,.59),0.);
-    float body=1.-smoothstep(.06,.93,length(d*vec2(.77,1.14)));
-    vec2 tyre=(abs(ground)-vec2(1.31,.82))*vec2(2.55,3.83);
-    float contact=1.-smoothstep(.1,1.3,length(tyre));
-    gl_FragColor=vec4(.004,.007,.016,max(.86*body,.98*contact));
-   }`
- }))
- contactShadow.rotation.set(-Math.PI/2,0,Math.PI/2)
- contactShadow.position.set(0,.015,0)
+ // The three 458s share one material, independent of the player's axles and lamp offset.
+ function makeShadow(){
+  const patch=new mesh(shadow.geometry,new shader(contactMaterial(vec)))
+  patch.rotation.set(-Math.PI/2,0,Math.PI/2)
+  patch.position.set(0,.015,0)
+  return patch
+ }
+ const contactShadow=makeShadow(),shadowOffset=contactShadow.material.uniforms.offset
  racerc.add(contactShadow)
  world.add(new hemi(0xe2efff,0x586188,2))
  const overhead=new light(0xffdfb0,3.4),fill=new light(0x8bcaff,3.4)
@@ -103,6 +92,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   overhead.position.set(across*c+along*s,6.7,across*s-along*c)
   const strength=motion.matches?0:(.5+.5*Math.cos(phase))/(1+.013*across*across)
   const shade=district.shade(station)
+  surfaceView.value.y=shade
   // A short offset away from the street lamp keeps the shadow under
   // the wheels, even when the suspension lifts or the car slides.
   const cast=strength*(1-shade)
@@ -113,6 +103,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
  }
  const quad=(w,h,m)=>new mesh(new plane(w,h),m)
  const grain={value:detailTexture(texture,anisotropy)}
+ const surfaces=roadSurfaces(texture,anisotropy),wetDetail={value:0}
  const travel={value:vec()},viewport={value:vec()}
  const wind={value:0},bearing={value:0}
  const sky=quad(2,2,new shader({depthWrite:false,depthTest:false,
@@ -136,7 +127,8 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
  const geometry=geo(pos,uv,idx)
  geometry.setAttribute('corner',new Attr(new Float32Array(corners),1))
  road=new mesh(geometry,new shader({side:2,
-  uniforms:{drift:accent,cruise,grain,span:{value:L/4},spacing:{value:interval*L/N},pace:{value:0},lane:{value:0},
+  uniforms:{...surfaces,wetDetail,bearing,lake:reflectedCoast.waterfront,marina:reflectedCoast.eastbank,
+     drift:accent,cruise,grain,span:{value:L/4},spacing:{value:interval*L/N},pace:{value:0},lane:{value:0},
     cover:{value:vec(...district.tunnel,+(route.key==='port'))}},
   ...pavement}))
  trackGroup.add(road)
@@ -156,7 +148,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
    for(let v of [a,b,c,d]){vertices.push(v.x,v.y,v.z);phases.push(phase);colors.push(col>>16,(col>>8)&255,col&255)}
    indices.push(i,i+1,i+2,i,i+2,i+3)
   }
-  function strip(d,end,x,y,X,Y,col){face(sample(d,y,x),sample(end,y,x),sample(end,Y,X),sample(d,Y,X),col)}
+  function strip(d,end,x,y,X,Y,col,phase){face(sample(d,y,x),sample(end,y,x),sample(end,Y,X),sample(d,Y,X),col,phase)}
   const scenery=districtBuilder({key:route.key,district,sample,face,strip})
   for(let i=start;i<Math.min(N,start+block);i++){
    const d=i*L/N,end=(i+1)*L/N
@@ -171,15 +163,15 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
      strip(d,end,x,.33,x,.38,0xe91ffe)
     }
     // Continuous curb with a narrow bevel; keep the warm reflectors.
-    strip(d,end,x,0,x,.35,i%4<2?0x283848:0x3b4c59)
-    strip(d,end,x,.35,x+side*.24,.35,0x66727b)
+    strip(d,end,x,0,x,.35,i%4<2?0x283848:0x3b4c59,-3)
+    strip(d,end,x,.35,x+side*.24,.35,0x66727b,-3)
     if(!drift&&side<0){
      strip(d,end,-9.42,.02,-9.42,.39,0x293235)
      strip(d,end,-9.42,.39,-9.65,.39,0x56605b)
      strip(d,end,-9.44,.39,-12.45,.42,0x162622)
     }
-    if(!drift)strip(d,end,x,.97,x,1.04,0xa1aebb)
-    strip(d,end,x,.64,x,.69,0x506073)
+    if(!drift)strip(d,end,x,.97,x,1.04,0xa1aebb,-2)
+    strip(d,end,x,.64,x,.69,0x506073,-2)
     strip(d,d+.1,x,0,x,1.05,0x26323c)
     if(i%2===0)strip(d,d+.44,x-.03*side,.19,x-.03*side,.27,0xffde96)
    }
@@ -209,7 +201,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
     attribute float phase;
     varying vec3 c;
     varying vec3 local;
-    varying float depth;
+    varying float depth,trim;
     void main(){
      vec4 p=modelViewMatrix*vec4(position,1.);
      vec3 base=color;
@@ -222,6 +214,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
       }
      }
      c=base;
+     trim=max(0.,-phase-1.);
      local=position;
      depth=-p.z;
      gl_Position=projectionMatrix*p;
@@ -406,8 +399,13 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
  }
  const sound=new RaceAudio(),body=new BodyFeedback()
  const impactCue=$('impactCue')
- let cueUntil=0
- function showImpact(label,side,strength){
+ const impacts=createImpacts({world,mesh,geo,shader,phone})
+ const rear=awareness({$,s,scene,cam,target,shader,quad,world,racerc,phone,quality,viewport,colors:liveries})
+ let cueUntil=0,recorder=null,shots=[],reel=null
+ function showImpact(label,side,strength,end=0,block){
+  const hit={d:dist,x,speed:vel,time:elapsed,side,strength,end,block}
+  if(!motion.matches)impacts.emit(hit,sample)
+  recorder?.impact(hit)
   impactCue.dataset.side=side>0?'right':'left'
   impactCue.classList.toggle('heavy',strength>=.8)
   impactCue.firstElementChild.textContent=label
@@ -419,13 +417,13 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   const {kind,side,strength}=event
   body.obstruction(strength*.55,side)
   drive.resetSlide()
-  showImpact(kind,side,strength)
+  showImpact(kind,side,strength,event.end)
   if(!muted)sound.hit(strength*.68)
  }
- const opponents=createOpponents({world,car,shadow,group,mesh,plane,vec,quad,shader,geo,grain})
+ const opponents=createOpponents({world,car,shadow:makeShadow(),group,mesh,plane,vec,quad,shader,geo,grain})
  let rivals=null,field=[],order=[],gridDepth=0
  const reactions=bindReactions($('passCue'),$('passToggle'),liveries,$('passVolume'),
-  (kind,lead,level)=>{if(!muted)sound.pass(kind,lead,level)})
+  (kind,lead,level,line)=>{if(!muted)sound.pass(kind,lead,level,line)})
  function playerState(){
   const {lap,completed,finished}=raceClock
   return {id:'player',dist,x,dx,vel,lap,completed,finished,elapsed,finishTime:finished?elapsed:null}
@@ -439,18 +437,21 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   return (rivals?'四车竞速':'计时挑战')+'　 LAP '+raceClock.lap+' / '+laps
  }
  const jets=createJets({quad,shader,group,chassis:racerc,geo,mesh,world})
+ camera.layers.enable(1)
  const brakes=createBrakeLights({quad,shader,geo,mesh,chassis:racerc,grain})
  const wheels=createRollingWheels({group,mesh,vec,plane})
  let driverId=0
  let open=false,paused=false,done,dist,x,vel,dx,cp,elapsed,prev,steer,slip,best,flash,until,clock,muted=false
  const help=$('drivingGuide')
  const driving=bindGuidePause(help,()=>open&&!paused&&!done,
-  ()=>{reactions.interrupt();clear();quiet()},()=>{prev=performance.now();audio()})
+  ()=>{reactions.interrupt();clear();quiet()},()=>{quality.resetTiming();prev=performance.now();audio()})
  help.addEventListener('close',()=>{
   // Blur may have hidden the HUD launcher while the dialog owned focus.
   if(open&&paused&&!help.open&&!page.contains(document.activeElement))$('resume').focus()
  })
- const {input,down,clear}=bindControls(hud,driving)
+ const {input,down,clear}=bindControls(hud,driving,action=>{
+  if(action==='boost'&&!muted&&tune.nitro&&clock>=0&&Math.round(drive.charge*100)===0)sound.nitro('empty')
+ })
  let drifting,total,chain,combo,angle,grace,streak,peak,topChain,recordSplits,difference,wall,camSlip
  const count=phone?240:480,indices=[],uvs=[]
  for(let j=0;j<count*2;j++){
@@ -463,7 +464,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
  const rubber=new mesh(markGeometry,new shader({transparent:true,depthWrite:false,side:2,
   uniforms:{now:markClock},polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
   vertexShader:'attribute vec2 stamp;uniform float now;varying vec2 ink;void main(){ink=vec2(uv.x,stamp.y*(1.-smoothstep(3.,7.,now-stamp.x)));gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'varying vec2 ink;void main(){float u=ink.x;float tread=.85+.15*cos(u*45.);gl_FragColor=vec4(.009,.007,.015,ink.y*smoothstep(0.,.14,min(u,1.-u))*tread);}'
+  fragmentShader:'varying vec2 ink;void main(){float u=ink.x;float tread=.86+(.21*cos(u*31.416)+.06*cos(u*62.832))*(1.-smoothstep(.025,.115,fwidth(u)));gl_FragColor=vec4(.009,.007,.015,ink.y*smoothstep(0.,.14,min(u,1.-u))*tread);}'
  }))
  rubber.frustumCulled=false;world.add(rubber)
  const cloud=document.createElement('canvas');cloud.width=cloud.height=96
@@ -475,13 +476,15 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
  const fogTex=new texture(cloud),puffs=[]
  let previous=null,slot=0,nextFog=0,nextMark=0
  function resetFX(){
+  impacts.reset()
   previous=null;nextFog=nextMark=slot=0;rubber.visible=false
   stamps.array.fill(0);stamps.needsUpdate=true
   for(const q of puffs)q.visible=false
  }
- function effects(a,yaw){
-  markClock.value=elapsed
-  const sliding=angle>6&&vel>6
+ function effects(a,yaw,now=elapsed,speed=vel,driftAngle=angle){
+  impacts.update(now,motion.matches)
+  markClock.value=now
+  const sliding=driftAngle>6&&speed>6
   if(!sliding)previous=null
   if(sliding){
    const ca=Math.cos(yaw),sa=Math.sin(yaw),pair=[]
@@ -491,27 +494,27 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
     if(previous){
      const pos=rubber.geometry.attributes.position,index=slot*24+i*12
      pos.array.set(previous[i],index);pos.array.set(edge,index+6);pos.needsUpdate=true;rubber.visible=true
-     for(let j=0;j<4;j++)stamps.setXY(slot*8+i*4+j,elapsed,clamp(.26+angle*.023,0,.93))
+     for(let j=0;j<4;j++)stamps.setXY(slot*8+i*4+j,now,clamp(.26+driftAngle*.023,0,.93))
      stamps.needsUpdate=true
     }
-    if(elapsed>=nextFog){
+    if(now>=nextFog){
      let q=puffs.find(f=>!f.visible)
      if(!q&&puffs.length<(phone?8:16)){
       q=quad(1,1,new shader({uniforms:{fogArt:{value:fogTex},power:{value:0}},transparent:true,depthWrite:false,
        vertexShader:`varying vec2 v;varying float h;void main(){v=uv;vec4 pos=modelMatrix*vec4(position,1.);h=pos.y;gl_Position=projectionMatrix*viewMatrix*pos;}`,
        fragmentShader:`varying vec2 v;varying float h;uniform sampler2D fogArt;uniform float power;void main(){gl_FragColor=vec4(.82,.79,.93,texture2D(fogArt,v).a*power*smoothstep(.01,.28,h));}`}));world.add(q);puffs.push(q)
      }
-     if(q){q.visible=true;q.birth=elapsed;q.position.set(X-.32*sa,.2,Z+.32*ca);q.spin=Math.random()*6;q.strength=Math.min(.54,angle*.025)}
+     if(q){q.visible=true;q.birth=now;q.position.set(X-.32*sa,.2,Z+.32*ca);q.spin=Math.random()*6;q.strength=Math.min(.54,driftAngle*.025)}
     }
    }
-   if(elapsed>=nextFog)nextFog=elapsed+(phone?.115:.065)
+   if(now>=nextFog)nextFog=now+(phone?.115:.065)
    // Extend the live segment to the wheels every frame, including at 100 m/s.
-   if(!previous||elapsed>=nextMark){
-    slot=(slot+1)%count;previous=pair;nextMark=elapsed+.03
+   if(!previous||now>=nextMark){
+    slot=(slot+1)%count;previous=pair;nextMark=now+.03
    }
   }
   for(let q of puffs)if(q.visible){
-   let age=(elapsed-q.birth)/.53
+   let age=(now-q.birth)/.53
    if(age>=1){q.visible=false;continue}
    q.position.y=.2+.45*age;q.scale.setScalar(1.14+age*2.48);q.quaternion.copy(camera.quaternion);q.rotateZ(q.spin+age*.5);q.material.uniforms.power.value=q.strength*(1-age)
   }
@@ -546,7 +549,13 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
  $('shiftDown').onclick=()=>shift(-1)
  $('shiftUp').onclick=()=>shift(1)
  window.addEventListener('keydown',e=>{
-  if(!open||help.open||e.ctrlKey||e.metaKey||e.altKey)return
+  if(!open||help.open||$('qualityDialog').open||e.ctrlKey||e.metaKey||e.altKey)return
+  if(reel){
+   if(!e.repeat&&e.code==='Escape')stopReel()
+   if(e.code==='Space'){e.preventDefault();if(!e.repeat)toggleReel()}
+   return
+  }
+  if(e.code==='KeyM'&&rivals&&!done&&!e.repeat){$('mirrorMode').click();return}
   if((e.code==='KeyE'||e.code==='KeyQ')&&!e.repeat)shift(e.code==='KeyE'?1:-1)
   if(e.code==='KeyC'&&!paused&&!done&&!e.repeat){$('pov').click();return}
   if(e.code==='KeyL'&&guide&&!done&&!e.repeat){toggleGuide();return}
@@ -554,7 +563,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   if(keys[e.code]&&!e.repeat&&driving()&&(keys[e.code]!=='boost'||tune.nitro)){e.preventDefault();input(e.code,keys[e.code])}
  })
  window.addEventListener('keyup',e=>{if(open)input(e.code)})
- function audio(){if(!muted)sound.start(driverId)}
+ function audio(){if(!muted)sound.start(driverId,!!rivals&&!reel&&reactions.radioOn())}
  function quiet(){sound.quiet()}
  $('mute').onclick=()=>{muted=!muted;document.body.dataset.mute=muted?'1':'0';$('mute').textContent=muted?'×':'♫';if(muted)quiet();else audio()}
  const page=$('overlay')
@@ -570,6 +579,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   $(done?'retry':'resume').focus()
  }
  function pause(){
+  if(reel){if(!reel.paused)toggleReel();return}
   if(!open||done||paused)return
   reactions.interrupt()
   $('practice').hidden=!free
@@ -582,9 +592,11 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
    :(tune.nitro?'穿青门补氮 · ':'')+'避开橙色路障'+(guideMode?' · 红线减速':'')
   paused=true;modal('已暂停',(rivals?'四车竞速　P'+rank()+' / 4\n':'')+info+'\n'+tip)
  }
- function resume(){paused=false;page.hidden=true;hud.hidden=false;prev=performance.now();audio()}
+ function resume(){paused=false;page.hidden=true;hud.hidden=false;quality.resetTiming();prev=performance.now();audio()}
  function restart(offset=0){
   resetResult()
+  rear.show(!!rivals)
+  recorder=rivals?createHighlights(L*laps):null
   reactions.reset(!!rivals)
   impactCue.hidden=true
   drive.reset();body.reset();brakes.reset()
@@ -606,17 +618,117 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
    refreshOrder()
    gridDepth=Math.max(0,...field.map(c=>-c.d))
    opponents.reset(field)
+   recordStep(field)
   }
  }
  const victory=$('victory'),burst=victory.querySelector('.burst')
  let countFrame,clearBurst
  function resetResult(){
+  reel=recorder=null;shots=[]
+  $('cinema').hidden=$('watchRace').hidden=true
   cancelAnimationFrame(countFrame);clearTimeout(clearBurst);burst.replaceChildren()
   $('raceResult').hidden=true;$('raceResult').replaceChildren()
   victory.hidden=true;page.classList.remove('finished')
  }
  $('again37').onclick=()=>restart()
  $('lobby37').onclick=()=>$('back').click()
+ // Record post-contact poses including the interpolated finish. Playback
+ // reads only these frames and never advances the official race clock.
+ function recordStep(cars){
+  const d=raceClock.finished?L*laps:loops*L+dist
+  recorder.sample(elapsed,{d,x,vel,steer,slip,angle,braking:down('brake'),
+   boost:body.boost,boosting:drive.boosting,gas:down('gas'),rpm:drive.rpm,
+   gear:drive.gear,pitch:body.pitch,roll:body.roll},cars,raceClock.finished)
+ }
+ $('watchRace').onclick=()=>{
+  if(!done||!shots.length||reel)return
+  clear();quiet()
+  reel={time:0,total:shots.reduce((n,c)=>n+c.duration,0),index:-1,last:0,paused:false}
+  page.hidden=true
+  $('cinema').hidden=false
+  $('reelPause').textContent='暂停'
+  $('reelPause').focus({preventScroll:true})
+  audio()
+ }
+ function stopReel(){
+  quiet()
+  reel=null
+   setView(view)
+  $('cinema').hidden=true
+  page.hidden=false
+  $('watchRace').focus({preventScroll:true})
+ }
+ function toggleReel(){
+  reel.paused=!reel.paused
+  reel.last=0
+  $('reelPause').textContent=reel.paused?'继续':'暂停'
+  if(reel.paused)quiet();else audio()
+ }
+ $('reelPause').onclick=toggleReel
+ $('reelExit').onclick=stopReel
+ function replayTick(){
+  if(reel.paused&&!resizePending)return
+  if(resizePending){size();resizePending=false}
+  const now=performance.now()
+  const dt=reel.last&&!reel.paused?Math.min(.25,(now-reel.last)/1000):0
+  reel.last=now
+  reel.time+=dt
+  const {shot,index,t,player:v,field:cars,fraction}=replayFrame(shots,reel.time)
+  if(index!==reel.index){
+   reel.index=index;reel.previous=shot.start-.05
+   // Keep the lens below the tunnel roof throughout the cut, including
+   // approaches across a lap seam. Don't snap down at the tunnel mouth.
+   reel.underCover=shot.frames.some(f=>district.within(f.player.d%L,district.tunnel,30))
+   resetFX();brakes.reset()
+   reel.props=layout(route.key,0,tune.nitro)
+   props.place(reel.props)
+   $('shotName').textContent=(index+1)+' / '+shots.length+'　'+shot.title
+  }
+  for(const f of shot.frames){
+   if(!f.hit||f.t<=reel.previous||f.t>t)continue
+   if(!motion.matches)impacts.emit(f.hit,sample)
+   if(f.hit.block!=null){
+    const barrier=reel.props.find(e=>e.d===f.hit.block)
+    if(barrier){barrier.hitAt=f.t;barrier.direction=f.hit.side}
+   }
+   if(!muted&&!reel.paused)sound.hit(f.hit.strength*.68)
+  }
+  reel.previous=t
+  const station=v.d===laps*L?L:v.d%L
+  const {eye,aim,fov}=shotCamera(shot.view,v,fraction,sample,motion.matches,shot.flank,reel.underCover)
+  camera.fov=Math.max(baseFov,fov);camera.updateProjectionMatrix()
+  camera.position.set(eye.x,eye.y,eye.z);camera.lookAt(aim.x,aim.y,aim.z)
+  const a=sample(station,0,v.x)
+  racerc.visible=true
+  racerc.position.set(a.x,0,a.z);racerc.rotation.y=-a.h-heading(v)
+  suspension.rotation.set(-v.pitch,0,v.roll)
+  streetLight(station,a.h,v.x)
+  brakes.update(dt,t>0&&v.braking)
+  wheels.update(v.d,v.steer,v.slip,false)
+  jets.update(t,v.boost,v.vel,0,true)
+  opponents.update(cars,route,station,dt,camera.position)
+  const shutter=exposureTravel(v.vel,motion.matches)
+  travel.value.set(Math.sin(a.h)*shutter,0,-Math.cos(a.h)*shutter)
+  wind.value=motion.matches?0:t
+  bearing.value=-p[0].h+(route.key==='port'?-2.15:-.29)+.18*Math.sin(station*tau/L)
+  road.material.uniforms.lane.value=v.x
+  road.material.uniforms.pace.value=0
+  pulse.value=motion.matches?-1:tau*(t+4)/2.45
+  entryGate.visible=v.d<48
+  finishLine.visible=v.d>laps*L-L/4
+  lapLine.visible=!finishLine.visible&&station>L*.75
+  props.update(station,t,motion.matches)
+  guide.update(station,v.vel,0)
+  effects(a,-racerc.rotation.y,t,v.vel,v.angle)
+  treeViewport()
+  s.render(world,camera)
+  quality.finish(camera,now,false)
+  if(!muted&&!reel.paused)sound.update({dt,speed:v.vel,rpm:v.rpm,gear:v.gear,gas:v.gas,view:0,
+    lane:v.x,steer:v.steer,distance:station,brake:v.braking,boosting:v.boosting,slip:clamp((v.angle-3)/28,0,1),scrape:0,cut:0})
+  $('reelSpeed').textContent=Math.round(v.vel*3.6)+' km/h'
+  $('reelProgress').style.transform='scaleX('+Math.min(1,reel.time/reel.total)+')'
+  if(reel.time>=reel.total)stopReel()
+ }
  function celebrate(pb){
   quiet();clear();hud.hidden=true;page.hidden=false;page.classList.add('finished');victory.hidden=false
   const score=$('score37'),value=drifting?total:elapsed
@@ -660,6 +772,9 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
  }
 
  function finishRace(){
+  shots=recorder.finish()
+  recorder=null
+  $('watchRace').hidden=!shots.length
   quiet();clear();hud.hidden=true;page.hidden=false;page.classList.add('finished');victory.hidden=false
   $('lapsResult').hidden=true
   victory.querySelector('.finishTitle').firstChild.textContent='四车竞速　P'+rank()+' '
@@ -704,16 +819,32 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
  $('practice').onclick=()=>{if(free&&paused)restart(route.practice)}
  $('back').onclick=()=>{
   resetResult();open=false;clear();quiet();opponents.detach()
+  rear.show(false)
   reactions.reset(false)
   rivals=null;field=[];order=[]
   root.hidden=true;document.body.classList.remove('driving');document.querySelector('main').inert=false;exit()
  }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});window.addEventListener('blur',pause)
- function size(){
+ function treeViewport(){
+  surfaceView.value.x=bearing.value
+  surfaceView.value.z=route.key==='port'?2:1
+  wetDetail.value=+quality.config.wetReflection
+  const {width,height}=s.domElement
+  viewport.value.set(width,height,Math.min(phone?10:18,width*.017))
+ }
+ function size(reset=false){
   if(!open)return
   const W=root.clientWidth,H=root.clientHeight
-  camera.aspect=W/H;camera.fov=baseFov=Math.max(49,Math.atan(.67/camera.aspect)*360/Math.PI);camera.updateProjectionMatrix()
-  s.setDrawingBufferSize(W,H,Math.min(devicePixelRatio,phone?1.6:2,Math.sqrt(budget/(W*H))))
+  if(!W||!H)return
+  if(reset||camera.aspect!==W/H){
+   camera.aspect=W/H
+   camera.fov=baseFov=Math.max(49,Math.atan(.67/camera.aspect)*360/Math.PI)
+   camera.updateProjectionMatrix()
+  }
+  const scale=quality.ratio(W,H)
+  if(reset||s.getPixelRatio()!==scale||s.domElement.width!==Math.floor(W*scale)||s.domElement.height!==Math.floor(H*scale))
+   s.setDrawingBufferSize(W,H,scale)
+  rear.resize()
  }
  // Resizing clears WebGL's drawing buffer. Keep the last frame behind help
  // and the pause menu until we can resize and redraw in the same frame.
@@ -729,7 +860,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   }
   car.visible=!rx
   brakes.setCar(id,rx||car,paint)
-  wheels.setCar(id,rx||car)
+  fitContact(contactShadow,wheels.setCar(id,rx||car))
   root.classList.toggle('cruise',free);setView(0);zoom=0
   $('retry').textContent=free?'回到起点':'重新挑战'
   const menu=$('modes')
@@ -739,7 +870,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   root.querySelector('.sheet small').textContent=route.banner+'　 /　 '+(mazda?'RX-7 FD':bull?'HURACÁN':'458 ITALIA')
   drive=new Drivetrain(id,readTune(id),drifting)
   tune=drive.tune
-  rivals=mode==='race'?createRivals({route,laps,difficulty:menu.dataset.difficulty,eventsForLap:()=>layout(route.key,0,tune.nitro)}):null
+  rivals=mode==='race'?createRivals({route,laps,playerId:id,playerTune:tune,difficulty:menu.dataset.difficulty,eventsForLap:()=>layout(route.key,0,tune.nitro)}):null
   root.classList.toggle('gridRace',!!rivals)
   victory.querySelector('.finishTitle').firstChild.textContent=rivals?'四车竞速 ':'恭喜通关！ '
   storage=rivals?null:recordKey(id,route.key,laps,isTuned(id,tune))
@@ -763,7 +894,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
     if(validTrace(trace,L*laps,best))recordTrace=trace
    }
   }catch{}
-  size();restart()
+  quality.enter(true);size(true);restart()
  }
  function crossEvent(step,previousX){
   const event=challenges.cross(dist,dist+step,previousX,x,vel,angle,body.contact>0)
@@ -772,7 +903,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   if(force){
    reactions.contact(clock)
    body.obstruction(force,side)
-   showImpact('撞上路障',side,force)
+   showImpact('撞上路障',side,force,1,e.d)
    vel*=1-.37*force
    dx=dx*.35-side*force*3.8
    e.hitAt=elapsed;e.direction=side
@@ -789,7 +920,6 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
    const received=Math.round((drive.charge-was)*100)
    earnedText=(challenges.streak>1?'连穿 ×'+challenges.streak:'穿门成功')+'　'+(received?'N₂O +'+received+'%':'氮气已满')
    earnedUntil=clock+1.28
-   if(!muted)sound.reward(challenges.streak)
   }
  }
  function nextLayout(){
@@ -824,21 +954,25 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
    if(hit.strength>.025)showImpact(hit.strength>.62?'撞击护栏':'擦碰护栏',side,hit.strength)
   }
   let step=vel*dt*(1-.08*Math.abs(steer))/(1-curve*x)
+  let stepField
   if(start){
    start.motion={d:dist+step,x,dx,vel,steer,slip,angle,carId:driverId}
-   rivals.step(dt,start,hit=>{
+   stepField=rivals.step(dt,start,hit=>{
     reactions.contact(clock)
     ;({x,dx,vel}=hit)
     step=Math.max(0,hit.d-dist)
     contact(hit)
    })
   }
-  const before=Math.round(drive.charge*100)
+  // Compare after boost consumption. A drift and a gate on the same step
+  // share one fill sound. Passing a gate with a full tank stays silent.
+  const before=drive.charge
   if(drive.collect(dt,vel,angle,down('slide'),body.contact>0)>0){
-   gain=Math.round(drive.charge*100)-before
+   gain=Math.round(drive.charge*100)-Math.round(before*100)
    if(gain>0){earnedText='漂移完成　N₂O +'+gain+'%';earnedUntil=clock+1.38}
   }
   crossEvent(step,previousX)
+  if(!muted&&drive.charge>before)sound.nitro('fill')
   travelled+=step
   if(!raceClock){
    dist+=step;elapsed+=dt
@@ -848,6 +982,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   }
   const split=raceClock.advance(step,dt)
   ;({dist,elapsed,cp,completed:loops}=raceClock)
+  if(stepField&&(raceClock.finished||recorder.due(elapsed)))recordStep(stepField)
   if(split!=null){
    if(raceClock.finished){finish();return}
    const reference=recordSplits[raceClock.splits.length-1]
@@ -861,10 +996,11 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   }
  }
  function frame(){
+  if(reel){replayTick();return}
   if(!driving())return
   const now=performance.now(),delta=prev?(now-prev)/1000:0;prev=now
   if(delta>2){if(clock<0)return;pause();return}
-  if(resizePending){size();resizePending=false}
+  if(resizePending||quality.pending){size();resizePending=false}
   for(let r=delta;r>0&&!done;r-=1/90)update(Math.min(r,1/90))
   if(clock>=cueUntil)impactCue.hidden=true
   else if(!impactCue.hidden)impactCue.style.opacity=motion.matches?'1':String(Math.min(1,(cueUntil-clock)/.2))
@@ -905,7 +1041,6 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   jets.update(elapsed,body.boost,vel,ignition,motion.matches)
   const shake=motion.matches?0:swing*(view===2?.5:1)
   camera.position.set(camPos.x+.095*shake*Math.cos(a.h),camPos.y+.055*shake,camPos.z+.095*shake*Math.sin(a.h))
-  if(rivals)opponents.update(field,route,dist,delta,camera.position)
   camera.lookAt(aim.x,aim.y,aim.z)
   camera.rotateZ(.023*shake-(motion.matches?0:.018*lean))
   wind.value=motion.matches?0:elapsed
@@ -920,9 +1055,16 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   }
   props.update(dist,elapsed,motion.matches)
   guide?.update(dist,vel,guideMode)
-  const surface=s.domElement
-  viewport.value.set(surface.width,surface.height,Math.min(phone?19:32,surface.width*.029))
+  treeViewport()
+  let nearby
+  if(rivals){
+   if(!done)nearby=rear.update(field,dist,x,vel,route,clock,opponents)
+   opponents.update(field,route,dist,delta,camera.position)
+  }
   s.render(world,camera)
+  // Shader compilation and the starting grid do not represent driving load.
+  quality.finish(camera,now,!done && clock>=0)
+  if(rivals&&!done)rear.draw()
   if(delta===0)prev=performance.now()
   const {gear,cut,rpm}=drive
   if(tune.nitro){
@@ -937,7 +1079,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   $('shiftHint').hidden=!shiftNow&&drive.perfect<=0
   $('shiftHint').textContent=drive.perfect>0?'完美升挡':'↑ E 升挡'
   root.classList.toggle('boosting',drive.boosting)
-  if(!muted&&!done)sound.update({dt:delta,speed:vel,rpm,gear,view,lane:x,steer,distance:dist,corner:lean,
+  if(!muted&&!done)sound.update({dt:delta,speed:vel,rpm,gear,view,lane:x,steer,distance:dist,corner:lean,nearby,
     gas:down('gas')||(clock>=0&&tune.nitro&&down('boost')),spacing:road.material.uniforms.spacing.value,tunnel:district.shade(dist),
     brake:clock>=0&&down('brake'),boosting:drive.boosting,slip:clamp((angle-3)/28,0,1),scrape:body.scrape,cut})
   $('speed').textContent=String(Math.round(vel*3.6)).padStart(3,'0');$('gear').textContent=(tune.manual?'M':'')+gear

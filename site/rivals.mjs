@@ -5,12 +5,13 @@
 // coordinates as the player: d is metres along the centreline (unwrapped for
 // laps), x is metres right of the centreline. The renderer maps a rival to the
 // world with route.sample(d, 0, x); this module never touches Three.js.
-import {linePlan} from './guide.mjs'
-import {cornering} from './handling.mjs'
-import {Drivetrain, settings} from './drivetrain.mjs'
-import {createContacts} from './traffic.mjs?v=53'
+import {linePlan} from './guide.mjs?v=46'
+import {cornering} from './handling.mjs?v=43'
+import {Drivetrain, settings} from './drivetrain.mjs?v=44'
+import {ChallengeRun} from './challenges.mjs?v=58'
+import {createContacts} from './traffic.mjs?v=58'
 
-// Fixed 458 setups. No player settings, rubber-banding or free nitro.
+// Classic 458 presets never depend on player settings or use nitro.
 export const RIVAL_CAR = 0
 const levels = {
   casual:   {power: 130, limit: 350, grip: 120, brake: 115, look: 1.05},
@@ -64,7 +65,21 @@ function sampler(line, L) {
   }
 }
 
-export function createRivals({route, laps, eventsForLap, difficulty = 'standard'} = {}) {
+// Convert the player's performance envelope to a 458 setup once, at entry.
+// Shift timing, torque and traction differ even for identical slider values.
+export function matchGrid(id, playerTune) {
+  const base = settings(id, playerTune)
+  const step = (v, lo, hi) => clamp(5*Math.round(v/5), lo, hi)
+  return {
+    power: step(base.power * (id === 4 ? .84 : id === 2 ? 1.08 : 1.03), 50, 200),
+    limit: base.limit, nitro: base.nitro,
+    brake: base.brake,
+    grip: step(base.grip * (id === 4 ? .98 : 1.04), 70, 150),
+    look: .17
+  }
+}
+
+export function createRivals({route, laps, eventsForLap, difficulty = 'standard', playerId = 0, playerTune} = {}) {
   if (!route || typeof route.sample !== 'function' || !(route.L > 0)) {
     throw new Error('createRivals({route, laps, eventsForLap}) needs a course route')
   }
@@ -73,8 +88,15 @@ export function createRivals({route, laps, eventsForLap, difficulty = 'standard'
   const curveAt = d => route.sample(d).k
   const totalLaps = Math.max(1, Math.floor(Number(laps) || 1))
   const events = typeof eventsForLap === 'function' ? eventsForLap : () => []
-  const setup = Object.hasOwn(levels, difficulty) ? levels[difficulty] : levels.standard
+  const smart = difficulty === 'smart'
+  const setup = smart ? matchGrid(playerId, playerTune)
+    : Object.hasOwn(levels, difficulty) ? levels[difficulty] : levels.standard
   const tune = settings(RIVAL_CAR, setup)
+  // Keep the field tighter on high-grip builds. The rotary loses more
+  // time between shifts, especially on an unboosted lap.
+  const gripScale = smart ? clamp((settings(playerId, playerTune).grip-100)/50, 0, 1) : 0
+  const paceBands = [.98 + gripScale*.016 - (playerId===4 ? .009 : 0),
+    .982 + gripScale*.007, 1.003 + gripScale*.008]
 
   // The layout is fixed for the race (the first-lap layout drives the line):
   // the plan is built from eventsForLap(0) when first needed and reused for
@@ -85,7 +107,7 @@ export function createRivals({route, laps, eventsForLap, difficulty = 'standard'
       const list = events(0) || []
       const line = linePlan(route, tune, list)
       const races = list.filter(e => e.kind === 'block')
-      plan = {line, races, at: sampler(line, L)}
+      plan = {line, races, events: list, at: sampler(line, L)}
     }
     return plan
   }
@@ -101,7 +123,8 @@ export function createRivals({route, laps, eventsForLap, difficulty = 'standard'
       id: slot.id,
       carId: RIVAL_CAR,
       name: slot.name,
-      pace: slot.pace,
+      pace: smart ? paceBands[index] : slot.pace,
+      gates: smart && tune.nitro && index ? new ChallengeRun(route.key, true, 0, planFor().events) : null,
       drive: new Drivetrain(RIVAL_CAR, tune),
       d: -slot.back,
       x: slot.x,
@@ -211,7 +234,7 @@ export function createRivals({route, laps, eventsForLap, difficulty = 'standard'
     // press a little past it on the tyres' remaining lateral budget.
     // A finished car cruises its cool-down lap below racing pace.
     let target = Infinity
-    const look = Math.max(24, speed * setup.look)
+    const look = Math.max(smart ? 8 : 24, speed * setup.look)
     for (let m = 0; m <= look; m += 3) target = Math.min(target, at(d + m).speed)
     const pace = c.finished ? Math.min(c.pace, CRUISE_PACE) : c.pace
     target *= pace * (1 + Math.max(0, c.pace - 0.94) * 0.45)
@@ -275,6 +298,8 @@ export function createRivals({route, laps, eventsForLap, difficulty = 'standard'
     c.brake = brake
     c.braking = brake
 
+    // Leave steering room for lateral momentum during a side-by-side pass.
+    if (smart) aim = clamp(aim, -5.3, 5.3)
     const demand = (aim - x) * 3.4 - c.dx * 0.42
     const turn = Math.abs(demand) > 0.02 ? clamp(demand * 4, -0.8, 0.8) : 0
     const ty = cornering(dt, RIVAL_CAR, tune, false, speed, bend, turn, false, brake, gas, c.steer, c.slip, c.dx)
@@ -282,7 +307,11 @@ export function createRivals({route, laps, eventsForLap, difficulty = 'standard'
     c.slip = ty.slip
     c.dx = ty.dx
     c.angle = ty.angle
-    c.vel = c.drive.step(dt, speed, gas, brake, false, ty.loss, ty.load)
+    // #17 conserves fuel, #23 uses the long straights, #31 takes short
+    // openings too. Fuel comes only from the start tank and real gate hits.
+    const boost = !!c.gates && !c.finished && gas && want > speed+8 &&
+      Math.abs(k)<.00045 && Math.abs(curveAt(d+(c.index===1?190:45)))<.00045 && cap===Infinity
+    c.vel = c.drive.step(dt, speed, gas, brake, boost, ty.loss, ty.load)
     c.d = d + c.vel * dt * (1 - 0.08 * Math.abs(ty.steer)) / (1 - k * x)
     c.x = clamp(x + ty.dx * dt, -RAIL, RAIL)
   }
@@ -386,7 +415,7 @@ export function createRivals({route, laps, eventsForLap, difficulty = 'standard'
     // Finishers keep driving. Only the official result is frozen.
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i]
-      if (clock >= (1 - c.pace) * 16) drive(c, dt, peers)
+      if (clock >= Math.max(0, (1 - c.pace) * 16)) drive(c, dt, peers)
     }
     const contact = contacts.step(dt,player,cars,peers)
     if (contact) {
@@ -397,7 +426,14 @@ export function createRivals({route, laps, eventsForLap, difficulty = 'standard'
     for (let i = 0; i < cars.length; i++) {
       const c = cars[i]
       if (c.finished) continue
-      advanceLaps(c, dt, t0, peers[i].d)
+      const from = peers[i].d
+      if (c.gates) {
+        const offset = c.completed * L
+        const hit = c.gates.cross(from-offset,c.d-offset,peers[i].x,c.x,c.vel,c.angle,false)
+        if (hit?.amount) c.drive.charge = Math.min(1, c.drive.charge + hit.amount)
+        if (c.d >= offset + L) c.gates.begin(0)
+      }
+      advanceLaps(c, dt, t0, from)
     }
     clock += dt
     rank(player)

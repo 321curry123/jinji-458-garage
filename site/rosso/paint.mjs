@@ -34,10 +34,13 @@ export function coat458(shader,glass){
    vec3 neon458=(neonTint*streak+mix(vec3(.1,.33,1.),vec3(.98,.04,.56),zone)*(.14*roof+.34*belt))*(.84+.51*fres);
    vec2 sampleUV=vec2(.5+.495*sin(az+local458.x*.16),clamp(.574+ray458.y*.62,.03,.98));
    vec3 city458=sqrt(max(vec3(0.),promenade(texture2D(reflection458,sampleUV,1.).rgb,sampleUV)))*vec3(.82,1.,1.12);
+   vec3 surroundings=sqrt(max(vec3(0.),reflectedSky(ray458,-.036+.162*h458)));
+   city458=mix(city458,surroundings,driving458>.5?.72+.28*surfaceView.y:.33);
+   vec3 glint=clearGlint(ray458,fres);
    vec3 c;
    ${glass?`
-     c=neon458*.39+vec3(.012,.021,.045)+city458*(.32+.31*fres)+.18*roof+.11*fres;
-     gl_FragColor.a=mix(clamp(.56+.28*fres+.38*roof+.17*belt,.42,.97),1.,driving458);
+     c=vec3(.012,.027,.046)+neon458*.19+city458*(.39+.31*fres)+.08*roof+.07*fres+glint*.59;
+     gl_FragColor.a=clamp(.41+.31*fres+.16*roof+.09*belt+.15*driving458,.41,.9);
      gl_FragColor.rgb=c;
    `:`
      float key458=.5+.5*dot(W,normalize(vec3(-.5,.84,.53)));
@@ -53,12 +56,12 @@ export function coat458(shader,glass){
      float strip=1.-smoothstep(.002,.047,abs(h458-.902));
      float edgeLight=1.-smoothstep(.0,.023,abs(ray458.x-.36*ray458.y+.78));
      vec3 coat=vec3(.67,.84,1.)*(.43*contour+.49*strip+.19*edgeLight);
-     vec3 lit=city458*(.094+.31*fres)+neon458*.18;
+     vec3 lit=city458*(.12+.32*fres)+neon458*.14+glint*.69;
      vec3 cold=mix(vec3(.18,.43,1.),vec3(.95,.17,.44),zone);
      c=baseRed+coat*(.43+.7*fres)+lit+vec3(.06,.08,.13)*fres;
      c+=cold*(.048*roof+.04*belt+.12*fres);
      float blade = exp(-112.*abs(h458-.376))+.83*exp(-160.*abs(h458-.913));
-     c+=vec3(.54,.65,.8)*blade*(.61+.39*fres);
+     c+=vec3(.54,.65,.8)*blade*(.41+.37*fres)*(.015/(.015+fwidth(h458)));
      float doorLight=exp(-55.*abs(ray458.y+.19+.07*ray458.z));
      c+=vec3(.038,.12,.245)*doorLight*(.42+.58*zone);
      c+=vec3(.07,.12,.23)*smoothstep(.56,.99,ray458.y)*fres;
@@ -69,10 +72,10 @@ export function coat458(shader,glass){
      float aa458=max(fwidth(softbox),.002);
      float ribbon=1.-smoothstep(.002,.017+aa458,ridge);
      c+=vec3(1.,.95,.87)*(.12*ribbon+.09*exp(-28.*ridge))*(.23+.77*rise);
-     float grain458=fract(sin(dot(floor(vec2(local458.x+.41*local458.y,local458.z-.58*local458.y)*1550.),vec2(5.37,17.93)))*2742.);
-     float metal458=pow(grain458,7.)*(.025+.085*key458)*(.7+.3*fres);
+     float metal458=metallicFlake(local458)*(.044+.132*key458)*(.7+.3*fres);
+     c+=sqrt(max(vec3(0.),pigment))*(.036+.072*rise)*key458;
      c+=mix(pigment,vec3(1.),.5)*metal458;
-     c*=vec3(1.,.88,.84);
+     c*=vec3(.987,.93,.987);
      c=mix(c,baseRed*.28+vec3(.012,.005,.008),smoothstep(0.,.73,recess458));
      // Keep light from moving street fixtures, brake lights and tunnels.
      c+=driving458*min(vec3(.23),reflectedLight.directSpecular*.31);

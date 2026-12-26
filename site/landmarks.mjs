@@ -2,7 +2,7 @@
 // Leave emissive strips and direction signs readable at night.
 export const finishStructures=`
  varying vec3 c,local;
- varying float depth;
+ varying float depth,trim;
  uniform sampler2D grain;
  uniform vec3 neon;
  void main(){
@@ -23,6 +23,26 @@ export const finishStructures=`
    col+=vec3(.068,.096,.162)*edge*edge;
    col+=neon*(.105*spill+.055/(1.+10.*abs(h-1.44))+.028*pool);
    col+=vec3(.21,.149,.089)*pow(.5+.5*pool,3.)*smoothstep(4.6,7.8,h)*(1.-smoothstep(8.,11.,h));
+   // Batched road trim only. Use the two rail heights to form a folded
+   // steel edge, with a faint longitudinal brush and grime at the kerb.
+   float dh=max(fwidth(h),.003);
+   if(trim>.5){
+     float closeUp=1.-smoothstep(12.,62.,depth);
+     if(trim<1.5){
+       float upper=step(.83,h);
+       float across=(h-mix(.64,.97,upper))/mix(.05,.07,upper);
+       float bevel=1.-smoothstep(.015,.15+dh*11.,abs(across-.81));
+       float brush=sin(480.*h+detail.g*.56)*(1.-smoothstep(.002,.008,dh));
+       float spec=smoothstep(.08,.9,edge)*(.65+.35*pool);
+       col*=.72+.39*across+.09*brush;
+       col+=(vec3(.52,.62,.78)*bevel+neon*.14*spec)*closeUp;
+     }else{
+       float lip=1.-smoothstep(.002,.034+dh,.35-h);
+       float dirt=1.-smoothstep(.0,.14,h);
+       col*=1.-.43*dirt;
+       col+=(detail.b*.063+vec3(.107,.152,.178)*lip)*closeUp;
+     }
+   }
    col=mix(col,c,emit);
    gl_FragColor=vec4(mix(col,vec3(.12,.21,.31),smoothstep(48.,240.,depth)),1.);
  }`

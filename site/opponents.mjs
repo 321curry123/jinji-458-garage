@@ -1,6 +1,7 @@
-import {createBrakeLights} from './brake-lights.mjs?v=43'
-import {createRollingWheels} from './rolling.mjs?v=43'
-import {heading} from './traffic.mjs?v=53'
+import {createBrakeLights} from './brake-lights.mjs?v=49'
+import {createRollingWheels} from './rolling.mjs?v=61'
+import {fitContact} from './contact-shadow.mjs?v=61'
+import {heading} from './traffic.mjs?v=58'
 import {formatTime} from './session.mjs?v=46'
 
 export const liveries={ai1:'#ffad24',ai2:'#539dff',ai3:'#ef69ff',player:'#45ffe2'}
@@ -48,7 +49,7 @@ export function createOpponents({world,car,shadow,group,mesh,plane,vec,quad,shad
     const brakes=createBrakeLights({quad,shader,geo,mesh,chassis,grain})
     const wheels=createRollingWheels({group,mesh,vec,plane})
     brakes.setCar(0,model)
-    return {chassis,brakes,wheels,model,origin:0}
+    return {chassis,brakes,wheels,model,shade,origin:0}
   }
   return {
     reset(cars){
@@ -58,7 +59,8 @@ export function createOpponents({world,car,shadow,group,mesh,plane,vec,quad,shad
         rig.origin=progress
         const {chassis,brakes,wheels,model}=rig
         brakes.reset()
-        wheels.setCar(0,model)
+        const hubs=wheels.setCar(0,model)
+        if(rig.shade.material?.uniforms?.front)fitContact(rig.shade,hubs)
         wheels.update(0,0,0,false)
         if(!chassis.parent)world.add(chassis)
       }

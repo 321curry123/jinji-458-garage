@@ -3866,21 +3866,23 @@ function bindFinish458(apply,locked=()=>false){
  show(selected)
  group.hidden=false
 }
-async function j_(){let s=new ca({antialias:!0,alpha:!0});s.outputColorSpace=dt,s.toneMapping=yo,s.toneMappingExposure=1.15;const touch=matchMedia('(pointer:coarse)').matches||(globalThis.navigator?.maxTouchPoints||0)>1;
-const shortSide=Math.min(globalThis.screen?.width||1280,globalThis.screen?.height||900);
-const phone=touch&&shortSide<680,tablet=touch&&!phone;
-const premium=!touch&&(globalThis.navigator?.hardwareConcurrency||4)>=12&&(globalThis.navigator?.deviceMemory||0)>=8;
-const profile=phone?[1.25,512,15,384,24,1050000]:tablet?[1.5,1024,18,512,30,1800000]:premium?[2,2048,24,640,40,3600000]:[1.65,1024,24,640,30,2600000];
-const [pixelLimit,shadowSize,ambientHz,mirrorWidth,mirrorHz,pixelBudget]=profile;
-let fullDpr=Math.min(devicePixelRatio,pixelLimit),currentDpr=fullDpr;
+async function j_(){let s=new ca({antialias:!0,alpha:!0});s.outputColorSpace=dt,s.toneMapping=yo,s.toneMappingExposure=1.15;
+const {createDisplay}=await import('./display.mjs?v=61');
+const quality=createDisplay(s,{Scene:Hs,Mesh:_t,Plane:yi,Shader:fn,Texture:gt});
+const phone=quality.device==='phone';
+const [shadowSize,ambientHz,mirrorWidth,mirrorHz]={
+ phone:[512,15,384,24],tablet:[1024,18,512,30],desktop:[1024,24,640,30],fast:[2048,24,640,40]
+}[quality.device];
+let fullDpr=1,currentDpr=fullDpr;
 s.setPixelRatio(fullDpr),Di.prepend(s.domElement);let e=new Hs,t=new pt(33,1,.05,90),n=new ua(t,s.domElement);n.enablePan=!1,n.enableDamping=!zu,n.minDistance=3,n.maxDistance=28,n.maxPolarAngle=Math.PI*.491,n.minPolarAngle=.26,n.touches.ONE=pn.ROTATE,n.touches.TWO=pn.DOLLY_PAN;let i=_r(-4.65,1.42,6.92),r=_r(-.12,.825,0),o=!1;function a(){n.target.copy(r),t.position.copy(i),n.update()}let l=(F,J,he,Pe,$e)=>{let et=new bi(F,J);et.position.set(he,Pe,$e),e.add(et)};e.add(new nr(10931687,2564394,1.55)),l(16737358,3.15,-4,6,3),l(3667437,1.65,-3,2,-5),l(16755764,3,5,3,1);let c=document.createElement("canvas");c.width=128,c.height=128;let h=c.getContext("2d"),u=h.createRadialGradient(64,64,12,64,64,64);u.addColorStop(0,"rgba(0,0,0,.82)"),u.addColorStop(1,"rgba(0,0,0,0)"),h.fillStyle=u,h.fillRect(0,0,128,128);let d=new _t(new yi(6,3.7),new Zt({map:new Js(c),transparent:!0,depthWrite:!1}));d.rotation.x=-Math.PI/2,d.position.y=.015,e.add(d);
 const pendingCars=new Map();
 // The Rosso lighting reference belongs to the 458 material, never the panorama.
 const [{scene:p},waterfront,eastbank,port,lake,
- {cover458,housing458},{coat458},{latchSound},cabin458,{fitCabin},reflectionMap]=await Promise.all([
+ {cover458,housing458},{coat458},{latchSound},cabin458,{fitCabin},reflectionMap,{clearLayer,sportsRubber,machinedWheel,reflectionAtlas}]=await Promise.all([
  ku(),...['lakeside-30.webp','eastbank-30.webp','harbour26.webp','sky30.jpg'].map(panoramaMap),
- import('./optics.mjs?v=49'),import('./rosso/paint.mjs?v=48'),import('./rosso/latches.mjs?v=45'),
- carSource('rosso/cabin'),import('./rosso/cabin.mjs?v=49'),panoramaMap('rosso/lake.webp')
+ import('./optics.mjs?v=49'),import('./rosso/paint.mjs?v=61'),import('./rosso/latches.mjs?v=45'),
+ carSource('rosso/cabin'),import('./rosso/cabin.mjs?v=49'),panoramaMap('rosso/lake.webp'),
+ import('./vehicle-finish.mjs?v=61')
 ]);
 e.add(p);let g=F=>p.getObjectByProperty("name",F),x=g("LOD_A_FRONTBUMPER_mm_ext_3"),m=g("LOD_A_REARBUMPER_mm_ext_17");if(!x||!m)throw new Error("Model markers unavailable");let f=F=>new At().setFromObject(F).getCenter(_r()),E=f(x).sub(f(m));p.rotation.y=Math.PI+Math.atan2(E.z,E.x),p.updateMatrixWorld(!0);let T=new At().setFromObject(p);p.scale.setScalar(4.53/T.getSize(_r()).x),p.updateMatrixWorld(!0);let v=new At().setFromObject(p),R=v.getCenter(_r());p.position.set(-R.x,-v.min.y+.025,-R.z),p.updateMatrixWorld(!0);let w=new bt;e.add(w);let C=[new bt,new bt,new bt,new bt];for(let F of C)w.add(F);let U=[],S=[];p.traverse(F=>{F.name.startsWith("LOD_A_")&&S.push(F)});for(let F of S){let J=F.name;if(J.includes("TYRE")){let he=new bt;w.add(he),he.attach(F),U.push({group:he,side:Math.sign(f(he).z)||1}),F.userData.part=2}else{let he=/CHASSIS|EXHAUST/.test(J)?3:/INTERIOR|STEERING|SEAT/.test(J)?0:1;C[he].attach(F),F.userData.part=he}}w.updateMatrixWorld(!0),p.removeFromParent();// Turn each complete assembly outward without a negative scale.
 for(const dst of U.filter(item=>item.side<0)){
@@ -3903,6 +3905,8 @@ const doors=[1,-1].map(side=>{
  }
  return {side,hinge,amount:0,id:0};
 });
+const surfaceView={value:_r(0,0,0)}
+const reflectedCoast={waterfront:reflectionAtlas(Js,waterfront),eastbank:reflectionAtlas(Js,eastbank)}
 const realFinish={value:1},driving458={value:0},reflection458={value:reflectionMap}
 // Give glazing a separate program from lamp lenses sharing the same material.
 for(const part of S)if(/^LOD_A_GLASS_/.test(part.name))part.traverse(o=>{
@@ -5390,12 +5394,12 @@ document.querySelectorAll('[data-paint]').forEach((b,j)=>b.onclick=()=>setPaint(
 function driverFinish(m,id,kind,rest=null){
  const paint=kind==='body',glass=kind==='glass',coated=paint||glass;
  const original458=id===0&&!rest;
- const key=['driverFinish40',id,kind,Boolean(rest)].join(':');
+ const key=['driverFinish61',id,kind,Boolean(rest)].join(':');
  m.customProgramCacheKey=()=>key;
  m.roughness=paint?.26:glass?.12:kind==='tyre'?.9:kind==='brake'?.44:.28;
  m.metalness=paint?.36:glass||kind==='tyre'?0:.88;
  m.onBeforeCompile=h=>{
-  if(coated)Object.assign(h.uniforms,sky.material.uniforms);
+  if(coated)Object.assign(h.uniforms,sky.material.uniforms,reflectedCoast,{surfaceView});
   if(paint)h.uniforms.driverColor=lacquer;
   if(rest)h.uniforms.driverRest={value:rest};
   const local='varying vec3 driverPoint;\n';
@@ -5403,7 +5407,7 @@ function driverFinish(m,id,kind,rest=null){
    '#include <begin_vertex>',
    '#include <begin_vertex>\n driverPoint='+(rest?'(driverRest*vec4(position,1.)).xyz':'position')+';');
   // Composite in linear light, upstream of Three's tone map and sRGB output.
-  h.fragmentShader=local+(coated?lakeShader+'\n':'')+(paint?'uniform vec3 driverColor;\n':'')+
+  h.fragmentShader=local+(coated?lakeShader+'\n'+clearLayer:'')+(paint?'uniform vec3 driverColor;\n':'')+
    h.fragmentShader.replace('#include <opaque_fragment>',`
    {
     vec3 N=normalize(normal),V=normalize(vViewPosition);
@@ -5430,7 +5434,7 @@ function clearFinish(id,glass){
  return `
   float skyY=R.y+.12*R.x-.075*R.z;
   float skyWeight=smoothstep(-.21,.15,skyY);
-  vec3 skyColor=lakeView(R,${glass?'-.063+.143*skyY':'-.023+.126*skyY'});
+  vec3 skyColor=reflectedSky(R,${glass?'-.063+.143*skyY':'-.023+.126*skyY'});
   vec3 env=mix(vec3(.012,.014,.021),vec3(.088,.123,.164),skyWeight);
   float skyDetail=1.-smoothstep(.024,.14,length(fwidth(R)));
   env+=skyColor*(1.-.8*study)*mix(.48,2.15,skyWeight)*(.16+.84*skyDetail);
@@ -5441,25 +5445,21 @@ function clearFinish(id,glass){
   vec3 lamps=vec3(.66,.83,1.)*strip+vec3(1.,.82,.57)*sunSpot*3.;
   ${glass?`
     vec3 tint=vec3(.004,.010,.018)+vec3(.005,.009,.012)*skyWeight;
-    outgoingLight=tint+(env*vec3(.66,.87,1.)+lamps*.46)*(.14+.38*rimLight);
+    outgoingLight=tint+(env*vec3(.66,.87,1.)+lamps*.46)*(.118+.42*rimLight)+clearGlint(R,rimLight)*.37;
+    diffuseColor.a=clamp(.51+.38*rimLight+.14*skyWeight,.48,.94);
     ${id===4?'if(P.x < -1.35)outgoingLight+=vec3(.49,.043,.002)*smoothstep(.48,.53,abs(P.z));':''}
   `:`
     vec3 factoryColor=${id===0?'mix(vec3(.82,.036,.056),vec3(.93,.052,.071),max(realFinish,driving458))':id===2?'vec3(1.,.634,.012)':'vec3(.318,.235,.345)'};
     vec3 base=driverColor.r>=0.?driverColor:factoryColor;
     base=pow(base,vec3(2.2));
-    vec2 flakeUV=vec2(P.x+.63*P.z,P.y+.34*P.x-.58*P.z)*510.;
-    vec2 pixelSpan=fwidth(flakeUV);
-    float detail=1.-smoothstep(.45,1.65,max(pixelSpan.x,pixelSpan.y));
-    vec3 seed=fract(floor(flakeUV.xyx)*vec3(.1031,.1030,.0973));
-    seed+=dot(seed,seed.yzx+33.33);
-    float flakes=(fract((seed.x+seed.y)*seed.z)-.5)*detail;
+    float flakes=metallicFlake(P);
     float flakeLight=pow(max(0.,dot(R,normalize(vec3(-.72,.63,.19)))),9.);
     float crown=smoothstep(-.68,.88,keyLight);
     float heightFade=smoothstep(.12,.85,${id===0?'-P.z':'P.y'});
     float upward=smoothstep(-.18,.74,W.y+.09*keyLight);
     float shade=.064+(.048+.234*crown+.51*upward)*(.46+.54*heightFade);
     float gloss=.044+.41*rimLight;
-    vec3 coat=(env+lamps*1.75)*gloss;
+    vec3 coat=(env+lamps*1.41)*(gloss+.023)+clearGlint(R,rimLight);
     vec3 color=base*(shade+.29*flakeLight+flakes*(.042+.32*flakeLight));
     color+=sqrt(base)*(.19*env+.061*flakeLight);
     color+=min(reflectedLight.directSpecular,vec3(1.5))*.19;
@@ -5496,18 +5496,7 @@ function wheelFinish(id,kind,original458){
    float wheelRadius=${original458?'.299':id===2?'(P.x<0.?.3054:.3207)':'(P.x<0.?.3174:.3198)'};
    float widthAt=${original458?'(P.x+.108)/.101':id===2?'(abs(P.z)-(P.x<0.?.8767:.8622))/(P.x<0.?.137:.174)':'(abs(P.z)-(P.x<0.?.7174:.706))/.162'};
    float shoulder=radius/wheelRadius;
-   float tread=smoothstep(.95,.989,shoulder)*(1.-smoothstep(.72,.99,abs(widthAt)));
-   float phase=atan(face.y,face.x)*9.549297+1.24*abs(widthAt);
-   float longitudinal=abs(fract(widthAt*2.68)-.5);
-   float slant=abs(fract(phase)-.5);
-   float cuts=(1.-smoothstep(.048,.093,longitudinal))*(1.-smoothstep(.12,.64,fwidth(widthAt)*2.68));
-   cuts=max(cuts,(1.-smoothstep(.034,.098,slant))*(1.-smoothstep(.17,.67,fwidth(phase))));
-   float ridges=.5+.5*cos(shoulder*410.);
-   float bead=(1.-smoothstep(.003,.012,abs(shoulder-.91)))*.34+ridges*.086;
-   bead*=1.-smoothstep(.004,.017,fwidth(shoulder));
-   float ambient=.55+.45*smoothstep(-.61,.82,keyLight);
-   vec3 rubberColor=vec3(.018,.020,.024)*(ambient+bead*(1.-tread));
-   rubberColor+=vec3(.013,.016,.019)*rimLight+vec3(.004,.005,.007)*max(W.y,0.);
+   ${sportsRubber}
    ${original458?'rubberColor*=.76+.52*clamp(diffuseColor.g*24.,0.,1.);':''}
    outgoingLight=rubberColor*(1.-.83*tread*cuts);
   `:`
@@ -5526,16 +5515,16 @@ function wheelFinish(id,kind,original458){
    vec3 skyTint=mix(vec3(.68,.62,.63),vec3(.75,.86,1.),smoothstep(-.52,.46,R.y));
    vec3 alloy=skyTint*reflection*(.43+.26*keyLight)+vec3(.92,.88,.79)*sheen*.59;
    alloy+=.18*min(reflectedLight.directSpecular,vec3(1.8))+.044*rimLight;
-   alloy*=1.+grain*.22;
+   ${machinedWheel}
    ${disc?`
      float band=smoothstep(.076,.106,radius);
-     vec3 steel=alloy*(.21+.28*band)+vec3(.019,.019,.022)*band;
+     vec3 steel=alloy*(.17+.245*band)+vec3(.023,.024,.027)*band*(1.+.20*lathe);
      ${original458?'steel*=.42+.64*smoothstep(.02,.31,diffuseColor.g);':''}
      outgoingLight=steel;
    `:original458?`
      float silver=smoothstep(.014,.20,diffuseColor.g);
      outgoingLight=(diffuseColor.r>diffuseColor.b*2.8&&diffuseColor.g>.13)?
-       diffuseColor.rgb:mix(outgoingLight,alloy,silver);
+       diffuseColor.rgb:mix(min(outgoingLight,vec3(.38))*.73,alloy,silver);
    `:`
      outgoingLight=alloy*${id===2?'.57':'.86'};
    `}
@@ -5672,6 +5661,7 @@ function finishCoachwork(obj,id){
   if(body||glass||fd)m.side=2;
   if(isFDWheel)obj.userData.rim=m;
   if(!suv&&(body||glass||metal||rubber||kind==='brake')){
+   if(glass){m.transparent=true;m.depthWrite=false;m.forceSinglePass=true}
    driverFinish(m,id,kind,isFDWheel?null:rest);
    return;
   }
@@ -6186,7 +6176,7 @@ function adapt(now,moving){
   else slowScore=0
  }
  const rest=now-lastMotion>210;
- const desired=rest?fullDpr:slowScore>=10?fullDpr*.8:currentDpr;
+ const desired=rest||!quality.auto?fullDpr:slowScore>=10?fullDpr*.8:currentDpr;
  if(Math.abs(currentDpr-desired)>.025&&(rest||now-lastResize>900)){
   currentDpr=desired;lastResize=now;s.setPixelRatio(desired);return true
  }
@@ -6228,7 +6218,7 @@ const pose=[activeCar,rxLift,V,...doors.map(d=>d.amount)].join(',');
  sky.material.uniforms.showLight.value.lerpVectors(lightKeys[key],lightKeys[(key+1)%3],mixAmount);
  if(idle){
    // Lighting-only frames reuse the shadow and car reflection maps.
-   s.shadowMap.autoUpdate=false;s.render(e,t);s.shadowMap.autoUpdate=true;return
+   s.shadowMap.autoUpdate=false;s.render(e,t);s.shadowMap.autoUpdate=true;quality.finish(t,now);return
  }
  const changed=pose!==lastPose||!!run||!lastFrame;
  const refresh=changed||resized||!moved||now-mirrorAt>=1000/mirrorHz-.35;
@@ -6238,7 +6228,7 @@ const pose=[activeCar,rxLift,V,...doors.map(d=>d.amount)].join(',');
  for(let [group,spot,center] of contacts){spot.position.set(center.x,.012,center.z+(run?0:group.position.z));if(run)spot.position.applyQuaternion(w.quaternion).add(w.position)}
  if(refresh){mirrorAt=now;dock.visible=d.visible=false;s.shadowMap.autoUpdate=false;
  w.position.y*=-1;w.scale.y=-1;s.setRenderTarget(mirror);s.render(e,t);s.setRenderTarget(null);w.position.y*=-1;w.scale.y=1;
- dock.visible=d.visible=true;}s.shadowMap.autoUpdate=changed;s.render(e,t);s.shadowMap.autoUpdate=true
+ dock.visible=d.visible=true;}s.shadowMap.autoUpdate=changed;s.render(e,t);s.shadowMap.autoUpdate=true;quality.finish(t,now)
 }
 
 // Light guides follow the outer lens triangles in body-local coordinates.
@@ -6456,13 +6446,13 @@ launch.onclick=async()=>{
   if(driver&&!raceCars.has(driver))raceCars.set(driver,buildDriver(driver))
   if(!raceModule){
    launch.textContent='载入赛道 …';
-   const {createRace}=await import('./race.js?v=57');
-   raceModule=await createRace({s,car:garageCar,waterfront,eastbank,shadow:d,phone,budget:pixelBudget,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
-    driving458.value=0;setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;lastFrame='';q();launch.disabled=false;Ot('challenge').focus({preventScroll:true})
+   const {createRace}=await import('./race.js?v=61');
+   raceModule=await createRace({s,car:garageCar,waterfront,eastbank,surfaceView,reflectedCoast,shadow:d,phone,quality,target:Mn,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
+    driving458.value=0;surfaceView.value.set(0,0,0);setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;lastFrame='';quality.enter(false);q();launch.disabled=false;Ot('challenge').focus({preventScroll:true})
    }})
   }
   driving458.value=1;Ot('modes').close();n.enabled=false;racing=raceModule;racing.start(Ot('modes').dataset.choice,raceCars.get(driver),driver,paintRGB(driver,choices[driver]))
- }catch(err){console.error(err);Ot('modes').close();driving458.value=0;setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;Ot('race').hidden=true;document.body.classList.remove('driving');q();launch.disabled=false;Ot('hint').textContent='赛道加载失败，请重试'}
+ }catch(err){console.error(err);Ot('modes').close();driving458.value=0;surfaceView.value.set(0,0,0);setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;Ot('race').hidden=true;document.body.classList.remove('driving');quality.enter(false);q();launch.disabled=false;Ot('hint').textContent='赛道加载失败，请重试'}
  finally{Ot('modes').classList.remove('entering');launch.textContent='进入赛道　❯❯'}
 };
 
@@ -6479,7 +6469,7 @@ Ot('motor').onclick=()=>{
  const x=[0,2.42,2.5,-2.39,-1.94][activeCar];inspect(_r(x+Math.sign(x)*1.84,2.24,1.52),_r(x,1.31,0))
 };
 Ot('rotor').onclick=()=>inspect(_r(-3.75,1.94,2.48),_r([-1.16,-1.126,-1.18,-1.414,-.96][activeCar],.68,activeCar?1.44:1.08));
-Gu=F=>{if(F)stow458();if(F&&!activeCar&&!Wu)requestKit();Ot('study').hidden=!F;if(closeUp&&F){Ot('overview').onclick()}closeUp=false;if(opened||returnPose)setDoor(0,true);if(cabinMove){n.target.copy(cabinMove.end.target);t.position.copy(cabinMove.end.position);cabinMove=null}if(!run&&!!F!==!!k){cancelFlight();if(!F&&dockMode)harbourView();else if(!F&&sceneIndex===2)rooftopView();else if(!F&&activeCar)defaultAngle(activeCar);else moveCabin(F?{target:_r(0,activeCar?1.49:1.24,0),position:_r(-3.24,activeCar?4.15:3.84,6.1)}:{target:r,position:i})}k=F;hint.textContent=F?'拖动旋转 · 点击部件查看':'点击车门或车灯 · 拖动旋转'},a();function q(){if(racing)return;let F=Di.clientWidth,J=Di.clientHeight;!F||!J||(o=F/J<1.27,t.aspect=F/J,t.fov=114.592*Math.atan(Math.max(.418/t.aspect,.178)),t.setViewOffset(F,J,F*(F>680||F>J? .107:0),J*(F>680||F>J?-.018:.069),F,J),t.updateProjectionMatrix(),fullDpr=Math.min(devicePixelRatio,pixelLimit,Math.sqrt(pixelBudget/(F*J))),currentDpr=fullDpr,s.setDrawingBufferSize(F,J,fullDpr),lastFrame="")}new ResizeObserver(q).observe(Di),q(),a(),Ot("zoom-in").onclick=()=>Z(.86),Ot("zoom-out").onclick=()=>Z(1.17);function Z(F){cancelFlight();Ni();let J=t.position.clone().sub(n.target);J.setLength(Xn.clamp(J.length()*F,n.minDistance,n.maxDistance)),t.position.copy(n.target).add(J),n.update()}Ot("reset").onclick=()=>{stow458();finishDrift();setLights(false);if(dockMode){xr.value=0;yl();harbourView();return}if(sceneIndex===2){xr.value=0;yl();rooftopView();return}if(activeCar){xr.value=0;yl();defaultAngle(activeCar);return}cancelFlight();Ni(),xr.value=0,yl(),cancelFlight(),a()},Ot("enter").onclick=()=>{Ni(),s.domElement.focus()},n.addEventListener("start",Ni),s.domElement.tabIndex=0,s.domElement.setAttribute("aria-label","3D \u8F66\u8F86\u89C6\u7A97\u3002\u65B9\u5411\u952E\u65CB\u8F6C\uFF0C\u52A0\u51CF\u53F7\u7F29\u653E\u3002"),s.domElement.addEventListener("keydown",F=>{if(run)return;if(F.key==="+"||F.key==="=")Z(.86);else if(F.key==="-")Z(1.17);else if(F.key.startsWith("Arrow")){let J=new ni().setFromVector3(t.position.clone().sub(n.target));F.key==="ArrowLeft"&&(J.theta-=.14),F.key==="ArrowRight"&&(J.theta+=.14),F.key==="ArrowUp"&&(J.phi-=.1),F.key==="ArrowDown"&&(J.phi+=.1),J.phi=Xn.clamp(J.phi,.26,Math.PI*.491),t.position.setFromSpherical(J).add(n.target),n.update(),Ni()}else return;F.preventDefault()});let X=new ar,ie=new Ee,H;s.domElement.addEventListener("pointerdown",F=>{H=[F.clientX,F.clientY]}),s.domElement.addEventListener("pointerup",F=>{if(run)return;if(!H||Math.hypot(F.clientX-H[0],F.clientY-H[1])>5)return;let J=Di.getBoundingClientRect();ie.set((F.clientX-J.left)/J.width*2-1,1-(F.clientY-J.top)/J.height*2),X.setFromCamera(ie,t);let he=X.intersectObjects(activeCar?[loaded.get(activeCar)]:[w],true).find(h=>{for(let o=h.object;o;o=o.parent)if(!o.visible)return false;return true});if(he&&V<.01&&k===0){
+Gu=F=>{if(F)stow458();if(F&&!activeCar&&!Wu)requestKit();Ot('study').hidden=!F;if(closeUp&&F){Ot('overview').onclick()}closeUp=false;if(opened||returnPose)setDoor(0,true);if(cabinMove){n.target.copy(cabinMove.end.target);t.position.copy(cabinMove.end.position);cabinMove=null}if(!run&&!!F!==!!k){cancelFlight();if(!F&&dockMode)harbourView();else if(!F&&sceneIndex===2)rooftopView();else if(!F&&activeCar)defaultAngle(activeCar);else moveCabin(F?{target:_r(0,activeCar?1.49:1.24,0),position:_r(-3.24,activeCar?4.15:3.84,6.1)}:{target:r,position:i})}k=F;hint.textContent=F?'拖动旋转 · 点击部件查看':'点击车门或车灯 · 拖动旋转'},a();function q(){if(racing)return;let F=Di.clientWidth,J=Di.clientHeight;!F||!J||(o=F/J<1.27,t.aspect=F/J,t.fov=114.592*Math.atan(Math.max(.418/t.aspect,.178)),t.setViewOffset(F,J,F*(F>680||F>J? .107:0),J*(F>680||F>J?-.018:.069),F,J),t.updateProjectionMatrix(),fullDpr=quality.ratio(F,J),currentDpr=fullDpr,s.setDrawingBufferSize(F,J,fullDpr),lastFrame="")}quality.bind(q);new ResizeObserver(q).observe(Di),q(),a(),Ot("zoom-in").onclick=()=>Z(.86),Ot("zoom-out").onclick=()=>Z(1.17);function Z(F){cancelFlight();Ni();let J=t.position.clone().sub(n.target);J.setLength(Xn.clamp(J.length()*F,n.minDistance,n.maxDistance)),t.position.copy(n.target).add(J),n.update()}Ot("reset").onclick=()=>{stow458();finishDrift();setLights(false);if(dockMode){xr.value=0;yl();harbourView();return}if(sceneIndex===2){xr.value=0;yl();rooftopView();return}if(activeCar){xr.value=0;yl();defaultAngle(activeCar);return}cancelFlight();Ni(),xr.value=0,yl(),cancelFlight(),a()},Ot("enter").onclick=()=>{Ni(),s.domElement.focus()},n.addEventListener("start",Ni),s.domElement.tabIndex=0,s.domElement.setAttribute("aria-label","3D \u8F66\u8F86\u89C6\u7A97\u3002\u65B9\u5411\u952E\u65CB\u8F6C\uFF0C\u52A0\u51CF\u53F7\u7F29\u653E\u3002"),s.domElement.addEventListener("keydown",F=>{if(run)return;if(F.key==="+"||F.key==="=")Z(.86);else if(F.key==="-")Z(1.17);else if(F.key.startsWith("Arrow")){let J=new ni().setFromVector3(t.position.clone().sub(n.target));F.key==="ArrowLeft"&&(J.theta-=.14),F.key==="ArrowRight"&&(J.theta+=.14),F.key==="ArrowUp"&&(J.phi-=.1),F.key==="ArrowDown"&&(J.phi+=.1),J.phi=Xn.clamp(J.phi,.26,Math.PI*.491),t.position.setFromSpherical(J).add(n.target),n.update(),Ni()}else return;F.preventDefault()});let X=new ar,ie=new Ee,H;s.domElement.addEventListener("pointerdown",F=>{H=[F.clientX,F.clientY]}),s.domElement.addEventListener("pointerup",F=>{if(run)return;if(!H||Math.hypot(F.clientX-H[0],F.clientY-H[1])>5)return;let J=Di.getBoundingClientRect();ie.set((F.clientX-J.left)/J.width*2-1,1-(F.clientY-J.top)/J.height*2),X.setFromCamera(ie,t);let he=X.intersectObjects(activeCar?[loaded.get(activeCar)]:[w],true).find(h=>{for(let o=h.object;o;o=o.parent)if(!o.visible)return false;return true});if(he&&V<.01&&k===0){
  if(he.object.name==='rear-light-guide'||X.intersectObjects(activeCar?[loaded.get(activeCar)]:[C[1]],true).some(h=>h.object.name==='rear-light-guide'&&Math.abs(h.distance-he.distance)<.008)){Ni();setLights(!lights);return}
  let [px,py,pz]=lensData[activeCar],hit=he.point;
  if(Math.abs(hit.x-px)<.38&&Math.abs(hit.y-py)<.213&&Math.abs(Math.abs(hit.z)-pz)<.251){Ni();setLights(!lights);return}

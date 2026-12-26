@@ -156,7 +156,7 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
   routeButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.route===route)))
   document.querySelector('#courseTitle').textContent=title+' / '+(free?'自由驾驶':drift?'90 SEC':laps+' 圈')
   const distance=((free||drift?1:laps)*L/1000).toFixed(drift?2:1)
-  const rule=free?'不限圈数':drift?'连续漂移得分':mode==='race'?'四车竞速':'每圈 3 个检查点'
+  const rule=free?'不限圈数':drift?'连续漂移得分':mode==='race'?(menu.dataset.difficulty==='smart'?'赛前匹配性能':'四车竞速'):'每圈 3 个检查点'
   document.querySelector('#rule').textContent=distance+' km　·　'+rule
   routeHint()
   const {points}=courseMap(drift,800,670,72,route)
@@ -183,11 +183,12 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
   for(const b of levels)b.setAttribute('aria-pressed',String(b.dataset.pace===value))
  }
  const preference=saved('difficulty')
- setPace(levels.some(b=>b.dataset.pace===preference)?preference:'standard')
+ setPace(levels.some(b=>b.dataset.pace===preference)?preference:'smart')
  for(const b of levels)b.onclick=()=>{
   if(menu.classList.contains('entering')||menu.dataset.difficulty===b.dataset.pace)return
   setPace(b.dataset.pace)
   save('difficulty',b.dataset.pace)
+  preview(menu.dataset.choice)
  }
  function driver(id){
   menu.dataset.driver=id

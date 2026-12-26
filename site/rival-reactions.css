@@ -19,7 +19,10 @@
 #passCue span {color:white}
 #passCue g,#passCue .up,#passCue .crown,#passCue[data-kind=gain] svg:first-child {display:none}
 #passCue[data-rival=ai1] .wink,#passCue[data-rival=ai2] .brow,#passCue[data-rival=ai3] .grin,
+#passCue[data-rival=player] .smirk,
 #passCue[data-kind=gain] .up,#passCue[data-lead=true] .crown {display:block}
+#passCue[data-kind=defend] {background:linear-gradient(110deg,#084c4b,#051627 80%)}
+#passCue[data-kind=defend] b {font-family:system-ui,sans-serif}
 #passCue[data-kind=gain] {
   border-radius:.45em; border-left-width:.3em;
   background:linear-gradient(105deg,#07343d,#041422 85%); padding-right:1em
@@ -36,7 +39,7 @@
   #passCue {font-size:12px}
 }
 @media (prefers-reduced-motion:no-preference) {
-  #passCue:not([hidden]) {animation:passPop 1.45s ease-out}
+  #passCue:not([hidden]) {animation:passPop var(--cue-duration,1.45s) ease-out both}
   #passCue:not([hidden]).odd {animation-name:passRise}
   #passCue:not([hidden]) svg:first-child {animation:helmetTilt .5s ease-out}
   #passCue .wink,#passCue .grin {transform-origin:center 22px;animation:visorBlink .7s ease-out}

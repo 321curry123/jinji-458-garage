@@ -11,7 +11,8 @@ export async function loadCanopy(Texture,anisotropy){
 // Metres travelled during the virtual shutter interval. Independent of FPS.
 export function exposureTravel(metresPerSecond, reducedMotion){
  if(reducedMotion||metresPerSecond<=5)return 0
- return Math.min(2.1,(metresPerSecond-5)/32)
+ // A 10 ms shutter keeps nearby branches readable even at racing speed.
+ return Math.min(.672,(metresPerSecond-5)*.01)
 }
 
 export function plantAvenue({L,sample,drift,phone,wind,travel,viewport,trackGroup,geo,mesh,shader,trees,Attr,clear}){

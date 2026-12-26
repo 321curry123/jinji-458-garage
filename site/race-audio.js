@@ -1,3 +1,5 @@
+import {lineSeconds} from './race-radio.mjs?v=59'
+
 // The same credited recordings as the garage. Each window gives the start,
 // period, overlap (seconds) and firing frequency (Hz) measured in the clip.
 const engines = {
@@ -145,9 +147,14 @@ class DriveMix extends Mix {
     cabin.type = 'lowpass'
     cabin.frequency.value = Math.min(18000, ctx.sampleRate * .48)
     cabin.Q.value = -3
-    cabin.connect(output)
+    // Independent short side-chain for nitro. Do not overwrite the longer
+    // speech duck, or muffle the HUD sounds inside the cockpit.
+    const dip = ctx.createGain()
+    cabin.connect(dip)
+    dip.connect(output)
     super(ctx, cabin, noise)
     this.cabin = cabin
+    this.nitroDip = dip.gain
     this.engine = engine
     this.loadTime = 0
     this.load = 0
@@ -394,6 +401,18 @@ class DriveMix extends Mix {
 
   update(state) {
     const {speed, gear, gas, brake, boosting, rpm} = state
+    // One spatial voice for the closest traffic, faded by distance. Reuse
+    // the existing mix so pause, mute and the cockpit filter also apply.
+    const car=state.nearby
+    if(car&&!this.traffic){
+      this.trafficPan=this.pan(0)
+      this.traffic=this.tone([0,.6,.14,.23,.15,.11,.08],this.trafficPan)
+    }
+    if(this.traffic){
+      const level=car ? .087 * clamp(car.speed/15) * (1-clamp(Math.abs(car.gap)/36))**2 : 0
+      this.trafficPan.pan?.setTargetAtTime(car?Math.tanh(car.lateral*.44):0,this.ctx.currentTime,.07)
+      this.traffic(level,car?78+car.speed*1.45+Math.min(45,car.closing):96,.07)
+    }
     const now = this.ctx.currentTime, pace = clamp(speed / 100)
     const throttle = (gas || boosting) && !brake
     if (gear !== this.gear || rpm < .999) this.limitSpeed = null
@@ -410,7 +429,7 @@ export class RaceAudio {
     this.cache = new Map()
   }
 
-  start(id) {
+  start(id, radio = false) {
     this.quiet()
     try {
       if (!this.ctx) {
@@ -432,6 +451,7 @@ export class RaceAudio {
       const ctx = this.ctx, engine = engines[id] || engines[0]
       ctx.resume().catch(() => {})
       const mix = this.mix = new DriveMix(ctx, this.output, this.noise, engine)
+      if (radio) this.loadRadio()
       if (!this.cache.has(engine)) {
         this.cache.set(engine, samples(ctx, engine).catch(() => {
           this.cache.delete(engine)
@@ -449,40 +469,88 @@ export class RaceAudio {
 
   update(state) { this.mix?.update?.(state) }
   hit(strength) { this.mix?.impact?.(strength) }
-  // One replaceable effects bus, upstream of the race limiter. Use short
-  // unpitched wind sweeps and a pair of rubbery, breathy vocal gestures.
-  pass(kind, lead, level) {
+  // Preload once during the grid countdown. A slow or missing asset
+  // must not stall the start or play a stale line over the next race.
+  loadRadio() {
+    if (!this.radio && !this.loadingRadio) {
+      this.loadingRadio = fetch(new URL('./race-radio.mp3?v=59',import.meta.url))
+        .then(response => {
+          if (!response.ok) throw new Error('Radio unavailable')
+          return response.arrayBuffer()
+        })
+        .then(data => this.ctx.decodeAudioData(data))
+        .then(buffer => { this.radio = buffer })
+        .catch(() => {}) // Keep the corresponding text bubble.
+        .finally(() => { this.loadingRadio = null })
+    }
+    return this.loadingRadio
+  }
+
+  // One replaceable bus for speech and overtake rewards. Duck only the
+  // driving mix, so the voice stays clear of the engine even at redline.
+  pass(kind, lead, level, line) {
     if (!this.mix || !level || this.ctx.state !== 'running') return
+    const voice = kind !== 'gain'
+    if (voice && !line) return
     this.cue?.fade()
     const cue = this.cue = new Mix(this.ctx, this.output, this.noise)
-    cue.bus.gain.value = level * 1.25
-    // Briefly make room for the effect without changing the master volume.
-    const drive = this.mix.bus.gain, now = this.ctx.currentTime
-    drive.cancelScheduledValues(now)
-    drive.setTargetAtTime(1 - (kind === 'loss' ? .55 : .4) * level, now, .011)
-    drive.setTargetAtTime(1, now + (lead || kind === 'loss' ? .32 : .22), .08)
-    if (kind === 'loss') {
-      for (const [start, delay] of [[1660,0],[1340,.178]]) {
-        cue.burst(start, start*.42, .19, .202, 0, delay, .045)
-        cue.burst(start*1.98, start*.91, .072, .177, 0, delay, .032)
-        cue.burst(3100, 930, .14, .19, 1.4, delay, .023)
+    cue.bus.gain.value = level * (voice ? 1.45 : 1.25)
+    const drive = this.mix.bus.gain, requested = this.ctx.currentTime
+    const duck = (now,duration,depth) => {
+      drive.cancelScheduledValues(now)
+      drive.setTargetAtTime(1 - depth*level, now, .011)
+      drive.setTargetAtTime(1, now+duration, .08)
+    }
+    if (voice) {
+      const speak = () => {
+        const now = this.ctx.currentTime
+        if (!this.radio || this.cue !== cue || now-requested > .35 || this.ctx.state !== 'running') return
+        const source = this.ctx.createBufferSource()
+        source.buffer = this.radio
+        source.connect(cue.bus)
+        cue.loops.push(source)
+        duck(now,lineSeconds-.16,.64)
+        source.start(now,line.slot*lineSeconds,lineSeconds)
       }
-    } else {
-      cue.burst(380, 6800, .38, .3, 1.25, 0, .097)
-      cue.burst(720, 3200, .115, .235, 0, .025, .066)
-      if (lead) {
-        cue.burst(1600, 7800, .32, .32, 1.6, .15, .065)
-        cue.burst(1300, 4100, .088, .25, 0, .15, .045)
-      }
+      if (this.radio) speak()
+      else this.loadRadio().then(speak)
+      return
+    }
+    duck(requested,lead ? .32 : .22,.4)
+    cue.burst(380, 6800, .38, .3, 1.25, 0, .097)
+    cue.burst(720, 3200, .115, .235, 0, .025, .066)
+    if (lead) {
+      cue.burst(1600, 7800, .32, .32, 1.6, .15, .065)
+      cue.burst(1300, 4100, .088, .25, 0, .15, .045)
     }
   }
-  reward(streak) {
-    if (!this.mix) return
-    const pitch = [587, 659, 784, 880][Math.min(streak, 4)-1]
-    this.mix.burst(pitch*.86, pitch, .06, .13)
-    this.mix.burst(pitch*1.42, pitch*1.5, .052, .21, 0, .056)
+  nitro(kind) {
+    const mix = this.mix
+    if (!mix || this.ctx.state !== 'running') return
+    const cue = this.valve ??= new Mix(this.ctx,this.output,this.noise)
+    const now = this.ctx.currentTime
+    if (kind === 'empty' && now < cue.nextEmpty) return
+    mix.nitroDip.cancelScheduledValues(now)
+    mix.nitroDip.setTargetAtTime(.35,now,.009)
+    mix.nitroDip.setTargetAtTime(1,now+(kind === 'empty' ? .22 : .3),.067)
+    if (kind === 'empty') {
+      // A dry valve click followed by a low double knock.
+      cue.nextEmpty = now+.22
+      for (const delay of [0,.118]) {
+        cue.burst(3150,750,.55,.086,1.8,delay)
+        cue.burst(delay ? 690 : 980,320,.31,.16,0,delay,.018)
+        cue.burst(delay ? 270 : 390,104,.29,.17,0,delay,.012)
+      }
+    } else {
+      // Pressurised hiss with a quick rising whine, distinct from boost.
+      cue.burst(1350,8100,.64,.39,1.05,0,.068)
+      cue.burst(620,2190,.245,.31,0,.018,.131)
+      cue.burst(1360,3020,.15,.28,0,.135,.069)
+    }
   }
   quiet() {
+    this.valve?.fade()
+    this.valve = null
     this.cue?.fade()
     this.cue = null
     this.mix?.fade()

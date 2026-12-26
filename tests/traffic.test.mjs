@@ -246,13 +246,15 @@ test('contact wraps at the seam, ignores finishers and resets cleanly',()=>{
   assert.equal(p.dist,4199)
 })
 
-// Replay the same stock 458 guide inputs at each level. Continue timing
+// Replay the same 458 guide inputs at each level. Continue timing
 // unfinished AI after the player's flag to compare all three lap times.
-function lap(key,difficulty,speedCap=90){
-  const route=course(false,key),events=layout(key,0,true)
+function lap(key,difficulty,speedCap=90,nitro=true,tune={}){
+  const route=course(false,key),events=layout(key,0,nitro)
   const blocks=events.filter(e=>e.kind==='block')
-  const rivals=createRivals({route,laps:1,difficulty,eventsForLap:()=>events})
-  const car=new Drivetrain(0,{}),clock=new RaceClock(route,1)
+  const playerTune={...tune,nitro}
+  const rivals=createRivals({route,laps:1,difficulty,playerTune,eventsForLap:()=>events})
+  const car=new Drivetrain(0,playerTune),clock=new RaceClock(route,1)
+  const boost=new Set()
   const line=linePlan(route,car.tune,events)
   const at=d=>line[Math.round((d%route.L)/route.L*(line.length-1))]
   let snap=rivals.snapshot(),ty={steer:0,slip:0,dx:0},vel=0,x=0,turn,gas,brake
@@ -282,6 +284,7 @@ function lap(key,difficulty,speedCap=90){
     }else snap=rivals.step(dt,player)
     for(const [j,c] of snap.entries()){
       const p=prev[j]
+      if(c.boosting)boost.add(c.name)
       if(p.finished)continue
       for(const other of snap.slice(0,j)){
         if(other.finished)continue
@@ -303,14 +306,15 @@ function lap(key,difficulty,speedCap=90){
   assert.ok(clock.finished && snap.every(c=>c.finished))
   assert.equal(cleared,blocks.length*3)
   const times=snap.map(c=>c.finishTime)
-  assert.ok(times[2]<times[1] && times[1]<times[0])
-  return {times,passed,player:clock.elapsed}
+  if(difficulty==='legend')assert.ok(times[0]<times[1] && times[1]<times[2])
+  else assert.ok(times[2]<times[1] && times[1]<times[0])
+  return {times,passed,player:clock.elapsed,boost}
 }
 
 // The stock driver is overtaken earlier now. Keep the original speed caps
 // for a clean pass and check the whole race, including lapped traffic.
 for(const speed of [44,45])test('lake: clear a stock 458 capped at '+speed+' m/s',()=>{
-  for(const level of ['casual','standard','expert']){
+  for(const level of ['casual','standard','expert','master','legend']){
     const {times,player,passed}=lap('lake',level,speed)
     assert.equal(passed,true)
     assert.ok(times.every(t=>t<player))
@@ -329,9 +333,39 @@ for(const key of ['lake','port'])test(key+': all three AI gain pace on each leve
   assert.equal(casual.passed,true)
   assert.equal(standard.passed,true)
   assert.equal(expert.passed,true)
+  const master=lap(key,'master'),legend=lap(key,'legend')
+  for(const next of [master,legend]){
+    assert.equal(next.player,expert.player)
+    assert.ok(next.passed)
+  }
+  assert.equal(master.boost.size,0)
+  assert.deepEqual(legend.boost,new Set(['NEON 17','NEON 23','NEON 31']))
+  // A stock Legend grid beats the fastest Master on the default race.
+  assert.ok(Math.max(...legend.times)<Math.min(...master.times))
   for(let i=0;i<3;i++){
     assert.ok(Math.abs(casual.times[i]-previous[key].standard[i])<.001)
     assert.ok(Math.abs(standard.times[i]-previous[key].expert[i])<.001)
     assert.ok(expert.times[i]<standard.times[i]-(key==='lake'?7:4.5))
+    assert.ok(master.times[i]<expert.times[i]-1.5)
+    assert.ok(legend.times[2-i]<master.times[i]-2.5)
   }
 })
+
+for(const key of ['lake','port'])for(const nitro of [true,false]){
+  test(key+': identical cars show skill gains with nitro='+nitro,()=>{
+    // Give every driver the exact Expert setup, including the player.
+    const tune={power:185,limit:400,grip:150,brake:145}
+    const [expert,master,legend]=['expert','master','legend'].map(level=>lap(key,level,tune.limit/3.6,nitro,tune))
+    assert.equal(legend.player,expert.player)
+    assert.equal(master.player,expert.player)
+    assert.equal(legend.boost.size,nitro?3:0)
+    const best=Math.min(...master.times)
+    assert.ok(Math.max(...legend.times)<best-10)
+    for(let i=0;i<3;i++)assert.ok(master.times[i]<expert.times[i]-1.5)
+  })
+  if(!nitro)test(key+': stock Legend passes the guide driver without nitro or contact',()=>{
+    const stock=lap(key,'legend',90,false)
+    assert.equal(stock.boost.size,0)
+    assert.ok(stock.times.every(t=>t<stock.player-15))
+  })
+}

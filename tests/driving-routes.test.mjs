@@ -38,7 +38,7 @@ function driveRoute(id,key,nitro){
     if(ticks%9===0)input=buttons(line,route,run.next,dist,x,speed,tyres.dx,bend)
     const {turn,slide,gas,brake}=input
     braked||=brake
-    tyres=cornering(dt,id,drive.tune,drift,speed,bend,turn,slide,brake,gas,tyres.steer,tyres.slip,tyres.dx)
+    tyres=cornering(dt,id,drive.tune,drift,speed,bend,turn,slide,brake,gas,tyres.steer,tyres.slip,tyres.dx,tyres.recovery)
     speed=drive.step(dt,speed,gas,brake,false,tyres.loss,tyres.load)
     body.step(dt,speed,tyres.steer,brake,false,drive.accel)
     const previous=x

@@ -114,6 +114,7 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
  const routes=import('./course.mjs?v=46')
  const preferences=import('./session.mjs?v=46')
  const routeButtons=menu.querySelectorAll('button[data-route]')
+ const levels=[...menu.querySelectorAll('[data-pace]')]
  const counter=menu.querySelector('#lapCount')
  const down=menu.querySelector('#lapDown'),up=menu.querySelector('#lapUp')
  const saved=key=>{try{return localStorage.getItem('jinji.race.'+key)}catch{return null}}
@@ -156,7 +157,10 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
   routeButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.route===route)))
   document.querySelector('#courseTitle').textContent=title+' / '+(free?'自由驾驶':drift?'90 SEC':laps+' 圈')
   const distance=((free||drift?1:laps)*L/1000).toFixed(drift?2:1)
-  const rule=free?'不限圈数':drift?'连续漂移得分':mode==='race'?(menu.dataset.difficulty==='smart'?'赛前匹配性能':'四车竞速'):'每圈 3 个检查点'
+  const selected=levels.find(b=>b.dataset.pace===menu.dataset.difficulty)
+  const pace=selected?.dataset.pace==='legend'?'车神同调校'
+    : selected&&selected.dataset.pace!=='smart'?selected.textContent+'难度':'赛前匹配性能'
+  const rule=free?'不限圈数':drift?'连续漂移得分':mode==='race'?pace:'每圈 3 个检查点'
   document.querySelector('#rule').textContent=distance+' km　·　'+rule
   routeHint()
   const {points}=courseMap(drift,800,670,72,route)
@@ -177,7 +181,6 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
   preview(mode)
  }
  const picks=menu.querySelectorAll('[data-driver]')
- const levels=[...menu.querySelectorAll('[data-pace]')]
  function setPace(value){
   menu.dataset.difficulty=value
   for(const b of levels)b.setAttribute('aria-pressed',String(b.dataset.pace===value))

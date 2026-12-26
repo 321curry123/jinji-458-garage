@@ -1,6 +1,6 @@
 import {BodyFeedback, createJets} from './feedback.mjs?v=58'
 import {createBrakeLights} from './brake-lights.mjs?v=49'
-import {cornering} from './handling.mjs?v=43'
+import {cornering} from './handling.mjs?v=63'
 import {createRollingWheels} from './rolling.mjs?v=61'
 import {contactMaterial,fitContact} from './contact-shadow.mjs?v=61'
 import {RaceAudio} from './race-audio.js?v=62'
@@ -14,7 +14,7 @@ import {loadCanopy, plantAvenue, lampHalo, exposureTravel} from './avenue.mjs?v=
 import {districts, districtBuilder, finishStructures} from './landmarks.mjs?v=62'
 import {RaceClock, recordKey, lapCount, formatTime as fmt, formatGap, validTrace} from './session.mjs?v=46'
 import {ChallengeRun, gateLabel, raceGrade, bypass, layout} from './challenges.mjs?v=58'
-import {createRivals} from './rivals.mjs?v=62'
+import {createRivals} from './rivals.mjs?v=63'
 import {awareness} from './awareness.mjs?v=60'
 import {createImpacts} from './impacts.mjs?v=58'
 import {createHighlights, replayFrame, shotCamera} from './highlights.mjs?v=58'
@@ -537,13 +537,13 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
   if(pts){flash='+'+pts+'　已入账';until=clock+.85}
   chain=grace=streak=0;combo=1
  }
- let drive,tune,baseFov=49,rush=0,lean=0,gain=0,earnedUntil=0,travelled=0
+ let drive,tune,recovery=0,baseFov=49,rush=0,lean=0,gain=0,earnedUntil=0,travelled=0
  function drivePhysics(dt,gas,brake,turn,curve){
   // Average only for the steering force. Use the path's exact curvature for
   // distance integration to keep lane radius and checkpoint timing consistent.
   const bend=drifting?curve:(sample(dist-7).k+curve*2+sample(dist+7).k)*.25
-  const ty=cornering(dt,driverId,tune,drifting,vel,bend,turn,down('slide'),brake,gas,steer,slip,dx)
-  ;({steer,slip,dx,angle}=ty)
+  const ty=cornering(dt,driverId,tune,drifting,vel,bend,turn,down('slide'),brake,gas,steer,slip,dx,recovery)
+  ;({steer,slip,dx,angle,recovery}=ty)
   vel=drive.step(dt,vel,gas,brake,down('boost'),ty.loss,ty.load)
   lean+=(ty.load-lean)*(1-Math.exp(-dt*4.2))
   if(!drifting)return
@@ -624,7 +624,7 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
   $('routeCall').hidden=true
   $('lapLive').hidden=!raceClock
   $('kind').textContent=free?'自由驾驶　 FREE DRIVE':drifting?'漂移挑战　 DRIFT':lapLabel()
-  dist=offset;x=vel=dx=cp=elapsed=steer=slip=until=0;clock=free?0:-3;done=false;flash='';clear();resume();prev=0
+  dist=offset;x=vel=dx=cp=elapsed=steer=slip=recovery=until=0;clock=free?0:-3;done=false;flash='';clear();resume();prev=0
   if(rivals){
    rivals.reset()
    refreshOrder()
@@ -959,7 +959,7 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
    reactions.contact(clock)
    if(drifting){
     if(wall===0){flash=chain>0?'擦碰 · 连漂中断':'擦碰护栏';until=clock+.8}
-    wall=.55;chain=streak=grace=slip=angle=0;combo=1
+    wall=.55;chain=streak=grace=slip=angle=recovery=0;combo=1
    }
    const side=Math.sign(x),hit=body.collide(dt,vel,dx,side)
    x=side*6.68;dx=hit.lateral;vel=hit.speed
@@ -1020,7 +1020,9 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
   else if(!impactCue.hidden)impactCue.style.opacity=motion.matches?'1':String(Math.min(1,(cueUntil-clock)/.2))
   if(rivals&&!done)refreshOrder()
   zoom+=((view===1?1:0)-zoom)*(1-Math.exp(-delta*5))
-  camSlip+=((slip-camSlip)*(1-Math.exp(-delta*5.1)))
+  // Catch the rear promptly on release without adding camera shake.
+  const follow=recovery>0&&!down('slide')&&!motion.matches ? 10 : 5.1
+  camSlip+=(slip-camSlip)*(1-Math.exp(-delta*follow))
   const fast=clamp((vel-48)/24,0,1),pace=clamp(vel/90,0,1)
   const target=motion.matches||drifting?0:Math.min(1,pace*.67+fast*fast*(3-2*fast)*.33)
   rush+=(target-rush)*(1-Math.exp(-delta*4))

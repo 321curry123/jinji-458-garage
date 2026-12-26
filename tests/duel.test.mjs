@@ -4,6 +4,7 @@ import {course} from '../site/course.mjs'
 import {layout, ChallengeRun} from '../site/challenges.mjs'
 import {createRivals, matchGrid} from '../site/rivals.mjs'
 import {nearby} from '../site/awareness.mjs'
+import {Drivetrain} from '../site/drivetrain.mjs'
 import {createContacts} from '../site/traffic.mjs'
 import {createImpacts} from '../site/impacts.mjs'
 
@@ -20,12 +21,12 @@ test('a matched field respects the vehicle, tune limits and the nitro switch',()
   assert.deepEqual(matchGrid(0,{power:Infinity,limit:501,grip:-90}),matchGrid(0))
 })
 
-test('classic levels ignore player upgrades, smart performance stays fixed after staging',()=>{
+test('fixed levels ignore upgrades, smart and legend lock performance at staging',()=>{
   const route=course(false,'lake')
-  for(const difficulty of ['casual','standard','expert','smart']){
+  for(const difficulty of ['casual','standard','expert','master','smart','legend']){
     const tune={...high}
     const grid=playerTune=>createRivals({route,laps:1,difficulty,playerTune})
-    const a=grid(tune), b=grid(difficulty==='smart'?high:{})
+    const a=grid(tune), b=grid(['smart','legend'].includes(difficulty)?high:{})
     tune.power=50
     tune.nitro=true
     for(let i=0;i<700;i++){
@@ -40,6 +41,35 @@ test('classic levels ignore player upgrades, smart performance stays fixed after
     assert.deepEqual(a.snapshot(),last)
   }
 })
+
+// Before leaving its grid lane, the front rival has exactly the same
+// steering and throttle as a human on this straight. Compare every tick.
+for(const id of [0,2,4])for(const manual of [false,true]){
+  test('legend launches on the player drivetrain, car '+id+', manual='+manual,()=>{
+    const route={L:8000,key:'lake',sample:()=>({k:0})}
+    for(const nitro of [false,true]){
+      const tune=Object.freeze({power:95,limit:250,grip:95,brake:100,manual,nitro})
+      const grid=createRivals({route,difficulty:'legend',playerId:id,playerTune:tune})
+      const player=new Drivetrain(id,tune)
+      player.stage(3,true,false)
+      let speed=0,ticks=0
+      const boost=[0,0,0]
+      for(let i=0;i<90*12;i++){
+        const snap=grid.step(dt)
+        snap.forEach((c,index)=>{if(c.boosting)boost[index]++})
+        const lead=snap[0]
+        if(lead.d>90)continue
+        if(manual&&speed*3.6>=player.gears[player.gear-1]*.96)player.shift(1,speed)
+        speed=player.step(dt,speed,true,false,speed>0)
+        assert.equal(lead.vel,speed)
+        ticks++
+      }
+      assert.ok(ticks>270)
+      // No gates on this track, so only the original 3 s tank is available.
+      assert.deepEqual(boost,Array(3).fill(nitro?270:0))
+    }
+  })
+}
 
 test('rivals collect only the gates on this grid with independent crossing state',()=>{
   const events=Object.freeze([Object.freeze({kind:'charge',d:50,x:0,half:2})])

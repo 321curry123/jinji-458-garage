@@ -3849,7 +3849,11 @@ function bindFinish458(apply,locked=()=>false){
  const group=Ot('style458'),real=Ot('real458'),classic=Ot('classic458')
  const key='jinji.458.finish'
  let selected=true
- try{selected=localStorage.getItem(key)!=='classic'}catch{}
+ try{
+  // Respect the previous showroom choice until a new finish is saved.
+  const saved=localStorage.getItem(key)??localStorage.getItem('jinji.458.look')
+  selected=saved!=='classic'
+ }catch{}
  function show(on){
   selected=on
   real.setAttribute('aria-pressed',String(on))
@@ -6447,7 +6451,7 @@ launch.onclick=async()=>{
   if(driver&&!raceCars.has(driver))raceCars.set(driver,buildDriver(driver))
   if(!raceModule){
    launch.textContent='载入赛道 …';
-   const {createRace}=await import('./race.js?v=62');
+   const {createRace}=await import('./race.js?v=63');
    raceModule=await createRace({s,car:garageCar,waterfront,eastbank,surfaceView,reflectedCoast,shadow:d,phone,quality,target:Mn,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
     driving458.value=0;surfaceView.value.set(0,0,0);setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;lastFrame='';quality.enter(false);q();launch.disabled=false;Ot('challenge').focus({preventScroll:true})
    }})

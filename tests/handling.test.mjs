@@ -12,7 +12,7 @@ for(const id of [0,2,4]){
     let state={steer:0,slip:0,dx:0},x=0
     for(let i=0;i<140;i++){
       const handbrake=i<48
-      state=cornering(dt,id,drive.tune,drift,32,0,+handbrake,handbrake,false,true,state.steer,state.slip,state.dx)
+      state=cornering(dt,id,drive.tune,drift,32,0,+handbrake,handbrake,false,true,state.steer,state.slip,state.dx,state.recovery)
       x+=state.dx*dt
       drive.collect(dt,32,state.angle,handbrake,false)
       assert.ok(x>=0&&x<6.68)
@@ -23,6 +23,30 @@ for(const id of [0,2,4]){
     }
     assert.ok(drive.charge>.27&&drive.charge<.6)
     assert.equal(drive.pending,0)
+  })
+  for(const drift of [false,true])test('handbrake bites, throttle holds, countersteer catches, car '+id+', drift='+drift,()=>{
+    const tune=settings(id)
+    const start={steer:0,slip:0,dx:0}
+    function run(s,frames,turn,hand=true,gas=true,brake=false,speed=32){
+      for(let i=0;i<frames;i++){
+        s=cornering(dt,id,tune,drift,speed,0,turn,hand,brake,gas,s.steer,s.slip,s.dx,s.recovery)
+      }
+      return s
+    }
+    const entry=run(start,9,1)
+    assert.ok(entry.angle>=12 && entry.dx>0,'initiate within 100 ms')
+    assert.equal(run(start,9,-1).slip,-entry.slip)
+    assert.ok(run(start,15,1).angle>run(start,15,1,true,false).angle)
+    assert.ok(run(start,15,1).angle>run(start,15,1,true,true,true).angle)
+    const peak=run(start,48,1)
+    assert.ok(peak.angle>.9*tune.angle && peak.angle<=tune.angle)
+    const counter=run(peak,12,-1,false),coast=run(peak,12,0,false,false)
+    assert.ok(counter.angle<coast.angle && coast.angle<run(peak,12,1,false).angle)
+    assert.ok(run(peak,32,0,false).angle<6)
+    assert.equal(run(peak,40,1,false).recovery,0)
+    assert.equal(run(start,15,0).angle,0)
+    assert.equal(run(start,9,1,true,true,false,6).recovery,0)
+    assert.equal(run(start,1,1).recovery,0)
   })
   test('both S sections can be driven on keyboard input, car '+id,()=>{
     const tune=settings(id),{sample}=course()

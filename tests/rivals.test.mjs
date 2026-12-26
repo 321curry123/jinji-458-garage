@@ -71,7 +71,7 @@ function bodyOverlaps(snap, L) {
 for (const key of ['lake', 'port']) {
   const L = key === 'lake' ? 8000 : 4200
 
-  for (const level of ['casual','expert']) test(key + ': ' + level + ' clears three laps in traffic', () => {
+  for (const level of ['casual','expert','master','legend']) test(key + ': ' + level + ' clears three laps in traffic', () => {
     const {frames, rail, barrier, snap} = race(key, 3, 660, level)
     assert.equal(rail, 0)
     assert.equal(barrier, 0)

@@ -151,7 +151,7 @@ body.compact #quick > button:is(#zoom-out,#zoom-in) {font-size:21px}
 body.compact #quick > [hidden] {display:none}
 body.compact .layout #quick #colors {grid-column:1/-1;padding:0}
 body.compact .layout #quick #lids458 > div {width:100%}
-body.compact.tour .layout #quick :is(#lids458,#style458),
+body.compact.tour .layout #quick #lids458,
 body.compact.stills #carTools,body.compact.inspecting :is(#carSwitch,#carTools),
 body.compact.inspecting .layout > .guideActions {display:none}
 @media (orientation:portrait) {
@@ -220,3 +220,17 @@ body.compact #race #hud .guideActions svg {width:21px;height:21px}
 @media (orientation:landscape) and (max-width:620px) {
   #race #hud .tools button {width:clamp(31px,6.35vw,39px)}
 }
+
+body.compact.pier .layout > #view-next {
+ display:block;position:absolute;z-index:3;bottom:calc(var(--floor) + var(--footer) + 10px);
+ left:50%;transform:translateX(-50%);padding:8px 16px;min-height:40px;
+ color:#e5fffe;border:1px solid #71e6e380;background:#071825cc;
+ font:600 clamp(12px,1.65vmin,15px)/1.25 system-ui;letter-spacing:.05em;
+ border-radius:12px;white-space:nowrap;pointer-events:auto
+}
+body.compact.pier .layout > #view-next:active {color:#63ffde;border-color:currentColor}
+@media(orientation:portrait){
+ body.compact.pier .layout > #view-next{bottom:calc(var(--floor) + 2 * var(--footer) + var(--tile) + 50px)}
+}
+body.compact.pier .layout:has(:is(#stage.drifting,#moreTools[aria-expanded=true],#chooseCar[aria-expanded=true])) > #view-next,
+body.compact.pier:is(.inspecting,.stills) .layout > #view-next {display:none}

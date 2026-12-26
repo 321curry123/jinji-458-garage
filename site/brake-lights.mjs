@@ -3,7 +3,9 @@
 // the curved smoked panel between the two pairs of circular lamps.
 const profiles = {
   0: {centre:[2.165,.907,.183,.009,.001], lamps:[2.075,.831,.773]},
+  1: {centre:[2.281,.895,.172,.006,.001], lamps:[2.155,.806,.726]},
   2: {centre:[2.233,.841,.237,.007,.001], lamps:[2.162,.769,.610]},
+  3: {centre:[2.162,1.51,.212,.013,.002], lamps:[2.414,1.09,.731]},
   4: {centre:[2.059,.785,.161,.007,.004], lamps:[2.014,.722,.526]}
 }
 
@@ -99,7 +101,7 @@ const wetReflection = {
       float bumper=(1.-smoothstep(.73,1.22,edge))*exp(-1.45*patchUV.y*patchUV.y);
       bumper*=smoothstep(.04,.49,road.y)*(.52+.48*smoothstep(.17,.61,edge));
       vec3 lamps=light.x*vec3(.82,.063,.037)+light.y*vec3(.32,.013,.026);
-      vec3 c=lamps*(.33+.67*pressure)+paint*bumper*.24;
+      vec3 c=lamps*(.45+.63*pressure)+paint*bumper*.24;
       gl_FragColor=vec4(c,fade*clamp(.82+.62*grainNoise.x,0.,1.));
     }`
 }
@@ -131,7 +133,7 @@ export function createBrakeLights({quad,shader,geo,mesh,chassis,grain}) {
   let optics=[]
   function apply(level){
     pressure.value=level
-    for(const lens of optics)lens.value=.35+2.75*level
+    for(const lens of optics)lens.value=.83+2.27*level
   }
   return {
     setCar(id,model,colour=[0,0,0]){

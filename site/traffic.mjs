@@ -2,7 +2,9 @@
 // the rounded bumpers and keep the mirrors out of the solid hull.
 const hulls = {
   0: {half:2.28, radius:.965, shoulder:1.05, centre:0},
+  1: {half:2.33, radius:.99, shoulder:1.07, centre:0},
   2: {half:2.31, radius:1.01, shoulder:1.07, centre:0},
+  3: {half:2.44, radius:1.01, shoulder:1.1, centre:0},
   4: {half:2.02, radius:.94, shoulder:.96, centre:-.21}
 }
 const rail = 6.68

@@ -6,6 +6,23 @@ const gate=(d,x,target=0)=>({d,x,kind:target?'speed':'charge',target,half:2.3})
 const slide=(d,x)=>({d,x,kind:'slide',half:2.7})
 const block=(d,x,half=2.7)=>({d,x,kind:'block',half})
 const plans={
+  central:[
+    gate(91,2.3),gate(320,-2.6),block(398,4.2,2.05),gate(532,-3,145),
+    block(670,-4.3,1.95),gate(762,3),gate(988,2),slide(1115,-1.2),
+    gate(1290,2.3),block(1492,4.5,1.85),gate(1540,-3),gate(1770,2.3)
+  ],
+  crossing:[
+    gate(142,-3.2),block(365,-4.3),gate(623,3,155),block(865,4.1),
+    gate(1120,-3),gate(1405,2.5),block(1627,-4.6),gate(1910,3.3,195),
+    gate(2240,-3),gate(2530,3.25),block(2740,4.3),gate(2960,-3.5,210),
+    block(3280,-4.1),gate(3575,3.3),gate(3990,-3.3,240),block(4200,4.2),
+    gate(4565,-2),block(4920,-4.25),gate(5130,3.35),gate(5405,-3.6,180),
+    gate(5980,3.1),block(6220,4.1),gate(6425,-3.45),gate(6790,2.35),gate(6990,-3,150)
+  ],
+  pier:[
+    gate(66,-2),slide(149,1.3),slide(275,-1.2),slide(370,-1.3),gate(448,1.8),
+    slide(517,1.3),slide(635,-1),slide(751,1),slide(828,-1.25),slide(917,1),gate(1030,-2)
+  ],
   lake:[
     gate(182,3.8),block(410,4.65),gate(586,-3.65,180),
     gate(930,3.9),block(1180,-4.65),gate(1490,3.95,230),

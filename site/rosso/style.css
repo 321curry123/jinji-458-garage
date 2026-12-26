@@ -5,7 +5,7 @@
 #style458 button:hover {background:#32667c88;color:white}
 #style458 button[aria-pressed=true]{background:linear-gradient(110deg,#a2ffe9,#45f2c5);color:#042321}
 #style458 button:focus-visible,.detail458 button:focus-visible {outline:2px solid white;outline-offset:1px}
-#style458[hidden],.tour #style458,.tour .detail458,.stills .detail458,#stage:not([data-ready=true]) .detail458 {display:none}
+#style458[hidden],.stills.tour #style458,.tour .detail458,.stills .detail458,#stage:not([data-ready=true]) .detail458 {display:none}
 .detail458:not(:has(button:not([hidden]):not([data-trim]))){display:none}
 .detail458 {display:flex;align-items:stretch;gap:5px;position:absolute;z-index:3;left:var(--pad);top:66px}
 .detail458 button {font-size:12px;border:1px solid #8df9ff6e;background:#011326d9;border-radius:4px;min-height:32px;padding:5px 10px;color:white}

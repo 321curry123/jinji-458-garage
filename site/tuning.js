@@ -1,5 +1,5 @@
-import {cars, sliders, settings, isTuned, nitroLimit} from './drivetrain.mjs?v=44'
-import {sprint} from './sprint.mjs?v=44'
+import {cars, sliders, settings, isTuned, nitroLimit} from './drivetrain.mjs?v=67'
+import {sprint} from './sprint.mjs?v=67'
 
 const cache = new Map()
 const storageKey = id => 'jinji.tuning.v2.' + id

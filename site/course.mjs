@@ -1,5 +1,6 @@
 // Distances are metres. Keep the start on the tangent so the whole runway is
 // available on a standing start. Both the preview and the race use these points.
+import {hkRoute} from './hk-routes.mjs?v=73'
 export const STRAIGHT = 3200
 export const LAP = 8000
 export const PORT_LAP = 4200
@@ -32,9 +33,9 @@ const driftNodes = [
 
 // Uniform cubic B-splines keep curvature continuous at every knot, including
 // the lap seam. Build an arc-length table before sampling at fixed metres.
-function centreline(nodes, L, lake) {
+function centreline(nodes, L, lake, sprint=false) {
   const n=nodes.length, path=[]
-  for(let i=0;i<(lake?n-3:n);i++){
+  for(let i=0;i<(lake||sprint?n-3:n);i++){
     const a=nodes[i],b=nodes[(i+1)%n],c=nodes[(i+2)%n],d=nodes[(i+3)%n]
     for(let j=0;j<256;j++){
       const t=j/256,t2=t*t,t3=t2*t
@@ -42,7 +43,11 @@ function centreline(nodes, L, lake) {
       path.push({x:coord(0),z:coord(1)})
     }
   }
-  path.push(lake?{x:0,z:0}:{...path[0]})
+  if(sprint){
+    const end=nodes.slice(-3)
+    const value=k=>(end[0][k]+4*end[1][k]+end[2][k])/6
+    path.push({x:value(0),z:value(1)})
+  }else path.push(lake?{x:0,z:0}:{...path[0]})
   function measure(zScale){
     let length=0
     for(let i=1;i<path.length;i++){
@@ -75,14 +80,15 @@ function centreline(nodes, L, lake) {
 const wrapAngle = a => Math.atan2(Math.sin(a),Math.cos(a))
 const courses = new Map()
 export function course(drift=false,route='lake') {
-  const port=!drift&&route==='port',lake=!drift&&!port
-  const key=drift?'drift':port?'port':'lake'
+  const hk=hkRoute(drift,route),sprint=hk?.sprint
+  const port=!drift&&route==='port',lake=!hk&&!drift&&!port
+  const key=hk?hk.key:drift?'drift':port?'port':'lake'
   if (courses.has(key)) return courses.get(key)
-  const L=drift?DRIFT_LAP:port?PORT_LAP:LAP
-  const path=centreline(lake?lakeReturn:port?portNodes:driftNodes,L,lake)
+  const L=hk?hk.L:drift?DRIFT_LAP:port?PORT_LAP:LAP
+  const path=hk?centreline(hk.nodes,L,false,sprint):centreline(lake?lakeReturn:port?portNodes:driftNodes,L,lake)
   // Extra physics samples on the lake keep heading steps below 0.02 rad
   // without doubling the road mesh, lamp count or scenery batches.
-  const segments=drift?768:port?3360:4800
+  const segments=hk?hk.segments:drift?768:port?3360:4800
   const count=lake?segments*2:segments,p=[]
   let j=1
   for(let i=0;i<count;i++){
@@ -91,7 +97,8 @@ export function course(drift=false,route='lake') {
     const a=path[j-1],b=path[j],f=(target-a.d)/(b.d-a.d)
     p.push({x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f})
   }
-  const get=i=>p[(i+count)%count]
+  if(sprint)p.push({...path.at(-1)})
+  const get=i=>sprint?p[Math.min(count,Math.max(0,i))]:p[(i+count)%count]
   p.forEach((v,i)=>{
     const a=get(i-1),b=get(i+1)
     v.h=lake&&i*L/count<=STRAIGHT?Math.PI/2:Math.atan2(b.x-a.x,a.z-b.z)
@@ -100,7 +107,11 @@ export function course(drift=false,route='lake') {
     v.k=lake&&i*L/count<=STRAIGHT?0:wrapAngle(get(i+1).h-get(i-1).h)*count/(2*L)
   })
   function sample(d,y=0,x=0){
-    const u=((d%L+L)%L)*count/L,i=Math.floor(u),a=get(i),b=get(i+1),f=u-i
+    if(sprint&&(d<0||d>=L)){
+      const a=d<0?p[0]:p[count],ext=d<0?d:d-L
+      return {x:a.x+Math.sin(a.h)*ext+x*Math.cos(a.h),y,z:a.z-Math.cos(a.h)*ext+x*Math.sin(a.h),h:a.h,k:0}
+    }
+    const u=(sprint?d:(d%L+L)%L)*count/L,i=Math.floor(u),a=get(i),b=get(i+1),f=u-i
     const h=a.h+wrapAngle(b.h-a.h)*f
     return {x:a.x+(b.x-a.x)*f+x*Math.cos(h),y,z:a.z+(b.z-a.z)*f+x*Math.sin(h),h,k:a.k+(b.k-a.k)*f}
   }
@@ -109,7 +120,7 @@ export function course(drift=false,route='lake') {
   const bends=[]
   if(!drift)for(const [i,v] of p.entries()){
     const turn=Math.sign(v.k)
-    if(Math.abs(v.k)<.00045)continue
+    if(Math.abs(v.k)<(hk?.0015:.00045))continue
     let bend=bends.at(-1)
     if(!bend || bend.turn!==turn){
       bend={start:i*L/count,turn,k:0}
@@ -134,6 +145,10 @@ export function course(drift=false,route='lake') {
   const practice=lake?3900:port?1185:undefined
   const result={p,L,segments,sample,finalBend,practice,bends,check:[.25,.5,.75,1].map(f=>f*L),key,
     title:drift?'滨水赛道':port?'星港码头':'金鸡湖',banner:drift?'WATERFRONT':port?'STAR HARBOR':'JINJI LAKE'}
+  if(hk){
+    const {nodes,...meta}=hk
+    Object.assign(result,meta)
+  }
   courses.set(key,result)
   return result
 }

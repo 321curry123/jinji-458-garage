@@ -1,4 +1,4 @@
-import {layout} from './challenges.mjs?v=66'
+import {layout} from './challenges.mjs?v=73'
 
 const paint={charge:'#22ffd8',speed:'#35cfff',slide:'#f377ff',block:'#ff8a23'}
 

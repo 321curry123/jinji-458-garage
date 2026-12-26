@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id),panel=document.querySelector('.panel'),b
 for(const id of ['lamps','cabin'])$('lids458').before($(id))
 for(const id of ['engine','drift'])$('parts').before($(id))
 const regular=[['经典红','#ef2631'],['竞速黄','#ffc513'],['海蓝','#388bea'],['珍珠白','#f4f7fd'],['石墨灰','#49505c']]
+const se=[regular[0],['原厂橙','#ff6c00'],...regular.slice(2)]
 const mazda=[['复古红','#bd2330'],['亮黑','#17191f'],['翡翠青','#267b75'],regular[3],['深梅紫','#513c58']]
 const lambo=[['螳螂绿','#83de19'],['珍珠黄','#ffc400'],['极光橙','#ff6200'],['天琴蓝','#00a6de'],['金属黑','#202127']]
 const dots=regular.map((_,i)=>{
@@ -36,7 +37,7 @@ garage.addEventListener('click',e=>{
  pulses.set(b,pulse)
 },true)
 tip.id='driveTip';tip.hidden=true;tip.setAttribute('role','tooltip')
-tip.textContent='该车型暂未开放驾驶，请选择 458、小牛或 RX-7'
+tip.textContent='请先选择车辆'
 body.append(tip)
 let timer
 function hide(){clearTimeout(timer);tip.hidden=true}
@@ -66,12 +67,12 @@ document.addEventListener('click',e=>{if(!start.contains(e.target))abortLaunch()
 window.syncGarage=id=>{
  abortLaunch()
  hide()
- const locked=![0,2,4].includes(id)
+ const locked=![0,1,2,3,4].includes(id)
  start.setAttribute('aria-disabled',String(locked))
  if(locked)start.setAttribute('aria-describedby',tip.id)
  else start.removeAttribute('aria-describedby')
  dots.forEach((b,i)=>{
-  const [name,color]=(id===4?mazda:id===2?lambo:regular)[i]
+  const [name,color]=(id===4?mazda:id===2?lambo:id===3?se:regular)[i]
   b.title=name;b.setAttribute('aria-label',name);b.style.background=color
  })
 }
@@ -111,15 +112,27 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
  }
  function isMuted(){return document.body.dataset.mute==='1'}
  const outline=document.querySelector('#outline')
- const routes=import('./course.mjs?v=46')
- const preferences=import('./session.mjs?v=46')
+ const routes=import('./course.mjs?v=73')
+ const preferences=import('./session.mjs?v=67')
  const routeButtons=menu.querySelectorAll('button[data-route]')
  const levels=[...menu.querySelectorAll('[data-pace]')]
  const counter=menu.querySelector('#lapCount')
  const down=menu.querySelector('#lapDown'),up=menu.querySelector('#lapUp')
  const saved=key=>{try{return localStorage.getItem('jinji.race.'+key)}catch{return null}}
  const save=(key,value)=>{try{localStorage.setItem('jinji.race.'+key,value)}catch{}}
- menu.dataset.route=saved('route')==='port'?'port':'lake'
+ function setRegion(){
+  const hk=document.querySelector('#scene-menu')?.dataset.scene==='1'
+  menu.dataset.region=hk?'hk':'sz'
+  const choices=hk?[['central','中环夜赛','1.86'],['crossing','维港穿越','7.2']]:[['lake','金鸡湖','8.0'],['port','星港码头','4.2']]
+  const pref=saved(hk?'hkRoute':'route')
+  menu.dataset.route=pref===choices[1][0]?pref:choices[0][0]
+  routeButtons.forEach((btn,i)=>{
+   const [id,title,km]=choices[i]
+   btn.dataset.route=id
+   btn.innerHTML=title+' <small>'+km+' km</small>'
+  })
+ }
+ setRegion()
  preferences.then(({lapCount,MAX_LAPS})=>{
   function setLaps(value){
    const laps=lapCount(value)
@@ -139,12 +152,13 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
  routeButtons.forEach(btn=>btn.onclick=()=>{
   if(menu.classList.contains('entering'))return
   menu.dataset.route=btn.dataset.route
-  save('route',menu.dataset.route)
+  save(menu.dataset.region==='hk'?'hkRoute':'route',menu.dataset.route)
   preview(menu.dataset.choice);chime([554,831])
  })
  function routeHint(){
   const drift=menu.dataset.choice==='drift',port=menu.dataset.route==='port'
-  const tip=drift?'连续换向 · 侧滑穿紫门补氮':port?'发卡弯接隧道 S 弯 · 提前减速':'3.2 km 直道 · 回程连弯逐渐收紧'
+  const hk=menu.dataset.region==='hk'
+  const tip=hk?(drift?'中环码头 · 连续换向穿紫门':menu.dataset.route==='crossing'?'中环 → 西隧 → 尖沙咀':'龙和道直路 · 码头发夹弯前减速'):drift?'连续换向 · 侧滑穿紫门补氮':port?'发卡弯接隧道 S 弯 · 提前减速':'3.2 km 直道 · 回程连弯逐渐收紧'
   const noBoost=drift?'氮气已关闭 · 连续漂移得分':'氮气已关闭 · 避开橙色路障'
   document.querySelector('#routeTip').textContent=menu.dataset.nitro==='off'?noBoost:tip
  }
@@ -153,21 +167,22 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
   const {course,courseMap}=await routes
   if(mode!==menu.dataset.choice||!menu.dataset.laps)return
   const route=menu.dataset.route,laps=+menu.dataset.laps
-  const drift=mode==='drift',free=mode==='free',{L,title}=course(drift,route)
+  const drift=mode==='drift',free=mode==='free',{L,title,sprint}=course(drift,route)
+  menu.dataset.sprint=sprint?'yes':'no'
   routeButtons.forEach(btn=>btn.setAttribute('aria-pressed',String(btn.dataset.route===route)))
-  document.querySelector('#courseTitle').textContent=title+' / '+(free?'自由驾驶':drift?'90 SEC':laps+' 圈')
-  const distance=((free||drift?1:laps)*L/1000).toFixed(drift?2:1)
+  document.querySelector('#courseTitle').textContent=title+' / '+(sprint?(free?'自由驾驶 · 单程':'单程冲刺'):free?'自由驾驶':drift?'90 SEC':laps+' 圈')
+  const distance=((free||drift||sprint?1:laps)*L/1000).toFixed(drift||route==='central'?2:1)
   const selected=levels.find(b=>b.dataset.pace===menu.dataset.difficulty)
   const pace=selected?.dataset.pace==='legend'?'车神同调校'
     : selected&&selected.dataset.pace!=='smart'?selected.textContent+'难度':'赛前匹配性能'
-  const rule=free?'不限圈数':drift?'连续漂移得分':mode==='race'?pace:'每圈 3 个检查点'
+  const rule=sprint?(mode==='race'?pace:'中环 → 西隧 → 尖沙咀'):free?'不限圈数':drift?'连续漂移得分':mode==='race'?pace:'每圈 3 个检查点'
   document.querySelector('#rule').textContent=distance+' km　·　'+rule
   routeHint()
   const {points}=courseMap(drift,800,670,72,route)
   const svg=outline.ownerSVGElement
   svg.setAttribute('viewBox','0 0 800 670')
   svg.setAttribute('aria-label',title+'赛道图')
-  outline.setAttribute('d','M'+points.map(v=>Math.round(v.x)+' '+Math.round(v.y)).join('L')+'Z')
+  outline.setAttribute('d','M'+points.map(v=>Math.round(v.x)+' '+Math.round(v.y)).join('L')+(sprint?'':'Z'))
   const start=points[0],arrow=outline.nextElementSibling
   arrow.setAttribute('d','M0 -55L40 45 0 24 -40 45Z')
   arrow.setAttribute('transform','translate('+start.x+' '+start.y+') rotate('+(start.h*180/Math.PI)+')')
@@ -201,6 +216,7 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
  const start=document.querySelector('#challenge')
  start.addEventListener('click',()=>{
   if(start.disabled||start.getAttribute('aria-disabled')==='true'||menu.open)return
+  setRegion()
   driver(document.querySelector('[data-car][aria-pressed=true]').dataset.car)
   select('race')
  },{capture:true}) // Set the driver before reduced motion opens the modal synchronously.

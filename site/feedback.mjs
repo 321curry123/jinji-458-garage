@@ -63,7 +63,9 @@ export class BodyFeedback {
 // The paired Huracán pipes follow the bumper contour at two distinct depths.
 const cars = {
   0: {tips:[-.111,0,.111].map(z=>[2.265,.364,z]), rear:1.36, track:1.64},
+  1: {tips:[-1,1].map(s=>[2.246,.704,s*.373]), rear:1.419, track:1.63},
   2: {tips:[-1,1].flatMap(s=>[[2.210,.337,s*.649],[2.149,.324,s*.779]]), rear:1.50, track:1.74},
+  3: {tips:[-1,1].flatMap(s=>[[2.429,.403,s*.653],[2.398,.403,s*.78]]), rear:1.46, track:1.64},
   4: {rear:1.13, track:1.42}
 }
 export function createJets({quad, shader, group, chassis, geo, mesh, world}) {
@@ -134,7 +136,7 @@ export function createJets({quad, shader, group, chassis, geo, mesh, world}) {
       config=cars[id]
       const tips=config.tips || [model.userData.outlet]
       // Closely grouped pipes overlap in chase view, so share the brightness.
-      intensity=id===0 ? .56 : id===2 ? .71 : 1
+      intensity=id===0 ? .56 : (id===2||id===3) ? .71 : 1
       jets.forEach(({mount},i)=>{
         mount.removeFromParent()
         if(!tips[i])return
@@ -142,7 +144,7 @@ export function createJets({quad, shader, group, chassis, geo, mesh, world}) {
         mount.scale.setScalar(id===4?1.23:id===0?.91:1.06)
         model.add(mount)
       })
-      spacing.value=id===2?.31:0
+      spacing.value=id===2||id===3?.31:id===1?.16:0
       pool.position.set(id===4?-tips[0][2]:0,.022,tips[0][0]+.85)
     },
     get rear(){return config.rear},

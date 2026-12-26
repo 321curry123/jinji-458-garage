@@ -5,7 +5,9 @@ const blend = (a,b,hz,dt) => a+(b-a)*(1-Math.exp(-hz*dt))
 // The rotary has a lighter rear, the AWD car recovers lateral grip more quickly.
 const axles = {
   0: {steer:10.2, recover:4.4, breakaway:.99, grip:1, lateral:12.65},
+  1: {steer:10.5, recover:5.2, breakaway:.90, grip:1.08, lateral:13.1},
   2: {steer:9.6, recover:5, breakaway:.92, grip:1.055, lateral:12.8},
+  3: {steer:8.2, recover:4.1, breakaway:.97, grip:.96, lateral:11.4},
   4: {steer:11.2, recover:3.9, breakaway:1.08, grip:.965, lateral:12.25}
 }
 

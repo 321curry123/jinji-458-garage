@@ -1,4 +1,4 @@
-import {pools} from './night-lights.mjs?v=62'
+import {pools} from './night-lights.mjs?v=73'
 
 // Grazing highlights, vertical light spill and panel grain in world space.
 // Leave emissive strips and direction signs readable at night.
@@ -57,12 +57,13 @@ export const finishStructures=`
 // car lighting. Leave gaps for the junction of successive districts.
 export function districts(key){
   const lake=key==='lake',port=key==='port'
-  const tunnel=lake?[2220,2650]:port?[1470,1760]:[555,680]
+  const hk=['central','crossing','pier'].includes(key)
+  const tunnel=hk?(key==='crossing'?[2460,4460]:[-200,-150]):lake?[2220,2650]:port?[1470,1760]:[555,680]
   const bridge=lake?[480,1280]:port?[3910,4180]:null
-  const festival=lake?[[1500,1820],[4670,4930],[6770,7110]]:port?[[2200,2450],[3020,3360]]:[[12,185],[748,985]]
+  const festival=hk?[]:lake?[[1500,1820],[4670,4930],[6770,7110]]:port?[[2200,2450],[3020,3360]]:[[12,185],[748,985]]
   const dock=port?[[0,390],[790,1200],[2500,2850],[3480,3810]]:[]
   const within=(d,range,pad=0)=>range&&d>=range[0]-pad&&d<=range[1]+pad
-  const open=d=>within(d,tunnel,8)||within(d,bridge,6)||dock.some(r=>within(d,r,6))
+  const open=d=>hk?(key==='central'?(d<315||d>800):key==='pier'||within(d,tunnel,16)||d>5830||d<260):within(d,tunnel,8)||within(d,bridge,6)||dock.some(r=>within(d,r,6))
   const shade=d=>Math.min(1,Math.max(0,(d-tunnel[0]+10)/16),Math.max(0,(tunnel[1]-d+10)/16))
   return {tunnel,bridge,festival,dock,open,shade,within}
 }
@@ -72,7 +73,7 @@ export function districts(key){
 export function districtBuilder({key,district,sample,face,strip}){
   const {bridge,tunnel,festival,dock,within}=district
   const port=key==='port',drift=key==='drift'
-  const ice=drift?0xff87f5:port?0xffcc6c:0x75f9ff
+  const ice=key==='crossing'?0xffe5ac:drift?0xff87f5:port?0xffcc6c:0x75f9ff
   const shade=drift?0xa637c2:port?0xbb592d:0x26719c
   const edge=drift?0x652381:port?0x75412b:0x24425c
   const at=(s,x,y)=>sample(s,y,x)
@@ -120,6 +121,44 @@ export function districtBuilder({key,district,sample,face,strip}){
     }
   }
   function gallery(d,end,i,entrance){
+    if(key==='crossing'){
+      // Flat coffered ceiling and ceramic cladding, batched with the barrier.
+      const joint=i%12===0
+      strip(d,end,-8.56,6.54,8.56,6.54,joint?0x22262d:0x393a40)
+      for(const s of [-1,1]){
+        const x=8.56*s
+        strip(d,end,x,0,x,6.54,joint?0x717676:0xb9b7ab)
+        strip(d,end,x-.04*s,1,x-.04*s,1.68,0x4a655e)
+        strip(d,end,x-.05*s,1.68,x-.05*s,1.77,0xc8b884)
+        for(const y of [2.35,3.15,3.95,4.75,5.55])strip(d,end,x-.025*s,y,x-.025*s,y+.025,0x616862)
+        strip(d,end,x-.06*s,4.21,x-.06*s,4.55,0x317471)
+        strip(d,end,x,5.6,7.5*s,6.54,0x555657)
+        for(const a of [2.45,6.3]){
+          strip(d,end,a*s,6.39,(a+.41)*s,6.39,0x1c1d22)
+          if(i%4<3)strip(d,end,(a+.07)*s,6.36,(a+.34)*s,6.36,0xffebc6)
+        }
+        if(i%32===0){
+          strip(d,d+1.7,x-.1*s,1.35,x-.1*s,3.92,0x313532)
+          strip(d+.2,d+1.5,x-.14*s,1.56,x-.14*s,3.25,0xae3820)
+          strip(d,d+1.7,x-.15*s,3.47,x-.15*s,3.86,0x40ffab)
+        }
+        if(entrance)panel(d,x,0,s*12,7,0x6a727c)
+      }
+      if(entrance){panel(d,-12,6.54,12,9,0x58616a);panel(d-.06,-12,8.5,12,8.7,0xffe8bb)}
+      if((i-1230)%100===0){
+        const t=d+.18
+        panel(t,-8.55,5.17,8.55,6.5,0x1a2023)
+        for(const a of [-5,0,5]){
+          panel(d,a-.71,5.21,a+.71,6.46,0x041815)
+          panel(d-.04,a-.09,5.55,a+.09,6.28,0x50ff98)
+          for(const s of [-1,1]){
+            const p=(u,y)=>at(d-.04,a+s*u,y)
+            face(p(0,5.32),p(.48,5.8),p(.48,6.04),p(0,5.56),0x45ff94)
+          }
+        }
+      }
+      return
+    }
     // Faceted vaulted roof with continuous rails and inset strip lighting.
     const rib=i%8===0,bright=i%32===0
     const rear=rib?0x273852:0x111b2a

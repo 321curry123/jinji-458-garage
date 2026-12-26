@@ -1,4 +1,4 @@
-import {heading} from './traffic.mjs?v=58'
+import {heading} from './traffic.mjs?v=67'
 
 // Four positions and directions in the road's world XZ plane. This also
 // works during replay and for a car just across the timing line.
@@ -27,6 +27,7 @@ export function locateLights(lights, player, braking, boost, field, route, dista
 export const pools=`
  uniform vec4 beams[4],rearLight;
  uniform int beamCount;
+ uniform vec3 playerLamp;
  // The twin low beams have a short near-field cutoff, broad spill and a
  // brighter core. Brake and exhaust light follow the rear of each vehicle.
  vec3 carLight(vec3 surface,float ripple){
@@ -46,7 +47,7 @@ export const pools=`
        float fringe=1.-smoothstep(1.1,2.45,x/spread);
        float height=1.-smoothstep(.46,1.15+z*.036,surface.y);
        float power=near*reach*height*(.69*core+.31*fringe);
-       lightPool+=vec3(.68,.84,1.)*power*(i==0?.235:.123);
+       lightPool+=(i==0?playerLamp*.32:vec3(.68,.84,1.)*.123)*power;
      }
      if(z< -1.68 && z> -11. && x<3.2 && surface.y<1.45){
        float t=-z-1.68;
@@ -54,7 +55,7 @@ export const pools=`
        float tail=smoothstep(.0,.77,t)*(1.-smoothstep(.82,8.,t));
        tail*=(1.-smoothstep(.38,1.45,surface.y))/(1.+side*side);
        float brake=max(rearLight[i],0.);
-       lightPool+=vec3(.95,.052,.016)*tail*(.063+.32*brake);
+       lightPool+=vec3(.95,.052,.016)*tail*(.092+.34*brake);
        float jet=max(0.,-rearLight[i]);
        lightPool+=vec3(.045,.51,1.)*jet*.146*smoothstep(.04,.74,t)*(1.-smoothstep(.84,6.5,t))/(1.+x*x*2.5);
      }
@@ -104,7 +105,7 @@ export function createNightLights(renderer,world,sun,Target,Shader){
     fragmentShader:'void main(){gl_FragColor=vec4(1.);}'
   })
   const uniforms={
-    beams:{value:new Float32Array(16)},rearLight:{value:new Float32Array(4)},beamCount:{value:0},
+    playerLamp:{value:new Float32Array([1,1,1])},beams:{value:new Float32Array(16)},rearLight:{value:new Float32Array(4)},beamCount:{value:0},
     lightMatrix:{value:lens.projectionMatrix.clone()},shadowMask:{value:null},shadowTexel:{value:0}
   }
   let mask

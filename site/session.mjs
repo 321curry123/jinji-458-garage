@@ -40,7 +40,7 @@ function comparison(trace,metres,seconds){
 }
 
 export function recordKey(driverId,route,laps,custom) {
-  const car=({0:'458',2:'huracan',4:'rx7'})[driverId]
+  const car=({0:'458',1:'sf90',2:'huracan',3:'urus',4:'rx7'})[driverId]
   const event=route==='drift'?'drift90':'tt.'+route+'.'+lapCount(laps)
   // Equal lap lengths do not make splits and ghosts from the previous layout comparable.
   return 'jinji.'+car+'.'+event+'.v46'+(custom?'.custom':'')

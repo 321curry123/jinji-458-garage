@@ -55,8 +55,8 @@ export const housing458 = `
    c*=.56;
    c+=alloy*(.21*fin+.28*rail+.52*facets+.76*bevel);
    c+=vec3(.095,.117,.134)*exp(-abs(u)*64.);
-   c+=vec3(.86,.93,1.)*(.63+lit*.77)*led;
-   c+=vec3(.52,.69,.82)*lit*(.88*exp(-.84*dist)+.36*exp(-abs(u)*77.));
+   c+=vec3(.86,.93,1.)*(.45+lit*1.02)*led;
+   c+=vec3(.85,.87,.91)*lit*(.88*exp(-.84*dist)+.36*exp(-abs(u)*77.));
   }
   if(P.y>1.85){
    float lip=abs(h-.525-.38*(2.035-P.y));
@@ -87,7 +87,7 @@ export const housing458 = `
    bulb*=.56+.38*smoothstep(.25,.5,length(p));
    bulb+=vec3(.43,.51,.58)*exp(-abs(length(p)-.86)*45.);
    bulb+=vec3(.95,1.,1.)*exp(-138.*dot(p-vec2(.28,.45),p-vec2(.28,.45)));
-   bulb=mix(bulb,vec3(.20,.37,.52)+vec3(1.08,.89,.71)*hot,lit);
+   bulb=mix(bulb,vec3(.34,.39,.44)+vec3(1.08,.89,.71)*hot,lit);
    c=mix(c,bulb,glass)+vec3(.15,.21,.26)*lit*exp(-r*15.);
    c=mix(bucket,c,smoothstep(1.78,1.807,P.y)*(1.-smoothstep(1.848,1.875,P.y)));
   }

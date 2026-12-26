@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23051828'/%3E%3Cpath d='M3 24 8 8h6l5 9 3-9h7l-5 16h-6l-6-9-3 9Z' fill='%2354ffdc'/%3E%3C/svg%3E">
 <link rel="preload" href="cover30.webp" as="image" fetchpriority="high">
-<link rel="preload" href="garage31.js?v=66" as="script">
+<link rel="preload" href="garage31.js?v=74" as="script">
 <link rel="modulepreload" href="display.mjs?v=62">
 <link rel="preload" href="italia30.glb" as="fetch" crossorigin>
 <link rel="preload" href="rosso/cabin.glb" as="fetch" crossorigin>
@@ -13,7 +13,7 @@
 <link rel="preload" href="eastbank-30.webp" as="image">
 <link rel="preload" href="harbour26.webp" as="image">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="探索五款 3D 车模，驾驶 458 Italia、Huracán 或 RX-7 FD 挑战金鸡湖、星港码头与滨水漂移赛道。">
+<meta name="description" content="探索五款 3D 车模，驾驶 458 Italia、SF90 Spider、Huracán、Urus 或 RX-7 FD 挑战金鸡湖、星港码头与滨水漂移赛道。">
 <meta name="color-scheme" content="dark"><title>NEON DRIVE · 金鸡湖车库与赛道</title>
 <style>
 :root{color-scheme:dark;--bg:#0a1013;--panel:#10191c;--line:#2b3a3e;--text:#eff5f4;--sub:#a8b9bc;--yellow:#ffd44a;--cyan:#61eee3;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}
@@ -189,16 +189,16 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 .stage-tools button:is(#zoom-in,#zoom-out):hover{background-color:#65cecd44;border-color:#82ffea}
 .stage-tools button:is(#zoom-in,#zoom-out)::before,.stage-tools #zoom-in::after{content:"";position:absolute;inset:0;margin:auto;width:13px;height:2px;background:#f4fffe;border-radius:2px}
 .stage-tools #zoom-in::after{transform:rotate(90deg)}
-</style><link rel="stylesheet" href="race.css?v=43"><link rel="stylesheet" href="lobby.css?v=49"><link rel="stylesheet" href="tuning.css?v=41">
+</style><link rel="stylesheet" href="race.css?v=43"><link rel="stylesheet" href="lobby.css?v=76"><link rel="stylesheet" href="tuning.css?v=41">
 <link rel="stylesheet" href="interaction.css?v=43">
-<link rel="stylesheet" href="circuit.css?v=52">
+<link rel="stylesheet" href="circuit.css?v=73">
 <link rel="stylesheet" href="driving-guide.css?v=55">
 <link rel="stylesheet" href="rival-reactions.css?v=59">
 <link rel="stylesheet" href="duel.css?v=63">
 <script type="module" src="driving-guide.mjs?v=55"></script>
-<script type="module" src="tuning.js?v=44"></script><link rel="stylesheet" href="rosso/style.css?v=49">
+<script type="module" src="tuning.js?v=67"></script><link rel="stylesheet" href="rosso/style.css?v=68">
 <link rel="stylesheet" href="quality.css?v=60">
-<link rel="stylesheet" href="compact.css?v=62">
+<link rel="stylesheet" href="compact.css?v=68">
 <meta name="theme-color" content="#061425">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -208,10 +208,10 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 <body>
 <header><div><p class="placename">金鸡湖 · 夜间展厅</p><h1>Ferrari <span>458</span> Italia</h1></div><div id="status" class="status" role="status" aria-busy="true">载入 3D</div></header>
 <main class="layout"><div class="brand">NEON DRIVE</div>
-<nav id="carList" aria-label="选择车型"><button data-car="0" disabled aria-pressed="true" style="--swatch:#ff3834">458 Italia</button><button data-car="1" disabled aria-pressed="false" style="--swatch:#eff3fc">SF90 Spider</button><button data-car="2" disabled aria-pressed="false" style="--swatch:#ffcb18">Huracán</button><button data-car="3" disabled aria-pressed="false" style="--swatch:#f5f4ef">Urus</button><button data-car="4" disabled aria-pressed="false" style="--swatch:#513c58">RX-7 FD</button></nav>
+<nav id="carList" aria-label="选择车型"><button data-car="0" disabled aria-pressed="true" style="--swatch:#ff3834">458 Italia</button><button data-car="1" disabled aria-pressed="false" style="--swatch:#eff3fc">SF90 Spider</button><button data-car="2" disabled aria-pressed="false" style="--swatch:#ffcb18">Huracán</button><button data-car="3" disabled aria-pressed="false" style="--swatch:#f5f4ef">Urus SE</button><button data-car="4" disabled aria-pressed="false" style="--swatch:#513c58">RX-7 FD</button></nav>
   <section id="stage" class="stage" aria-label="Ferrari 458 Italia 夜景与 3D 视窗">
     <div class="scenery">
-    <div id="style458" role="group" aria-label="458 车身外观" hidden>
+    <div id="style458" role="group" aria-label="车身外观" hidden>
       <button id="real458" aria-pressed="true">拟真</button>
       <button id="classic458" aria-pressed="false">风格化</button>
     </div>
@@ -288,7 +288,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 <button id="challenge" disabled><svg viewBox="0 0 40 40" fill="currentColor"><path d="M6 2H3v36h3zM8 4h7v7H8zm14 0h7v7h-7zm-7 7h7v7h-7zm14 0h7v7h-7zM8 18h7v7H8zm14 0h7v7h-7zm-7 7h7v7h-7zm14 0h7v7h-7z"/></svg><span>START DRIVE<small>开始驾驶</small></span></button>
 <button id="info" aria-label="车辆和操作说明">ⓘ</button>
 <dialog id="modes">
- <div class="modeTop"><button id="cancelModes" aria-label="返回大厅">❮</button><strong>选择模式　<em>SELECT MODE</em></strong><div id="driverPick" role="group" aria-label="参赛车型"><button data-driver="0" aria-pressed="true">458 Italia</button><button data-driver="2" aria-pressed="false">Huracán</button><button data-driver="4" aria-pressed="false">RX-7 FD</button></div></div>
+ <div class="modeTop"><button id="cancelModes" aria-label="返回大厅">❮</button><strong>选择模式　<em>SELECT MODE</em></strong><div id="driverPick" role="group" aria-label="参赛车型"><button data-driver="0" aria-pressed="true">458 Italia</button><button data-driver="1" aria-pressed="false">SF90 Spider</button><button data-driver="2" aria-pressed="false">Huracán</button><button data-driver="3" aria-pressed="false">Urus SE</button><button data-driver="4" aria-pressed="false">RX-7 FD</button></div></div>
  <div class="cards">
  <button data-mode="free" aria-pressed="false"><i></i><span><svg viewBox="0 0 56 56"><path d="M4 51Q15 16 50 5Q27 18 21 51ZM45 5Q32 21 29 51H48Q35 26 45 5"/></svg><b>自由驾驶<em>FREE DRIVE</em></b></span></button>
  <button data-mode="time" aria-pressed="false"><i></i><span><svg viewBox="0 0 56 56"><circle cx="27" cy="32" r="19" stroke="currentColor" fill="none" stroke-width="5"/><path d="M18 1h18v6H18zm6 5h6v7h-6zm16 9 6-6 5 5-7 6zM26 36l-3-4 15-12-8 15z"/></svg><b>计时挑战<em>TIME ATTACK</em></b></span></button>
@@ -402,7 +402,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 </div></section><div class="sheet"><small>01　 /　 JINJI LAKE　 +　 458 ITALIA</small><strong id="rt"></strong><div id="stats"></div><button id="resume">继续驾驶</button>
 <button id="qualityMenu" type="button" aria-controls="qualityDialog" aria-haspopup="dialog">画质设置</button><button id="mirrorMode" hidden>后视镜</button><button id="passToggle" hidden>竞速调侃</button><button id="passVolume" hidden>超车音效</button><button id="guide" hidden></button><button id="practice" hidden>练习 S 弯</button><button id="retry">重新挑战</button><button id="back">返回车库</button></div></div>
 </div>
-<footer>车模 <a href="https://sketchfab.com/3d-models/2013-ferrari-458-italia-168d1668d7084df982258a1fd01b5034">OUTPISTON · 2013 Ferrari 458 Italia</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a> · 网页调整了方向、尺寸与材质。面板、底架、制动、悬架与动力总成为风格化示意。金鸡湖环景根据洲际酒店实拍与周边地标艺术还原。维多利亚港为手绘环景，白玉兰观景台与周边天际线为艺术重构。<br>声浪 <a href="https://commons.wikimedia.org/wiki/File:Ferrari_458_Italia.ogg">Ferrari 458 Italia · Edvvc / Ed Pond</a> · 2010 古德伍德速度节起步实录 · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> · 已转码、调节音量并加入淡入淡出。<br><a href="https://sketchfab.com/models/8f8ef613e39746668b4f0268a3176dde">SF90 Spider 预览 / Ddiaz Design</a> · 车模改编 · <a href="https://sketchfab.com/models/2c80c667232544649328cf3589921bcd">SF90 XX Stradale / Ddiaz Design</a>（敞篷改装） · <a href="https://sketchfab.com/models/2071701c66d044f988ea610838fd690a">YEEZY HURACAN / Hammad</a> · <a href="https://sketchfab.com/models/285af8e962924feca3d1dc61550aa716">Lamborghini Urus / jakob.kush367</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 调整尺寸、车漆和材质。<br>声浪素材 · <a href="https://commons.wikimedia.org/wiki/File:Ferrari_SF90_-_engine_and_exhaust_sound_%28YouTube_hxXRbb6VFZw%29.opus">SF90 / Hungarian Supercar Spotters</a> · <a href="https://commons.wikimedia.org/wiki/File:Lamborghini_Urus_-_engine_and_exhaust_sound_%28YouTube_VohRqzrnZ2U%29.opus">URUS / Hungarian Supercar Spotters</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、均衡及混入合成胎噪。458 漂移混音沿用 CC BY-SA 3.0。车门、内饰和灯光为风格化改编。<br>Huracán EVO Spyder · <a href="https://freesound.org/people/JaimeLopes/sounds/564375/">Lamborghini Sounds / JaimeLopes</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 启动与行驶实录剪辑、均衡及音量调整，漂移版本混入合成胎噪。<br>RX-7 FD · <a href="https://sketchfab.com/3d-models/mazda-rx-7-9b06522c4bf84ee0908f4482ee4a506e">Mazda RX 7 / hidan1199</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 车漆、座舱和车门改编。<a href="https://commons.wikimedia.org/wiki/File:Mazda_RX-7_-_engine_and_exhaust_sound_(YouTube_4z0y1H2REvE).opus">RX-7 声浪 / Taz Ringer</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、调音及胎噪混音。</footer>
+<footer>车模 <a href="https://sketchfab.com/3d-models/2013-ferrari-458-italia-168d1668d7084df982258a1fd01b5034">OUTPISTON · 2013 Ferrari 458 Italia</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a> · 网页调整了方向、尺寸与材质。面板、底架、制动、悬架与动力总成为风格化示意。金鸡湖环景根据洲际酒店实拍与周边地标艺术还原。维多利亚港为手绘环景，白玉兰观景台与周边天际线为艺术重构。<br>声浪 <a href="https://commons.wikimedia.org/wiki/File:Ferrari_458_Italia.ogg">Ferrari 458 Italia · Edvvc / Ed Pond</a> · 2010 古德伍德速度节起步实录 · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> · 已转码、调节音量并加入淡入淡出。<br><a href="https://sketchfab.com/3d-models/2021-ferrari-sf90-spider-91dac0d8576c4c69a7a74ad585732b43">2021 Ferrari SF90 Spider · Res1n</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 调整车漆、玻璃、网格和车门结构 · <a href="https://sketchfab.com/models/2071701c66d044f988ea610838fd690a">YEEZY HURACAN / Hammad</a> · <a href="https://sketchfab.com/models/499b1b714c6844d080dc737d6ccb4d29">Lamborghini Urus SE / Car2022 · 四门分件及内饰改色</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 调整尺寸、车漆和材质。<br>声浪素材 · <a href="https://commons.wikimedia.org/wiki/File:Ferrari_SF90_-_engine_and_exhaust_sound_%28YouTube_hxXRbb6VFZw%29.opus">SF90 / Hungarian Supercar Spotters</a> · <a href="https://commons.wikimedia.org/wiki/File:Lamborghini_Urus_-_engine_and_exhaust_sound_%28YouTube_VohRqzrnZ2U%29.opus">URUS / Hungarian Supercar Spotters</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、均衡及混入合成胎噪。458 漂移混音沿用 CC BY-SA 3.0。车门、内饰和灯光为风格化改编。<br>Huracán EVO Spyder · <a href="https://freesound.org/people/JaimeLopes/sounds/564375/">Lamborghini Sounds / JaimeLopes</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 启动与行驶实录剪辑、均衡及音量调整，漂移版本混入合成胎噪。<br>RX-7 FD · <a href="https://sketchfab.com/3d-models/mazda-rx-7-9b06522c4bf84ee0908f4482ee4a506e">Mazda RX 7 / hidan1199</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 车漆、座舱和车门改编。<a href="https://commons.wikimedia.org/wiki/File:Mazda_RX-7_-_engine_and_exhaust_sound_(YouTube_4z0y1H2REvE).opus">RX-7 声浪 / Taz Ringer</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、调音及胎噪混音。</footer>
 
 
 <div class="guideActions" role="group" aria-label="游戏帮助" hidden>
@@ -495,7 +495,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
  </div>
 </dialog>
 <div id="screenHint" role="status" hidden></div>
-<script src="lobby.js?v=63"></script><script defer src="garage31.js?v=66"></script>
+<script src="lobby.js?v=73"></script><script defer src="garage31.js?v=74"></script>
 <script defer src="interaction.js?v=55"></script>
 </body>
 </html>

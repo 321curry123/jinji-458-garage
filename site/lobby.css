@@ -296,3 +296,31 @@ body .layout #challenge.cosmic:not(:disabled,[aria-disabled=true]) {
   filter:hue-rotate(120deg) saturate(1.25) drop-shadow(0 0 4px #af82ffcf) drop-shadow(0 0 22px #8e46ffdb)
  }
 }
+
+#driverPick button{white-space:nowrap}
+@media(max-width:960px){#modes .modeTop em{display:none}#driverPick button{padding-inline:.56em}}
+@media(max-width:600px){
+ #modes .modeTop strong{display:none}
+ #driverPick{flex:1;min-width:0;gap:2px}
+ #driverPick button{flex:1 1 auto;min-width:0;padding-inline:2px;font-size:clamp(10px,2.72vw,13px)}
+}
+
+/* Only the three visible photo cards change with the selected waterfront. */
+#modes[data-region="hk"] .cards button:not([data-mode="race"]) i::before {
+  background-image:url(harbour-modes.webp);
+  background-size:306% 108%;
+  background-position:var(--harbour-x,50%) center;
+  background-repeat:no-repeat;
+}
+#modes[data-region="hk"] [data-mode="free"] i::before {--harbour-x:.49%;--crop:1}
+#modes[data-region="hk"] [data-mode="drift"] i::before {--harbour-x:99.51%}
+#modes[data-region="hk"] .cards [data-mode="time"] i::before {
+  width:max(100cqw,106cqh);height:max(94.34cqw,100cqh);
+  top:max(47.17cqw,50cqh);
+}
+/* Keep the existing keyline, label, selection and hover states. */
+#modes[data-region="hk"] .cards button[data-mode="drift"] i::before {
+  background-image:url(sf90-drift.webp);
+  background-size:cover;background-position:50% 50%;
+  width:max(116cqw,133cqh);height:max(91.17cqw,104.5cqh);top:47%;
+}

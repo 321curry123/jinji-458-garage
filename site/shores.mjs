@@ -1,5 +1,5 @@
 import {shoreSample} from './shore-view.mjs?v=61'
-import {pools,shadeGLSL} from './night-lights.mjs?v=62'
+import {pools,shadeGLSL} from './night-lights.mjs?v=73'
 
 // Stationary, band-limited detail for both road aggregate and capillary waves.
 // Each channel has an independent seed. The GPU filters the mip chain as
@@ -97,6 +97,7 @@ export const pavement={
  ${shadeGLSL}
  uniform float drift,cruise,span,pace,spacing;
  uniform vec3 cover;
+ uniform float harbourRoad;
  float band(float width,float edge,float s){
    return 1.-smoothstep(width-edge,width+edge,abs(s));
  }
@@ -162,6 +163,16 @@ export const pavement={
      float gloss=(.14+.86*film)*nearRoad*(1.-shade)*smoothstep(.1,.95,1.+view.y);
      c+=min(reflected*vec3(.64,.75,.89),vec3(.48))*gloss;
      c+=vec3(.055,.081,.116)*gloss*(1.+.62*normal);
+   }
+   if(harbourRoad>.5){
+     // Lamp pools, sheen beneath the tunnel fittings and broken kerb light.
+     float lamp=shine((r-5.9+normal*1.45)*1.43)*(.3+.7*puddle)*wet;
+     c=c*vec3(.94,.9,.85)+vec3(.39,.27,.15)*lamp;
+     if(cover.z>.5&&y>5850.){
+       float shop=shine((x+5.1+normal*2.)*1.1)*(.6+.4*cos(y*.1848))*wet;
+       c+=mix(vec3(.58,.11,.06),vec3(.12,.36,.45),smoothstep(-.6,.7,sin(y*.066)))*shop;
+     }
+     c+=vec3(.26,.19,.11)*shade*shine((r-2.73+normal)*2.3)*(.58+.42*cos(.7854*y));
    }
    c*=1.+1.21*patches;
    c+=vec3(.052,.065,.089)*(condition.b-.502)*nearRoad;

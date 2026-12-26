@@ -1,4 +1,4 @@
-import {Drivetrain} from './drivetrain.mjs?v=44'
+import {Drivetrain} from './drivetrain.mjs?v=67'
 
 // A fresh drivetrain keeps the preview isolated from a real session.
 // All setups use a standing start and automatic shifts for comparison.

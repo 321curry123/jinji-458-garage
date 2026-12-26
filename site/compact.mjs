@@ -125,6 +125,13 @@ function bindShowroom(doc) {
     homes.set(node, marker)
     place(node)
   }
+  function placeHarbourView() {
+    if (!media.matches) return
+    const button=$('view-next')
+    if (doc.body.classList.contains('pier')) $('carSwitch').before(button)
+    else $('zoom-out').before(button)
+  }
+  new MutationObserver(placeHarbourView).observe($('scene-menu'),{attributes:true,attributeFilter:['data-scene']})
   function layout() {
     close()
     const small = media.matches
@@ -133,6 +140,7 @@ function bindShowroom(doc) {
     if (small) {
       for (const id of ['lamps','cabin','engine']) move(id, el => more.before(el))
       for (const id of ['style458','view-next','zoom-out','zoom-in']) move(id, el => $('quick').append(el))
+      placeHarbourView()
     } else {
       for (const [node,marker] of homes) marker.replaceWith(node)
       homes.clear()

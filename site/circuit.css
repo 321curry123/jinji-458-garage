@@ -128,7 +128,7 @@ main.layout button[data-car][aria-busy=true],#style458[aria-busy=true] #real458,
 #impactCue[data-side=right] b::after {content:" ❯"}
 #raceOptions button:focus-visible {outline:2px solid white;outline-offset:1px}
 #modes.entering #raceOptions {pointer-events:none}
-#modes[data-choice=drift] #routePick,#modes:not([data-choice=time],[data-choice=race]) #lapPick {display:none}
+#modes[data-sprint=yes] #lapPick,#modes[data-choice=drift] #routePick,#modes:not([data-choice=time],[data-choice=race]) #lapPick {display:none}
 
 /* A separate focusable target on the time card, outside its button. */
 #modes .cards [data-mode=race] {

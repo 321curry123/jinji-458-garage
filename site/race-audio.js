@@ -74,6 +74,7 @@ class Mix {
 
   fade() {
     const now = this.ctx.currentTime
+    this.bus.gain.cancelScheduledValues(now)
     this.bus.gain.setTargetAtTime(0, now, .007)
     for (const source of this.loops) source.stop(now + .05)
   }
@@ -448,6 +449,33 @@ export class RaceAudio {
 
   update(state) { this.mix?.update?.(state) }
   hit(strength) { this.mix?.impact?.(strength) }
+  // One replaceable effects bus, upstream of the race limiter. Use short
+  // unpitched wind sweeps and a pair of rubbery, breathy vocal gestures.
+  pass(kind, lead, level) {
+    if (!this.mix || !level || this.ctx.state !== 'running') return
+    this.cue?.fade()
+    const cue = this.cue = new Mix(this.ctx, this.output, this.noise)
+    cue.bus.gain.value = level * 1.25
+    // Briefly make room for the effect without changing the master volume.
+    const drive = this.mix.bus.gain, now = this.ctx.currentTime
+    drive.cancelScheduledValues(now)
+    drive.setTargetAtTime(1 - (kind === 'loss' ? .55 : .4) * level, now, .011)
+    drive.setTargetAtTime(1, now + (lead || kind === 'loss' ? .32 : .22), .08)
+    if (kind === 'loss') {
+      for (const [start, delay] of [[1660,0],[1340,.178]]) {
+        cue.burst(start, start*.42, .19, .202, 0, delay, .045)
+        cue.burst(start*1.98, start*.91, .072, .177, 0, delay, .032)
+        cue.burst(3100, 930, .14, .19, 1.4, delay, .023)
+      }
+    } else {
+      cue.burst(380, 6800, .38, .3, 1.25, 0, .097)
+      cue.burst(720, 3200, .115, .235, 0, .025, .066)
+      if (lead) {
+        cue.burst(1600, 7800, .32, .32, 1.6, .15, .065)
+        cue.burst(1300, 4100, .088, .25, 0, .15, .045)
+      }
+    }
+  }
   reward(streak) {
     if (!this.mix) return
     const pitch = [587, 659, 784, 880][Math.min(streak, 4)-1]
@@ -455,6 +483,8 @@ export class RaceAudio {
     this.mix.burst(pitch*1.42, pitch*1.5, .052, .21, 0, .056)
   }
   quiet() {
+    this.cue?.fade()
+    this.cue = null
     this.mix?.fade()
     this.mix = null
   }

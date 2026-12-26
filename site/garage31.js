@@ -6443,7 +6443,7 @@ launch.onclick=async()=>{
   if(driver&&!raceCars.has(driver))raceCars.set(driver,buildDriver(driver))
   if(!raceModule){
    launch.textContent='载入赛道 …';
-   const {createRace}=await import('./race.js?v=49');
+   const {createRace}=await import('./race.js?v=57');
    raceModule=await createRace({s,car:garageCar,waterfront,eastbank,shadow:d,phone,budget:pixelBudget,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
     driving458.value=0;setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;lastFrame='';q();launch.disabled=false;Ot('challenge').focus({preventScroll:true})
    }})
@@ -6481,6 +6481,9 @@ if(s.extensions.has('KHR_parallel_shader_compile'))s.compile(w,t,e);
 function renderFrame(){
  if(racing){racing.frame();return}if(Ot('modes').open)return;V=zu||Math.abs(k-V)<.001?k:V+(k-V)*.15;
  if(document.hidden)return;
+ // Keep the rendered car behind the guide without submitting ambient frames.
+ // Asset loads and resize invalidate lastFrame and still get a fresh draw.
+ if(lastFrame&&!run&&Ot('drivingGuide').open)return;
  if(!activeCar&&V>0&&!Wu){requestKit();V=0}
  const time=performance.now();
  if(!run&&!flight&&!cabinMove&&!lids458.some(panel=>panel.length)&&V===k&&lastFrame&&!mirrorPending&&time-lastMotion>300&&time-lastStep<1000/(sceneIndex===2?6:ambientHz)-.5&&Math.abs(rxLift-Number(activeCar===4&&lights))<.001&&!doors.some(d=>d.id===activeCar&&d.amount!==Number(d.side===opened)))return;

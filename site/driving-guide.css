@@ -1,0 +1,238 @@
+/* Keep a dedicated slot next to the action buttons, including in native dialogs. */
+.layout {
+  --guide-size:216px;
+  --guide-right:max(var(--pad), env(safe-area-inset-right) + 8px);
+  --guide-bottom:max(3dvh, env(safe-area-inset-bottom) + 6px);
+}
+.guideActions {
+  display:flex; align-items:stretch; flex:none; gap:8px; width:var(--guide-size,216px)
+}
+.layout .guideActions button,#tuning .setupActions .guideActions button,#race .guideActions button {
+  flex:1; display:flex; align-items:center; justify-content:center; gap:7px;
+  min-width:0; min-height:46px; padding:5px;
+  border:1px solid #70f7df; border-radius:8px;
+  background:linear-gradient(120deg,#10414df5,#071629f5);
+  color:#c6fff6; font:750 14px/1 system-ui,sans-serif; white-space:nowrap;
+  box-shadow:inset 0 1px #ddffff38, 0 2px 14px #031127aa;
+  touch-action:manipulation;
+}
+.layout .guideActions button.openTrackGuide,#race .guideActions button.openTrackGuide,
+#tuning .setupActions .guideActions button.openTrackGuide {
+  color:#eff1ff; border-color:#b8b6ff; background:linear-gradient(120deg,#30385ef7,#131b37f7)
+}
+.guideActions svg,#drivingGuide svg {
+  display:block; width:22px; height:22px; padding:0; border:0; background:none;
+  fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round;
+}
+.layout > .guideActions {position:absolute; right:var(--guide-right); bottom:var(--guide-bottom); z-index:5}
+body .layout:has(> .guideActions) #challenge {
+  right:calc(var(--guide-right) + var(--guide-size) + 14px); bottom:var(--guide-bottom);
+  width:clamp(190px,28vw,460px)
+}
+body:is(.inspecting,.stills) .layout .panel {
+  top:auto; bottom:calc(var(--guide-bottom) + 56px); transform:none;
+  max-height:calc(100% - var(--bar) - var(--guide-bottom) - 68px);
+}
+#modes.entering .guideActions {visibility:hidden}
+#modes {padding-right:max(4vw,env(safe-area-inset-right) + 8px); padding-bottom:max(2dvh,env(safe-area-inset-bottom) + 5px)}
+#modes #goRace {white-space:nowrap}
+#race .sheet .guideActions {grid-column:1/-1; width:100%}
+@media (orientation:landscape) and (max-height:500px) {
+  #race:not(.cruise,.sliding) .sheet :is(#back,.guideActions) {grid-column:auto}
+  #race .sheet .guideActions button {min-height:36px}
+}
+@media (orientation:landscape) and (max-height:360px) {
+  #race .sheet {padding-block:8px; gap:5px 10px}
+  #race .sheet #stats {line-height:1.35}
+}
+#race #hud .guideActions {
+  right:0; bottom:calc(1.85 * var(--u) + 18px);
+  min-height:44px;
+}
+@media (orientation:portrait) {
+  #race #hud .guideActions {bottom:calc(1.85 * clamp(50px,13vw,96px) + 18px)}
+}
+@media (orientation:landscape) and (any-pointer:coarse) {
+  #race #hud .guideActions {bottom:calc(var(--row) + var(--aux) + 16px)}
+}
+@media (max-width:1440px), (max-height:540px) {
+  .layout,#race {--guide-size:116px}
+  .guideActions {gap:6px}
+  .layout .guideActions button,#tuning .setupActions .guideActions button,#race #hud .guideActions button {
+    flex-direction:column; gap:3px; padding:4px; font-size:12px
+  }
+  #race .sheet .guideActions button {font-size:13px}
+  #modes #tuneCar {white-space:nowrap}
+  #modes #goRace {width:27vw}
+  .guideActions svg {width:20px; height:20px}
+}
+@media (max-width:680px) and (orientation:portrait) {
+  .layout {--guide-bottom:max(2dvh, env(safe-area-inset-bottom) + 5px)}
+  body .layout:has(> .guideActions) #challenge {width:min(51%,calc(100% - var(--guide-size) - 21vw - 30px)); right:calc(var(--guide-right) + var(--guide-size) + 8px)}
+  body .layout #challenge.cosmic:not(:disabled,[aria-disabled=true]) {font-size:clamp(12px,calc(7vw - 13px),23px)}
+  #stage .stage-caption #view-next {width:20vw; white-space:normal; padding:4px; line-height:1.3; bottom:calc(var(--guide-bottom) + max(12px,4vh - 14px)); font-size:clamp(9px,2.6vw,12px)}
+  body .layout #quick {bottom:calc(var(--guide-bottom) + max(51px,8vh) + 9px)}
+  body:is(.inspecting,.stills) .layout .panel {max-height:49dvh}
+  #modes {overflow-y:auto; gap:6px}
+  #modes .modeFoot {display:grid; grid-template-columns:1fr 1.45fr auto; gap:6px 7px}
+  #modes .modeFoot > span {
+    grid-column:1/-1; display:flex; align-items:center; justify-content:space-between;
+    padding:.35em .85em; font-size:clamp(12px,3.3vw,17px)
+  }
+  #modes #rule {max-width:none; font-size:.85em}
+  #modes #tuneCar {width:100%; padding-inline:.4em; min-height:44px}
+  #modes #goRace {width:100%; font-size:3.7vw; min-height:44px}
+  #tuning .setupActions {gap:6px}
+  #tuning .setupActions > button {white-space:nowrap; font-size:13px; padding-inline:4px}
+  #race #hud .guideActions {width:min(116px,35vw)}
+  #race #hud .guideActions button {padding-inline:1px; font-size:11px}
+}
+@media (orientation:landscape) and (max-width:960px) {
+  #modes #goRace {width:25vw; font-size:min(2.7vw,5vh)}
+  #modes .modeFoot > svg {display:none}
+  #stage .stage-caption #view-next {position:absolute; left:34vw; top:auto; bottom:var(--guide-bottom); font-size:10px; padding:6px 3px}
+  #modes .modeFoot > span {padding-inline:.6em}
+  #modes #tuneCar {padding-inline:.5em; white-space:nowrap}
+}
+@media (orientation:landscape) and (max-height:600px) {
+  body .layout {min-height:0}
+  body .layout #quick {top:min(51%,calc(68dvh - var(--guide-bottom) - max(46px,13vh) - 8px))}
+}
+@media (orientation:landscape) and (max-width:760px) {
+  #stage .stage-caption #view-next {position:absolute; top:auto; bottom:var(--guide-bottom); left:34%; font-size:9px; padding:6px 2px; max-width:12vw; white-space:normal}
+  body .layout:has(> .guideActions) #challenge {width:27vw}
+  body .layout #challenge.cosmic:not(:disabled,[aria-disabled=true]) {font-size:2.35vw}
+}
+@media (orientation:landscape) and (any-pointer:coarse) and (max-height:370px) {
+  #race #hud .guideActions {bottom:calc(var(--row) + var(--aux) + 10px)}
+}
+@media (hover:hover) {
+  .guideActions button:hover,#drivingGuide #closeGuide:hover {filter:brightness(1.3)}
+}
+
+@media (max-width:360px) and (orientation:portrait) {
+  .layout,#race {--guide-size:106px}
+  .layout .guideActions button,#tuning .setupActions .guideActions button {font-size:11px; padding-inline:1px}
+  body .layout #challenge svg {display:none}
+  #modes #tuneCar {font-size:12px; padding-inline:2px}
+}
+@media (orientation:portrait) and (min-width:681px) and (max-width:960px) {
+  #stage .stage-caption #view-next {position:absolute; top:auto; bottom:calc(var(--guide-bottom) + 9vh); left:var(--pad)}
+}
+@media (min-width:961px) {
+  #stage .stage-caption #view-next {translate:-4vw}
+}
+body:has(#drivingGuide[open]) {overflow:hidden}
+#drivingGuide {
+  --ice:#63ffdc;
+  position:fixed; margin:auto; padding:0;
+  inset:max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right))
+    max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));
+  width:min(570px,100% - 24px); max-width:calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  border:1px solid #60e4d9a6; border-radius:16px; overflow:hidden;
+  color:#f0fbff; background:radial-gradient(ellipse at 10% 0%,#16505966,transparent 60%),#071526;
+  box-shadow:0 16px 70px #0009,inset 0 1px #aefff629;
+  font:550 15px/1.55 system-ui,sans-serif;
+}
+#drivingGuide[open] {display:flex; flex-direction:column}
+#modes .modeFoot .guideActions svg {
+  width:20px; height:20px; max-height:none; padding:0; border:0; background:none
+}
+#drivingGuide:has(.trackScroll:not([hidden])) {width:940px}
+.trackScroll {
+  padding:0 22px 20px; overflow:auto; overscroll-behavior:contain;
+  scrollbar-color:#45858f #071526; scrollbar-width:thin;
+}
+#drivingGuide .trackScroll:focus-visible {outline:1px solid #618492; border-radius:8px}
+.trackCards {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px;
+  margin:15px 0;
+}
+.trackCards article {
+  --accent:#6affe3; border:1px solid #355461; border-bottom:3px solid var(--accent);
+  background:#0d2437; border-radius:10px; overflow:hidden;
+}
+.trackCards article:nth-child(2) {--accent:#ffa5ff}
+.trackCards article:nth-child(3) {--accent:#ffb468}
+.trackCards img {display:block; width:100%; height:auto; aspect-ratio:8/5}
+.trackCards h3 {
+  display:flex; justify-content:space-between; align-items:center;
+  font-size:18px; margin:11px 14px 5px; color:var(--accent);
+}
+.trackCards small {font:italic 900 16px system-ui}
+#drivingGuide .trackCards p {color:#e2f4fe; margin:0 14px 15px; line-height:1.65}
+@media (max-width:800px) {
+  .trackScroll {padding:0 14px 14px}
+  .trackCards {gap:9px; margin:10px 0}
+  .trackCards h3 {font-size:16px; margin:8px 10px 4px}
+  #drivingGuide .trackCards p {margin:0 10px 10px}
+}
+@media (max-width:680px) {
+  .trackCards {grid-template-columns:1fr}
+  #drivingGuide .trackScroll p {font-size:14px}
+}
+@media (min-width:480px) and (max-width:680px) {
+  .trackCards article {display:grid; grid-template-columns:42% 1fr; align-content:center}
+  .trackCards img {grid-row:span 2; align-self:center}
+}
+#drivingGuide::backdrop {background:#010b19bf; backdrop-filter:blur(5px)}
+#drivingGuide button {
+  display:flex; align-items:center; justify-content:center; gap:8px;
+  background:none; color:#b1ccdc; border:none; border-radius:7px;
+  font:750 16px/1 system-ui,sans-serif; min-height:44px; touch-action:manipulation;
+}
+#drivingGuide :focus-visible {outline:2px solid white; outline-offset:-3px}
+.guideHead {display:flex; align-items:center; padding:12px 14px 9px 23px; justify-content:space-between}
+.guideHead h2 {font-size:23px; margin:0; letter-spacing:.04em}
+.guideHead small {font:italic 900 12px Arial; color:var(--ice); letter-spacing:.09em}
+#drivingGuide #closeGuide {width:44px; font:32px/1 Arial; color:white}
+#drivingGuide [role=tablist] {
+  display:flex; gap:4px; background:#030f1d; margin:0 20px 10px; padding:4px;
+  border:1px solid #325164; border-radius:10px;
+}
+#drivingGuide [role=tab] {
+  /* Foreground, icon and fill must swap on the same paint. */
+  flex:1; transition:none; filter:none;
+  color:#ebf8ff; background:#183953; border:1px solid #48718a;
+}
+@media (hover:hover) {
+  #drivingGuide [aria-selected=false]:hover {background:#23506b; border-color:#99f5ee}
+}
+#drivingGuide [role=tab][aria-selected=true] {
+  color:#031923; background:linear-gradient(115deg,#a5ffea,#42f3cd);
+  border-color:#92ffe8; outline-color:#103c46;
+}
+.guideScroll {
+  display:grid; grid-template-columns:minmax(0,1fr); grid-auto-rows:max-content; align-content:start;
+  padding:4px 22px 18px; overflow:auto; overscroll-behavior:contain; overflow-anchor:none;
+  scrollbar-color:#45858f #071526; scrollbar-width:thin;
+}
+/* The taller panel sets the size so a different line wrap never shifts the tabs. */
+#drivingGuide [role=tabpanel] {grid-area:2/1}
+#drivingGuide [role=tabpanel][inert] {visibility:hidden}
+.guideStart,#drivingGuide p {color:#b4cedd; font-size:14px; margin:0}
+.guideStart strong {display:block; font-size:15px; color:var(--ice); margin-bottom:4px}
+#drivingGuide dl {
+  display:grid; grid-template-columns:max-content 1fr; align-items:stretch;
+  margin:14px 0 10px; border-top:1px solid #355361;
+}
+#drivingGuide :is(dt,dd) {margin:0; padding:9px 0; border-bottom:1px solid #5c8d9b38; line-height:1.85}
+#drivingGuide dt {padding-right:22px; color:#aeccd8; font-weight:700}
+#drivingGuide kbd {
+  display:inline-block; text-align:center; min-width:30px; padding:0 7px;
+  font:750 14px/24px system-ui,sans-serif; border:1px solid #67c9c3; border-bottom-width:3px;
+  border-radius:6px; color:#bcfff2; background:#123540; white-space:nowrap;
+}
+@media (max-width:520px), (max-height:570px) {
+  #drivingGuide {font-size:14px}
+  .guideHead {padding:4px 6px 3px 15px}
+  .guideHead h2 {font-size:19px}
+  .guideHead small {font-size:10px}
+  #drivingGuide [role=tablist] {margin:0 12px 6px}
+  .guideScroll {padding:4px 14px 16px}
+  #drivingGuide dt {padding-right:10px}
+  #drivingGuide kbd {font-size:13px; min-width:24px; padding:0 5px}
+  .guideStart,#drivingGuide p {font-size:13px}
+  .guideStart strong {font-size:14px}
+}

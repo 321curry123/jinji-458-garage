@@ -1,0 +1,194 @@
+// Compare official cumulative progress, never the lap-local station or the map.
+export function createPassDetector() {
+  const cars = new Map()
+  let lastRank, next = 0, blocked = 0, chain
+
+  function interrupt() {
+    lastRank = chain = undefined
+    for (const state of cars.values()) state.pass = null
+  }
+
+  function contact(time) {
+    interrupt()
+    blocked = time + 1
+  }
+
+  function update(time, order) {
+    const player = order.find(row => row.id === 'player')
+    if (!player || player.finished) {
+      interrupt()
+      return
+    }
+    const rank = player.position
+    if (chain && (rank > lastRank || time > chain.until)) chain = undefined
+    let loss, gained = 0, from = rank
+    for (const car of order) {
+      if (car === player) continue
+      if (car.finished) {
+        cars.delete(car.id)
+        continue
+      }
+      const gap = car.progress - player.progress
+      let state = cars.get(car.id)
+      if (!state) {
+        state = {side:0, pass:null, next:0}
+        cars.set(car.id, state)
+      }
+      // +1 means the rival is ahead. Arm at a full car length even during
+      // launch protection. Consume each crossing once, including suppressed ones.
+      const side = gap === 0 ? (car.position < rank ? 1 : -1) : Math.sign(gap)
+      if (state.side && state.side !== side) {
+        state.side = 0
+        const changed = lastRank !== undefined && (rank - lastRank) * side > 0
+        if (changed && time >= 4 && time >= blocked && player.vel > 0 &&
+            (side < 0 || (time >= next && time >= state.next))) {
+          state.pass = {side, from:lastRank, clearSince:null}
+        }
+      }
+      if (Math.abs(gap) >= 5) state.side = side
+      const pass = state.pass
+      if (!pass) continue
+      if (side !== pass.side || (rank - pass.from) * side <= 0 || (side > 0 && time < next)) {
+        state.pass = null
+        continue
+      }
+      if (Math.abs(gap) < 5) {
+        pass.clearSince = null
+        continue
+      }
+      pass.clearSince ??= time
+      if (time < pass.clearSince + .35) continue
+      state.pass = null
+      if (side < 0) {
+        from = Math.max(from, pass.from)
+        gained++
+      } else {
+        loss = car
+        state.next = time + 30
+        next = time + 10
+      }
+    }
+    lastRank = rank
+    if (gained) {
+      // Only credit confirmed cars. A second car may still be alongside even
+      // though the instantaneous HUD already shows first place.
+      const start = Math.max(chain?.from ?? rank, from)
+      const count = Math.min(start - rank, (chain?.count ?? 0) + gained)
+      chain = {from:start, count, until:time + 3}
+      return {kind:'gain', from:start, rank:start-count, count}
+    }
+    if (loss) return {kind:'loss', id:loss.id, name:loss.name, right:loss.x > player.x}
+  }
+  return {update, contact, interrupt}
+}
+
+const lines = {ai1:'先走啦！', ai2:'跟得上吗？', ai3:'下个弯见！'}
+const preference = 'jinji.race.reactions'
+const volumeKey = 'jinji.race.passVolume'
+
+// Place one speech bubble in the HUD safe area, on the passing car's side.
+// Search outward from the preferred slot when a bend or gate sign is visible.
+function place(cue, right) {
+  const hud = cue.parentElement
+  const box = hud.getBoundingClientRect()
+  const w = cue.offsetWidth, h = cue.offsetHeight
+  const obstacles = [...hud.querySelectorAll('.clock,.tools,#pb,#track,#paceNote,#routeCall,#notice,#earn,.guideActions,#shifts')]
+    .map(el => el.getBoundingClientRect()).filter(r => r.width && r.height)
+  const fits = (x,y) => obstacles.every(r =>
+    x+w+5 <= r.left || x-5 >= r.right || y+h+9 <= r.top || y-5 >= r.bottom)
+  const portrait = box.height > box.width
+  const center = box.left + box.width / 2
+  for (const row of (portrait ? [.30,.36,.23,.12] : [.245,.19,.30,.13,.05])) {
+    const y = Math.max(box.top, box.top + box.height*row - h/2)
+    for (const sign of (right ? [1,-1] : [-1,1])) {
+      for (const offset of [.24,.31,.19,.38,.45]) {
+        const x = Math.max(box.left,Math.min(box.right-w,center + sign*box.width*offset - w/2))
+        if (!fits(x,y)) continue
+        cue.style.left = Math.round(x-box.left)+'px'
+        cue.style.top = Math.round(y-box.top)+'px'
+        cue.dataset.side = sign > 0 ? 'right' : 'left'
+        return
+      }
+    }
+  }
+  cue.hidden = true
+}
+
+export function bindReactions(cue, toggle, liveries, volume, play) {
+  // The garage may already be open with the previous HTML when race.js loads.
+  if (!volume) return {reset(){}, interrupt(){}, contact(){}, update(){}}
+  let detector, until, enabled = true, level = 2, right, layout
+  try {
+    enabled = localStorage.getItem(preference) !== '0'
+    const stored = localStorage.getItem(volumeKey)
+    if (['0','1','2'].includes(stored)) level = Number(stored)
+  } catch {}
+  function label() {
+    toggle.setAttribute('aria-pressed', String(enabled))
+    toggle.textContent = '对手调侃　' + (enabled ? '开' : '关')
+    volume.textContent = '超车音效　' + ['关','轻柔','标准'][level]
+  }
+  label()
+  toggle.onclick = () => {
+    enabled = !enabled
+    label()
+    try { localStorage.setItem(preference, enabled ? '1' : '0') } catch {}
+  }
+  volume.onclick = () => {
+    level = (level + 2) % 3
+    label()
+    try { localStorage.setItem(volumeKey, String(level)) } catch {}
+  }
+  const hud = cue.parentElement
+  const signs = ['routeCall','paceNote','notice','earn'].map(id => cue.ownerDocument.getElementById(id))
+  return {
+    reset(active) {
+      detector = active ? createPassDetector() : null
+      toggle.hidden = volume.hidden = !active
+      cue.hidden = true
+    },
+    interrupt() {
+      detector?.interrupt()
+      cue.hidden = true
+    },
+    contact(time) {
+      if (!detector) return
+      detector.contact(time)
+      if (!cue.hidden) cue.hidden = true
+    },
+    update(time, order) {
+      if (!detector) return
+      const event = detector.update(time, order)
+      if (event && (enabled || event.kind === 'gain')) {
+        const gain = event.kind === 'gain'
+        const lead = event.rank === 1
+        right = gain ? false : event.right
+        cue.dataset.kind = event.kind
+        cue.dataset.rival = event.id || ''
+        cue.dataset.lead = String(lead)
+        cue.style.setProperty('--paint',gain ? (lead ? '#ffdc68' : liveries.player) : liveries[event.id])
+        cue.querySelector('b').textContent = gain
+          ? 'P'+event.from+' → P'+event.rank
+          : '#' + event.name.split(' ').at(-1)
+        const combo = event.count > 1 ? '连超 '+event.count : ''
+        cue.querySelector('span').textContent = gain
+          ? (lead ? (combo ? combo+' · 领跑！' : '夺回领先！') : combo || '漂亮超车！')
+          : lines[event.id]
+        cue.hidden = false
+        // Alternate animation names so a combo can replace a live cue without reflow.
+        cue.classList.toggle('odd')
+        until = time + 1.45
+        layout = null
+        if (level) play(event.kind, lead, level === 1 ? .35 : 1)
+      }
+      if (cue.hidden) return
+      if (time >= until) { cue.hidden = true; return }
+      const key = [hud.ownerDocument.defaultView.innerWidth,hud.ownerDocument.defaultView.innerHeight,
+        ...signs.map(el => el.hidden ? 0 : el.textContent.length)].join('/')
+      if (layout !== key) {
+        layout = key
+        place(cue, right)
+      }
+    }
+  }
+}

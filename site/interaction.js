@@ -61,7 +61,7 @@
   let opener
   document.addEventListener('click', event => {
     const button = event.target.closest('button')
-    if (!button || button.matches(':disabled,[data-btn],[aria-disabled=true]')) return
+    if (!button || button.matches(':disabled,[data-btn],[aria-disabled=true],[role=tab]')) return
     release(button)
     if (button.id === 'parts' || button.id === 'info') {
       opener = button

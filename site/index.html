@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23051828'/%3E%3Cpath d='M3 24 8 8h6l5 9 3-9h7l-5 16h-6l-6-9-3 9Z' fill='%2354ffdc'/%3E%3C/svg%3E">
 <link rel="preload" href="cover30.webp" as="image" fetchpriority="high">
-<link rel="preload" href="garage31.js?v=50" as="script">
+<link rel="preload" href="garage31.js?v=57" as="script">
 <link rel="preload" href="italia30.glb" as="fetch" crossorigin>
 <link rel="preload" href="rosso/cabin.glb" as="fetch" crossorigin>
 <link rel="preload" href="rosso/lake.webp" as="image">
@@ -190,7 +190,10 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 .stage-tools #zoom-in::after{transform:rotate(90deg)}
 </style><link rel="stylesheet" href="race.css?v=43"><link rel="stylesheet" href="lobby.css?v=49"><link rel="stylesheet" href="tuning.css?v=41">
 <link rel="stylesheet" href="interaction.css?v=43">
-<link rel="stylesheet" href="circuit.css?v=44">
+<link rel="stylesheet" href="circuit.css?v=52">
+<link rel="stylesheet" href="driving-guide.css?v=55">
+<link rel="stylesheet" href="rival-reactions.css?v=57">
+<script type="module" src="driving-guide.mjs?v=55"></script>
 <script type="module" src="tuning.js?v=44"></script><link rel="stylesheet" href="rosso/style.css?v=49">
 </head>
 <body>
@@ -267,7 +270,8 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
  <div class="modeTop"><button id="cancelModes" aria-label="返回大厅">❮</button><strong>选择模式　<em>SELECT MODE</em></strong><div id="driverPick" role="group" aria-label="参赛车型"><button data-driver="0" aria-pressed="true">458 Italia</button><button data-driver="2" aria-pressed="false">Huracán</button><button data-driver="4" aria-pressed="false">RX-7 FD</button></div></div>
  <div class="cards">
  <button data-mode="free" aria-pressed="false"><i></i><span><svg viewBox="0 0 56 56"><path d="M4 51Q15 16 50 5Q27 18 21 51ZM45 5Q32 21 29 51H48Q35 26 45 5"/></svg><b>自由驾驶<em>FREE DRIVE</em></b></span></button>
- <button data-mode="time" aria-pressed="true"><i></i><span><svg viewBox="0 0 56 56"><circle cx="27" cy="32" r="19" stroke="currentColor" fill="none" stroke-width="5"/><path d="M18 1h18v6H18zm6 5h6v7h-6zm16 9 6-6 5 5-7 6zM26 36l-3-4 15-12-8 15z"/></svg><b>计时挑战<em>TIME ATTACK</em></b></span></button>
+ <button data-mode="time" aria-pressed="false"><i></i><span><svg viewBox="0 0 56 56"><circle cx="27" cy="32" r="19" stroke="currentColor" fill="none" stroke-width="5"/><path d="M18 1h18v6H18zm6 5h6v7h-6zm16 9 6-6 5 5-7 6zM26 36l-3-4 15-12-8 15z"/></svg><b>计时挑战<em>TIME ATTACK</em></b></span></button>
+ <button data-mode="race" aria-pressed="true" aria-controls="pacePick" title="再次点击四车竞速可切换到单人计时"><i aria-hidden="true"></i>四车竞速 <em>VS 3 AI</em><b class="raceSwitch" aria-hidden="true"></b></button>
  <button data-mode="drift" aria-pressed="false"><i></i><span><svg viewBox="0 0 56 56"><path d="M8 17l6-11h28l6 11 3 3v12h-7v-4H12v4H5V20zM14 16h28l-4-7H18zm-4 4v4h9v-3zm36 0-9 1v3h9z" fill-rule="evenodd"/><path d="M14 34C32 43 2 43 5 54M40 34C58 43 28 43 31 54" stroke="currentColor" stroke-width="4" fill="none"/></svg><b>漂移挑战<em>DRIFT</em></b></span></button>
  </div>
  <div id="raceOptions">
@@ -275,10 +279,16 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
    <button data-route="lake" aria-pressed="true">金鸡湖 <small>8.0 km</small></button>
    <button data-route="port" aria-pressed="false">星港码头 <small>4.2 km</small></button>
   </div>
-  <div id="lapPick" role="group" aria-label="计时赛圈数">
+  <div id="lapPick" role="group" aria-label="比赛圈数">
    <button id="lapDown" aria-label="减少一圈">−</button>
    <output id="lapCount" aria-live="polite">3 圈</output>
    <button id="lapUp" aria-label="增加一圈">+</button>
+  </div>
+  <div id="pacePick" role="group" aria-label="对手水平">
+   <span>对手</span>
+   <button data-pace="casual" aria-pressed="false">休闲</button>
+   <button data-pace="standard" aria-pressed="true">标准</button>
+   <button data-pace="expert" aria-pressed="false">高手</button>
   </div>
   <span id="routeTip"></span>
  </div>
@@ -312,13 +322,32 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 </main>
 <div id="race" hidden role="dialog" aria-modal="true" aria-label="金鸡湖计时挑战">
  <div id="hud">
+ <div id="impactCue" role="status" hidden><b></b></div>
  <canvas id="track" width="320" height="210"></canvas>
  <div id="paceNote" hidden><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 29V20Q6 10 16 10H26M19 3L26 10L19 17" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/></svg><span><b id="arcRange"></b><small id="arcSpeed"></small></span></div>
  <div id="earn" hidden role="status"></div>
  <div id="routeCall" hidden><span id="eventArrow"></span><span id="eventLabel"></span><b id="eventRange"></b></div>
  <div class="clock"><small id="kind"></small><div class="points"><b id="lap"></b><span id="split"></span></div><span id="lapLive" hidden></span><div class="bar"><div id="chain"></div></div><span id="angle"></span></div>
  <div class="tools"><button id="pov" aria-label="切换视角" title="切换视角 C"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2 6h5l2-3h6l2 3h5v15H2Zm10 2a5.5 5.5 0 1 0 .01 11A5.5 5.5 0 0 0 12 8m0 2a3.5 3.5 0 1 1-.01 7A3.5 3.5 0 0 1 12 10" fill-rule="evenodd"/></svg></button><button id="mute" aria-label="音效">♫</button><button id="hold" aria-label="暂停">Ⅱ</button></div>
- <div id="remain"></div><div id="pb"></div><div id="notice"></div>
+ <div id="remain"></div>
+ <div id="pb"><span id="rankText"></span></div>
+  <div id="passCue" hidden>
+   <svg viewBox="0 0 40 40" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    <path fill="#07172b" d="M3 18Q3 3 20 3T37 18V29L28 37H12L3 29Z"/>
+    <path fill="currentColor" d="M3 15Q6 3 20 3T37 15Q20 9 3 15Z"/>
+    <path d="M1 20V25M39 20V25"/>
+    <g class="wink"><path d="M12 19V22M26 18L30 21H25M15 29Q22 32 26 26"/></g>
+    <g class="brow"><path d="M9 18L16 19M24 16L30 14M13 22V23M27 20V22M16 29L24 27"/></g>
+    <g class="grin"><path d="M9 22Q13 15 17 22M23 22Q27 15 31 22M13 27H27Q20 38 13 27Z"/></g>
+   </svg>
+   <svg class="up" viewBox="0 0 48 48" aria-hidden="true" fill="currentColor">
+    <path d="M5 22 24 6l19 16v9L24 16 5 31Z"/>
+    <path d="M8 34 24 21l16 13v8L24 30 8 42Z" opacity=".75"/>
+    <path class="crown" d="M8 14 5 1l11 6L24 0l8 7 11-6-3 13Z"/>
+   </svg>
+   <b></b><span></span>
+  </div>
+ <div id="notice"></div>
  <div id="cockpit" hidden aria-hidden="true"><div id="wheel"></div></div>
  <button id="nitro" hidden data-btn="boost" aria-label="氮气加速，漂移回正或通过氮气门补充" title="氮气 · Shift　漂移回正或穿门补充"><span>N₂O</span><span id="charge"></span><kbd>Shift</kbd></button>
  <div id="shifts" hidden><button aria-label="降挡" id="shiftDown" title="降挡 Q">−</button><button aria-label="升挡" id="shiftUp" title="升挡 E">+</button></div>
@@ -334,13 +363,89 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 <div id="summary37"></div>
 <div id="runSummary"></div>
 <div id="lapsResult" aria-label="单圈用时" hidden></div>
+<ol id="raceResult" aria-label="四车竞速排名" hidden></ol>
 <div class="finishActions"><button id="lobby37"><svg viewBox="0 0 24 24"><path d="M1 11 12 1l11 10h-3v11h-6v-7h-4v7H4V11z"/></svg>返回大厅</button><button id="again37">⟳　再来一次</button></div>
-</div></section><div class="sheet"><small>01　 /　 JINJI LAKE　 +　 458 ITALIA</small><strong id="rt"></strong><div id="stats"></div><button id="resume">继续驾驶</button><button id="guide" hidden></button><button id="practice" hidden>练习 S 弯</button><button id="retry">重新挑战</button><button id="back">返回车库</button></div></div>
+</div></section><div class="sheet"><small>01　 /　 JINJI LAKE　 +　 458 ITALIA</small><strong id="rt"></strong><div id="stats"></div><button id="resume">继续驾驶</button><button id="passToggle" hidden>对手调侃</button><button id="passVolume" hidden>超车音效</button><button id="guide" hidden></button><button id="practice" hidden>练习 S 弯</button><button id="retry">重新挑战</button><button id="back">返回车库</button></div></div>
 </div>
 <footer>车模 <a href="https://sketchfab.com/3d-models/2013-ferrari-458-italia-168d1668d7084df982258a1fd01b5034">OUTPISTON · 2013 Ferrari 458 Italia</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a> · 网页调整了方向、尺寸与材质。面板、底架、制动、悬架与动力总成为风格化示意。金鸡湖环景根据洲际酒店实拍与周边地标艺术还原。维多利亚港为手绘环景，白玉兰观景台与周边天际线为艺术重构。<br>声浪 <a href="https://commons.wikimedia.org/wiki/File:Ferrari_458_Italia.ogg">Ferrari 458 Italia · Edvvc / Ed Pond</a> · 2010 古德伍德速度节起步实录 · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> · 已转码、调节音量并加入淡入淡出。<br><a href="https://sketchfab.com/models/8f8ef613e39746668b4f0268a3176dde">SF90 Spider 预览 / Ddiaz Design</a> · 车模改编 · <a href="https://sketchfab.com/models/2c80c667232544649328cf3589921bcd">SF90 XX Stradale / Ddiaz Design</a>（敞篷改装） · <a href="https://sketchfab.com/models/2071701c66d044f988ea610838fd690a">YEEZY HURACAN / Hammad</a> · <a href="https://sketchfab.com/models/285af8e962924feca3d1dc61550aa716">Lamborghini Urus / jakob.kush367</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 调整尺寸、车漆和材质。<br>声浪素材 · <a href="https://commons.wikimedia.org/wiki/File:Ferrari_SF90_-_engine_and_exhaust_sound_%28YouTube_hxXRbb6VFZw%29.opus">SF90 / Hungarian Supercar Spotters</a> · <a href="https://commons.wikimedia.org/wiki/File:Lamborghini_Urus_-_engine_and_exhaust_sound_%28YouTube_VohRqzrnZ2U%29.opus">URUS / Hungarian Supercar Spotters</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、均衡及混入合成胎噪。458 漂移混音沿用 CC BY-SA 3.0。车门、内饰和灯光为风格化改编。<br>Huracán EVO Spyder · <a href="https://freesound.org/people/JaimeLopes/sounds/564375/">Lamborghini Sounds / JaimeLopes</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 启动与行驶实录剪辑、均衡及音量调整，漂移版本混入合成胎噪。<br>RX-7 FD · <a href="https://sketchfab.com/3d-models/mazda-rx-7-9b06522c4bf84ee0908f4482ee4a506e">Mazda RX 7 / hidan1199</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 车漆、座舱和车门改编。<a href="https://commons.wikimedia.org/wiki/File:Mazda_RX-7_-_engine_and_exhaust_sound_(YouTube_4z0y1H2REvE).opus">RX-7 声浪 / Taz Ringer</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、调音及胎噪混音。</footer>
 
 
-<script src="lobby.js?v=49"></script><script defer src="garage31.js?v=50"></script>
-<script defer src="interaction.js?v=49"></script>
+<div class="guideActions" role="group" aria-label="游戏帮助" hidden>
+ <button class="openGuide" type="button" aria-haspopup="dialog" aria-controls="drivingGuide">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8.8 9a3.3 3.3 0 1 1 5.1 2.7c-1.4.8-1.9 1.2-1.9 2.3M12 17.3v.1"/></svg>
+  操作指南
+ </button>
+ <button class="openTrackGuide" type="button" aria-haspopup="dialog" aria-controls="drivingGuide">
+  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21V8l5-5h8l5 5v13M1 21h4m14 0h4M7 11l5-4 5 4M7 17l5-4 5 4"/></svg>
+  赛道说明
+ </button>
+</div>
+<dialog id="drivingGuide" aria-labelledby="drivingGuideTitle">
+ <div class="guideHead">
+  <h2 id="drivingGuideTitle">操作指南 <small>DRIVE GUIDE</small></h2>
+  <h2 id="trackGuideTitle" hidden>赛道说明 <small>TRACK GUIDE</small></h2>
+  <button type="button" aria-label="关闭操作指南" id="closeGuide">×</button>
+ </div>
+ <div role="tablist" aria-label="操作设备">
+  <button type="button" role="tab" id="mobileTab" aria-controls="mobileHelp">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="2" width="13" height="20" rx="2.5"/><path d="M11 18.5h2"/></svg>手机
+  </button>
+  <button type="button" role="tab" id="desktopTab" aria-controls="desktopHelp">
+   <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>电脑
+  </button>
+ </div>
+ <div class="guideScroll">
+  <div class="guideStart">
+   <strong>开始驾驶　›　选车和模式　›　进入赛道</strong>
+   默认四车竞速，在「对手」中选休闲、标准或高手。再点「四车竞速」切到单人计时，也可选自由驾驶或漂移挑战。
+  </div>
+  <div role="tabpanel" id="mobileHelp" aria-labelledby="mobileTab" tabindex="0">
+   <dl>
+    <dt>转向</dt><dd><kbd>❮</kbd> <kbd>❯</kbd> 左手按住，左右滑动换向</dd>
+    <dt>加减速</dt><dd><kbd>刹车</kbd> <kbd>油门</kbd> 右手按住踏板，滑动切换</dd>
+    <dt>漂移</dt><dd><kbd>手刹</kbd> 转向时按住滑胎图标，松开后回正</dd>
+    <dt>氮气</dt><dd><kbd>N₂O</kbd> 按住喷射，漂移回正或穿门补充</dd>
+    <dt>手动换挡</dt><dd><kbd>−</kbd> 降挡　<kbd>+</kbd> 升挡</dd>
+    <dt>切视角</dt><dd><kbd>相机</kbd> 切换跟车、远景、第一人称</dd>
+    <dt>暂停重开</dt><dd><kbd>Ⅱ</kbd> 暂停后选「重新挑战」或「回到起点」</dd>
+   </dl>
+  </div>
+  <div role="tabpanel" id="desktopHelp" aria-labelledby="desktopTab" tabindex="0">
+   <dl>
+    <dt>转向</dt><dd><kbd>A</kbd> <kbd>D</kbd> 或 <kbd>←</kbd> <kbd>→</kbd> 左右转向</dd>
+    <dt>加减速</dt><dd><kbd>W</kbd> / <kbd>↑</kbd> 油门　<kbd>S</kbd> / <kbd>↓</kbd> 刹车</dd>
+    <dt>漂移</dt><dd><kbd>空格</kbd> 转向时按住手刹，松开后回正</dd>
+    <dt>氮气</dt><dd><kbd>Shift</kbd> 按住喷射，漂移回正或穿门补充</dd>
+    <dt>手动换挡</dt><dd><kbd>Q</kbd> 降挡　<kbd>E</kbd> 升挡</dd>
+    <dt>切视角</dt><dd><kbd>C</kbd> 切换跟车、远景、第一人称</dd>
+    <dt>暂停重开</dt><dd><kbd>Esc</kbd> 暂停后选「重新挑战」或「回到起点」</dd>
+   </dl>
+  </div>
+  <p>默认自动挡。赛前可在「车辆调校」勾选手动换挡或调整氮气开关，再点「保存设置」。关闭指南后，请重新按下驾驶键。</p>
+ </div>
+ <div class="trackScroll" tabindex="0" role="region" aria-label="赛道设施与通过方法" hidden>
+  <p>开启氮气后才有门。穿门时车速至少 18 km/h，别蹭护栏。连续穿门可多补氮，满罐为止。</p>
+  <div class="trackCards">
+   <article>
+    <img src="guide-nitro.webp" alt="金鸡湖直道上，青色光柱之间悬着 N₂O 标牌" width="864" height="540" decoding="async" fetchpriority="low">
+    <h3>氮气门 <small>+18%</small></h3>
+    <p>从青色 N₂O 门中间穿过。遇到蓝色数字门，达到标示时速再穿过，基础补氮为 28%。</p>
+   </article>
+   <article>
+    <img src="guide-drift.webp" alt="弯道上的紫色 DRIFT 门和发光地标" width="864" height="540" decoding="async" fetchpriority="low">
+    <h3>漂移门 <small>+32%</small></h3>
+    <p>转向时按住手刹，保持至少 12° 的侧滑角穿过紫色 DRIFT 门。直着过门不能补氮。</p>
+   </article>
+   <article>
+    <img src="guide-barrier.webp" alt="橙色路障横在右车道，带白色斜纹和两盏警示灯" width="864" height="540" decoding="async" fetchpriority="low">
+    <h3>障碍物 <small>绕行</small></h3>
+    <p>看见橙色斜纹路障，提前减速，从空侧绕开。撞上会掉速、偏移并中断连穿。漂移挑战没有路障。</p>
+   </article>
+  </div>
+  <p>四车竞速每圈位置固定，其他模式每圈左右对调。计时挑战中，碰撞还会影响评级。</p>
+ </div>
+</dialog>
+<script src="lobby.js?v=52"></script><script defer src="garage31.js?v=57"></script>
+<script defer src="interaction.js?v=55"></script>
 </body>
 </html>

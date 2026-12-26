@@ -2,7 +2,7 @@ import {BodyFeedback, createJets} from './feedback.mjs?v=44'
 import {createBrakeLights} from './brake-lights.mjs?v=49'
 import {cornering} from './handling.mjs?v=43'
 import {createRollingWheels} from './rolling.mjs?v=43'
-import {RaceAudio} from './race-audio.js?v=44'
+import {RaceAudio} from './race-audio.js?v=57'
 import {Drivetrain, isTuned} from './drivetrain.mjs?v=44'
 import {readTune} from './tuning.js?v=44'
 import {course, courseMap} from './course.mjs?v=46'
@@ -10,7 +10,13 @@ import {detailTexture, panorama, pavement} from './shores.mjs?v=48'
 import {loadCanopy, plantAvenue, lampHalo, exposureTravel} from './avenue.mjs?v=45'
 import {districts, districtBuilder, finishStructures} from './landmarks.mjs?v=44'
 import {RaceClock, recordKey, lapCount, formatTime as fmt, formatGap, validTrace} from './session.mjs?v=46'
-import {ChallengeRun, gateLabel, raceGrade, bypass} from './challenges.mjs?v=46'
+import {ChallengeRun, gateLabel, raceGrade, bypass, layout} from './challenges.mjs?v=46'
+import {createRivals} from './rivals.mjs?v=53'
+import {bindReactions} from './rival-reactions.mjs?v=57'
+import {heading} from './traffic.mjs?v=53'
+import {bindControls} from './drive-controls.mjs'
+import {bindGuidePause} from './driving-guide.mjs?v=55'
+import {createOpponents, liveries, resultRows} from './opponents.mjs?v=53'
 import {buildChallenges} from './course-props.mjs?v=46'
 import {buildGuide,guideModes} from './guide.mjs?v=46'
 
@@ -376,17 +382,75 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
    ctx.beginPath();ctx.moveTo(a.x,a.y-11);ctx.lineTo(a.x+9,a.y);ctx.lineTo(a.x,a.y+11);ctx.lineTo(a.x-9,a.y);ctx.closePath()
    ctx.lineWidth=4;ctx.strokeStyle='#10172a';ctx.stroke();ctx.fillStyle='#ffcd64';ctx.fill()
   }
-  const v=project(sample(dist));ctx.translate(v.x,v.y);ctx.rotate(v.h)
+  const v=project(sample(dist))
+  if(rivals){
+   // Fan out the pack when several cars occupy the same map pixel.
+   const used=[v]
+   for(const car of field){
+    if(car.finished)continue
+    const a=project(sample(car.d,0,car.x))
+    const point={x:a.x,y:a.y}
+    for(let i=0;i<24&&used.some(p=>Math.hypot(point.x-p.x,point.y-p.y)<(p===v?21:15));i++){
+     const angle=i*Math.PI/4-a.h,radius=21+Math.floor(i/8)*16
+     point.x=clamp(a.x+Math.cos(angle)*radius,9,ctx.canvas.width-9)
+     point.y=clamp(a.y+Math.sin(angle)*radius,9,ctx.canvas.height-9)
+    }
+    used.push(point)
+    ctx.strokeStyle='#061521';ctx.lineWidth=3;ctx.fillStyle=liveries[car.id]
+    ctx.beginPath();ctx.arc(point.x,point.y,8,0,tau);ctx.fill();ctx.stroke()
+   }
+  }
+  ctx.translate(v.x,v.y);ctx.rotate(v.h)
   ctx.beginPath();ctx.moveTo(0,-15);ctx.lineTo(11,12);ctx.lineTo(0,8);ctx.lineTo(-11,12);ctx.closePath()
   ctx.lineWidth=5;ctx.strokeStyle='#002b36';ctx.stroke();ctx.fillStyle='#45ffe2';ctx.fill();ctx.restore()
  }
  const sound=new RaceAudio(),body=new BodyFeedback()
+ const impactCue=$('impactCue')
+ let cueUntil=0
+ function showImpact(label,side,strength){
+  impactCue.dataset.side=side>0?'right':'left'
+  impactCue.classList.toggle('heavy',strength>=.8)
+  impactCue.firstElementChild.textContent=label
+  impactCue.hidden=false
+  cueUntil=clock+.58
+ }
+ function contact({event}){
+  if(!event)return
+  const {kind,side,strength}=event
+  body.obstruction(strength*.55,side)
+  drive.resetSlide()
+  showImpact(kind,side,strength)
+  if(!muted)sound.hit(strength*.68)
+ }
+ const opponents=createOpponents({world,car,shadow,group,mesh,plane,vec,quad,shader,geo,grain})
+ let rivals=null,field=[],order=[],gridDepth=0
+ const reactions=bindReactions($('passCue'),$('passToggle'),liveries,$('passVolume'),
+  (kind,lead,level)=>{if(!muted)sound.pass(kind,lead,level)})
+ function playerState(){
+  const {lap,completed,finished}=raceClock
+  return {id:'player',dist,x,dx,vel,lap,completed,finished,elapsed,finishTime:finished?elapsed:null}
+ }
+ function refreshOrder(){
+  order=rivals.standings(playerState())
+  field=rivals.snapshot()
+ }
+ function rank(){return order.findIndex(c=>c.id==='player')+1}
+ function lapLabel(){
+  return (rivals?'四车竞速':'计时挑战')+'　 LAP '+raceClock.lap+' / '+laps
+ }
  const jets=createJets({quad,shader,group,chassis:racerc,geo,mesh,world})
  const brakes=createBrakeLights({quad,shader,geo,mesh,chassis:racerc,grain})
  const wheels=createRollingWheels({group,mesh,vec,plane})
  let driverId=0
  let open=false,paused=false,done,dist,x,vel,dx,cp,elapsed,prev,steer,slip,best,flash,until,clock,muted=false
- const held=new Map(),buttons=[...hud.querySelectorAll('[data-btn]')],down=k=>{for(const v of held.values())if(v===k)return true;return false}
+ const help=$('drivingGuide')
+ const driving=bindGuidePause(help,()=>open&&!paused&&!done,
+  ()=>{reactions.interrupt();clear();quiet()},()=>{prev=performance.now();audio()})
+ help.addEventListener('close',()=>{
+  // Blur may have hidden the HUD launcher while the dialog owned focus.
+  if(open&&paused&&!help.open&&!page.contains(document.activeElement))$('resume').focus()
+ })
+ const {input,down,clear}=bindControls(hud,driving)
  let drifting,total,chain,combo,angle,grace,streak,peak,topChain,recordSplits,difference,wall,camSlip
  const count=phone?240:480,indices=[],uvs=[]
  for(let j=0;j<count*2;j++){
@@ -475,25 +539,19 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   }else if(grace>0&&(grace-=dt)<=0)bank()
  }
  let storage
- function input(id,value){if(value)held.set(id,value);else held.delete(id);buttons.forEach(b=>b.classList.toggle('on',down(b.dataset.btn)))}
- function clear(){held.clear();input(-1)}
- buttons.forEach(b=>{
-  b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);input(e.pointerId,b.dataset.btn)}
-  b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>input(e.pointerId)
- })
  const keys={ArrowUp:'gas',KeyW:'gas',ArrowDown:'brake',KeyS:'brake',ArrowLeft:'left',KeyA:'left',KeyD:'right',ArrowRight:'right',Space:'slide',ShiftLeft:'boost',ShiftRight:'boost'}
  function shift(direction){
-  if(open&&!paused&&!done&&clock>=0&&tune.manual)drive.shift(direction,vel)
+  if(driving()&&clock>=0&&tune.manual)drive.shift(direction,vel)
  }
  $('shiftDown').onclick=()=>shift(-1)
  $('shiftUp').onclick=()=>shift(1)
  window.addEventListener('keydown',e=>{
-  if(!open||e.ctrlKey||e.metaKey||e.altKey)return
+  if(!open||help.open||e.ctrlKey||e.metaKey||e.altKey)return
   if((e.code==='KeyE'||e.code==='KeyQ')&&!e.repeat)shift(e.code==='KeyE'?1:-1)
   if(e.code==='KeyC'&&!paused&&!done&&!e.repeat){$('pov').click();return}
   if(e.code==='KeyL'&&guide&&!done&&!e.repeat){toggleGuide();return}
   if(e.code==='Escape'&&!done&&!e.repeat){paused?resume():pause();return}
-  if(keys[e.code]&&!paused&&!done&&(keys[e.code]!=='boost'||tune.nitro)){e.preventDefault();input(e.code,keys[e.code])}
+  if(keys[e.code]&&!e.repeat&&driving()&&(keys[e.code]!=='boost'||tune.nitro)){e.preventDefault();input(e.code,keys[e.code])}
  })
  window.addEventListener('keyup',e=>{if(open)input(e.code)})
  function audio(){if(!muted)sound.start(driverId)}
@@ -513,6 +571,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
  }
  function pause(){
   if(!open||done||paused)return
+  reactions.interrupt()
   $('practice').hidden=!free
   $('guide').hidden=!guide
   $('guide').textContent='辅助线　'+guideModes[guideMode]+'　(L)'
@@ -521,11 +580,13 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
    :route.title+'　'+raceClock.lap+' / '+laps+' 圈　·　检查点 '+cp+' / 3\n总计 '+fmt(elapsed)+'　最快圈 '+fmt(raceClock.bestLap)
   const tip=drifting?(tune.nitro?'侧滑穿紫门补氮 · ':'')+'擦碰会丢失连漂分数'
    :(tune.nitro?'穿青门补氮 · ':'')+'避开橙色路障'+(guideMode?' · 红线减速':'')
-  paused=true;modal('已暂停',info+'\n'+tip)
+  paused=true;modal('已暂停',(rivals?'四车竞速　P'+rank()+' / 4\n':'')+info+'\n'+tip)
  }
  function resume(){paused=false;page.hidden=true;hud.hidden=false;prev=performance.now();audio()}
  function restart(offset=0){
   resetResult()
+  reactions.reset(!!rivals)
+  impactCue.hidden=true
   drive.reset();body.reset();brakes.reset()
   rush=lean=gain=earnedUntil=travelled=0
   $('earn').hidden=$('paceNote').hidden=true
@@ -538,13 +599,20 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   guide?.place(tune,challenges.events)
   $('routeCall').hidden=true
   $('lapLive').hidden=!raceClock
-  $('kind').textContent=free?'自由驾驶　 FREE DRIVE':drifting?'漂移挑战　 DRIFT':'计时挑战　 LAP 1 / '+laps
+  $('kind').textContent=free?'自由驾驶　 FREE DRIVE':drifting?'漂移挑战　 DRIFT':lapLabel()
   dist=offset;x=vel=dx=cp=elapsed=steer=slip=until=0;clock=free?0:-3;done=false;flash='';clear();resume();prev=0
+  if(rivals){
+   rivals.reset()
+   refreshOrder()
+   gridDepth=Math.max(0,...field.map(c=>-c.d))
+   opponents.reset(field)
+  }
  }
  const victory=$('victory'),burst=victory.querySelector('.burst')
  let countFrame,clearBurst
  function resetResult(){
   cancelAnimationFrame(countFrame);clearTimeout(clearBurst);burst.replaceChildren()
+  $('raceResult').hidden=true;$('raceResult').replaceChildren()
   victory.hidden=true;page.classList.remove('finished')
  }
  $('again37').onclick=()=>restart()
@@ -591,8 +659,30 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   clearBurst=setTimeout(()=>burst.replaceChildren(),1850)
  }
 
+ function finishRace(){
+  quiet();clear();hud.hidden=true;page.hidden=false;page.classList.add('finished');victory.hidden=false
+  $('lapsResult').hidden=true
+  victory.querySelector('.finishTitle').firstChild.textContent='四车竞速　P'+rank()+' '
+  const list=$('raceResult')
+  for(const row of resultRows(order,L*laps)){
+   const item=document.createElement('li')
+   item.style.setProperty('--paint',liveries[row.id])
+   item.classList.toggle('you',row.id==='player')
+   const place=document.createElement('b'),label=document.createElement('span'),time=document.createElement('span')
+   place.textContent=row.rank
+   label.textContent=row.name
+   time.textContent=row.time
+   item.append(place,label,time)
+   list.append(item)
+  }
+  list.hidden=false
+  $('again37').focus({preventScroll:true})
+  if(!muted)sound.finish()
+ }
  function finish(){
   done=true
+  reactions.reset(false)
+  if(rivals){refreshOrder();finishRace();return}
   if(drifting){
    bank()
    const pb=total>0&&(best==null||total>best)
@@ -612,7 +702,12 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
  }
  $('hold').onclick=pause;$('resume').onclick=resume;$('retry').onclick=()=>restart()
  $('practice').onclick=()=>{if(free&&paused)restart(route.practice)}
- $('back').onclick=()=>{resetResult();open=false;clear();quiet();root.hidden=true;document.body.classList.remove('driving');document.querySelector('main').inert=false;exit()}
+ $('back').onclick=()=>{
+  resetResult();open=false;clear();quiet();opponents.detach()
+  reactions.reset(false)
+  rivals=null;field=[];order=[]
+  root.hidden=true;document.body.classList.remove('driving');document.querySelector('main').inert=false;exit()
+ }
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});window.addEventListener('blur',pause)
  function size(){
   if(!open)return
@@ -620,7 +715,10 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   camera.aspect=W/H;camera.fov=baseFov=Math.max(49,Math.atan(.67/camera.aspect)*360/Math.PI);camera.updateProjectionMatrix()
   s.setDrawingBufferSize(W,H,Math.min(devicePixelRatio,phone?1.6:2,Math.sqrt(budget/(W*H))))
  }
- new ResizeObserver(size).observe(root)
+ // Resizing clears WebGL's drawing buffer. Keep the last frame behind help
+ // and the pause menu until we can resize and redraw in the same frame.
+ let resizePending=false
+ new ResizeObserver(()=>{resizePending=true}).observe(root)
  function start(mode,rx,id,paint){
   driverId=id;jets.setCar(id,rx||car)
   bull=id===2;mazda=id===4;free=mode==='free';cruise.value=+free
@@ -641,20 +739,23 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   root.querySelector('.sheet small').textContent=route.banner+'　 /　 '+(mazda?'RX-7 FD':bull?'HURACÁN':'458 ITALIA')
   drive=new Drivetrain(id,readTune(id),drifting)
   tune=drive.tune
-  storage=recordKey(id,route.key,laps,isTuned(id,tune))
-  root.setAttribute('aria-label',route.title+(free?'自由驾驶':drifting?'漂移挑战':'计时挑战'))
+  rivals=mode==='race'?createRivals({route,laps,difficulty:menu.dataset.difficulty,eventsForLap:()=>layout(route.key,0,tune.nitro)}):null
+  root.classList.toggle('gridRace',!!rivals)
+  victory.querySelector('.finishTitle').firstChild.textContent=rivals?'四车竞速 ':'恭喜通关！ '
+  storage=rivals?null:recordKey(id,route.key,laps,isTuned(id,tune))
+  root.setAttribute('aria-label',route.title+(free?'自由驾驶':drifting?'漂移挑战':rivals?'四车竞速':'计时挑战'))
   $('shifts').hidden=!tune.manual
   $('nitro').hidden=!tune.nitro
   root.classList.toggle('sliding',drifting)
   recordSplits=[]
-  try{
+  if(storage)try{
    const saved=JSON.parse(localStorage.getItem(storage+'.cp'))
    if(Array.isArray(saved)&&saved.length===laps*route.check.length&&saved.every(Number.isFinite))recordSplits=saved
   }catch{}
   accent.value=drifting?1:0;prepare(drifting);if(!drifting)gates.forEach(g=>g.visible=!free)
   open=true;document.body.classList.add('driving');root.hidden=false;document.querySelector('main').inert=true;root.prepend(s.domElement)
   best=recordTrace=null
-  try{
+  if(storage)try{
    const time=Number(localStorage.getItem(storage))
    if(Number.isFinite(time)&&time>0)best=time
    if(!drifting&&!free&&best){
@@ -669,13 +770,14 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   if(!event)return
   const {e,force,side,miss,amount}=event
   if(force){
+   reactions.contact(clock)
    body.obstruction(force,side)
+   showImpact('撞上路障',side,force)
    vel*=1-.37*force
    dx=dx*.35-side*force*3.8
    e.hitAt=elapsed;e.direction=side
    drive.resetSlide()
    if(!muted)sound.hit(force)
-   flash='撞上路障';until=clock+.85
   }else if(miss){
    if(event.aligned&&e.kind!=='charge'){
     flash=e.kind==='slide'?'漂移角度不足':'未达 '+e.target+' km/h'
@@ -691,7 +793,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   }
  }
  function nextLayout(){
-  challenges.begin(loops)
+  challenges.begin(rivals?0:loops)
   props.place(challenges.events)
   guide?.place(tune,challenges.events)
  }
@@ -702,12 +804,15 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
    return
   }
   dt=Math.min(dt,clock,drifting?90-elapsed:Infinity)
+  // Use the same tick for all four cars, including the player's finish tick.
+  const start=rivals&&dt>0?playerState():null
   const gas=down('gas'),brake=down('brake'),turn=+down('right')-down('left'),curve=sample(dist).k
   drivePhysics(dt,gas,brake,turn,curve)
   body.step(dt,vel,steer*.8+lean*.38,brake,drive.boosting,drive.accel)
   const previousX=x
   x+=dx*dt
   if(Math.abs(x)>6.68){
+   reactions.contact(clock)
    if(drifting){
     if(wall===0){flash=chain>0?'擦碰 · 连漂中断':'擦碰护栏';until=clock+.8}
     wall=.55;chain=streak=grace=slip=angle=0;combo=1
@@ -716,9 +821,18 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
    x=side*6.68;dx=hit.lateral;vel=hit.speed
    challenges.scrape(dt,hit.strength>0)
    if(hit.strength>.025&&!muted)sound.hit(hit.strength)
-   if(!drifting&&hit.strength>.12){flash=hit.strength>.62?'撞击护栏':'擦碰护栏';until=clock+.55}
+   if(hit.strength>.025)showImpact(hit.strength>.62?'撞击护栏':'擦碰护栏',side,hit.strength)
   }
-  const step=vel*dt*(1-.08*Math.abs(steer))/(1-curve*x)
+  let step=vel*dt*(1-.08*Math.abs(steer))/(1-curve*x)
+  if(start){
+   start.motion={d:dist+step,x,dx,vel,steer,slip,angle,carId:driverId}
+   rivals.step(dt,start,hit=>{
+    reactions.contact(clock)
+    ;({x,dx,vel}=hit)
+    step=Math.max(0,hit.d-dist)
+    contact(hit)
+   })
+  }
   const before=Math.round(drive.charge*100)
   if(drive.collect(dt,vel,angle,down('slide'),body.contact>0)>0){
    gain=Math.round(drive.charge*100)-before
@@ -740,17 +854,21 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
    difference=reference==null?null:split-reference
    if(cp===0){
     nextLayout()
-    $('kind').textContent='计时挑战　 LAP '+raceClock.lap+' / '+laps
+    $('kind').textContent=lapLabel()
     flash='第 '+loops+' 圈　'+fmt(raceClock.times.at(-1))
    }else flash='CHECKPOINT  '+cp+'/3'
    until=clock+(cp===0?2.25:1.25)
   }
  }
  function frame(){
-  if(!open||paused||done)return
+  if(!driving())return
   const now=performance.now(),delta=prev?(now-prev)/1000:0;prev=now
   if(delta>2){if(clock<0)return;pause();return}
+  if(resizePending){size();resizePending=false}
   for(let r=delta;r>0&&!done;r-=1/90)update(Math.min(r,1/90))
+  if(clock>=cueUntil)impactCue.hidden=true
+  else if(!impactCue.hidden)impactCue.style.opacity=motion.matches?'1':String(Math.min(1,(cueUntil-clock)/.2))
+  if(rivals&&!done)refreshOrder()
   zoom+=((view===1?1:0)-zoom)*(1-Math.exp(-delta*5))
   camSlip+=((slip-camSlip)*(1-Math.exp(-delta*5.1)))
   const fast=clamp((vel-48)/24,0,1),pace=clamp(vel/90,0,1)
@@ -767,22 +885,27 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   const shutter=exposureTravel(vel,motion.matches)
   travel.value.set(Math.sin(a.h)*shutter,0,-Math.cos(a.h)*shutter)
   streetLight(dist,a.h,x)
-  const pullback=.41*boost+.19*ignition
-  const camPos=view===2?sample(dist+.25,1.12,x-.32):sample(dist-(drifting?5.81:5.45)-vel*.009-zoom*2.65-rush*.36+kick-pullback,(drifting?1.64:1.5)+zoom*1.63,x*.87-camSlip*1.24)
+  // Frame the entire starting grid, then ease into the selected chase view.
+  const intro=rivals&&!motion.matches?clamp(1-clock/2.5,0,1):0
+  const gridView=intro*intro*(3-2*intro)
+  const pullback=.41*boost+.19*ignition+gridView*(7+1.45*gridDepth)
+  const camPos=view===2?sample(dist+.25,1.12,x-.32):sample(dist-(drifting?5.81:5.45)-vel*.009-zoom*2.65-rush*.36+kick-pullback,(drifting?1.64:1.5)+zoom*1.63+gridView*(3.5+gridDepth*.5),x*.87-camSlip*1.24)
   const lead=motion.matches?0:lean*(.42+.52*pace)
-  const aim=view===2?sample(dist+12,.95,x-.32+steer*.85+camSlip*3+lead):sample(dist+8,.6,x*.82+camSlip*2.6+lead)
+  const aim=view===2?sample(dist+12,.95,x-.32+steer*.85+camSlip*3+lead):sample(dist+8-gridView*(6+gridDepth*.5),.6,x*.82+camSlip*2.6+lead)
   if(view===2)$('wheel').style.transform='rotate('+steer*68+'deg)'
   racerc.position.set(a.x,0,a.z)
-  racerc.rotation.y=-a.h-steer*.105*Math.min(1,vel/10)-slip*tune.angle*Math.PI/180
-  const impact=body.side*body.kick, swing=Math.sin(body.time*27)*impact
-  racerc.rotation.y+=impact*.13+swing*.06
+  racerc.rotation.y=-a.h-heading({steer,vel,slip,angle})
+  const impact=motion.matches?0:body.side*body.kick, swing=Math.sin(body.time*27)*impact
+  // Keep impact roll and pitch, but do not swing a bumper through another hull.
+  if(!rivals)racerc.rotation.y+=impact*.13+swing*.06
   suspension.rotation.x=-body.pitch
-  suspension.rotation.z=body.roll+.058*swing
+  suspension.rotation.z=body.roll+(motion.matches?0:.058*swing)
   brakes.update(delta,clock>=0&&down('brake'))
   wheels.update(travelled,steer,slip,down('slide'))
   jets.update(elapsed,body.boost,vel,ignition,motion.matches)
   const shake=motion.matches?0:swing*(view===2?.5:1)
   camera.position.set(camPos.x+.095*shake*Math.cos(a.h),camPos.y+.055*shake,camPos.z+.095*shake*Math.sin(a.h))
+  if(rivals)opponents.update(field,route,dist,delta,camera.position)
   camera.lookAt(aim.x,aim.y,aim.z)
   camera.rotateZ(.023*shake-(motion.matches?0:.018*lean))
   wind.value=motion.matches?0:elapsed
@@ -827,7 +950,7 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   }
   $('lap').textContent=drifting?(chain?'+'+Math.floor(chain):String(total)):fmt(elapsed)
   if(raceClock){
-   rival=raceClock.pace(recordTrace)
+   rival=rivals?null:raceClock.pace(recordTrace)
    if(rival)difference=rival.gap
    $('lapLive').textContent='本圈 '+fmt(raceClock.currentLapTime)+'　'+(rival&&!recordTrace?'◆ ':'')+'最快 '+fmt(raceClock.bestLap)
   }
@@ -837,13 +960,14 @@ export async function createRace({s,car,waterfront,eastbank,shadow,phone,budget,
   const display=drifting?String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0'):''
   if($('remain').textContent!==display)$('remain').textContent=display
   $('remain').classList.toggle('urgent',left<=10)
-  const recordLabel=drifting?'总分 '+total+'  /  BEST '+(best||0):(recordTrace?'◆ ':'')+'BEST  '+fmt(best)
-  if($('pb').textContent!==recordLabel)$('pb').textContent=recordLabel
+  const recordLabel=rivals?'名次　P'+rank()+' / 4':drifting?'总分 '+total+'  /  BEST '+(best||0):(recordTrace?'◆ ':'')+'BEST  '+fmt(best)
+  if($('rankText').textContent!==recordLabel)$('rankText').textContent=recordLabel
   $('chain').style.transform='scaleX('+Math.max(0,grace/1.35)+')'
   $('angle').textContent=drifting&&chain?Math.round(angle)+'°':''
 
   $('notice').textContent=clock<0?Math.ceil(-clock):clock<1?'GO!':clock<4&&vel===0?'按住油门 ↑':drifting&&clock<5&&!chain&&clock>=until?'转向 + 手刹漂移':clock<until?flash:''
   $('notice').classList.toggle('count',clock<1)
+  if(rivals&&!done)reactions.update(clock,order)
   map()
  }
  return {start,frame}

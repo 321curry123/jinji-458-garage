@@ -1,0 +1,9 @@
+{
+  "name": "NEON DRIVE",
+  "short_name": "NEON DRIVE",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#061425",
+  "theme_color": "#061425"
+}

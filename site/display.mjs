@@ -1,5 +1,5 @@
-import {deviceClass, modes, picture, renderScale, ResolutionGovernor} from './quality.mjs?v=61'
-import {clarityPass} from './clarity.mjs?v=60'
+import {deviceClass, modes, picture, renderScale, ResolutionGovernor} from './quality.mjs?v=62'
+import {clarityPass} from './clarity.mjs?v=62'
 
 const labels = ['自动', '流畅', '高清', '极致']
 const modeKey = 'jinji.display.mode', meterKey = 'jinji.display.stats'
@@ -77,6 +77,7 @@ export function createDisplay(renderer, types) {
     if (event.clientX<r.left || event.clientX>r.right || event.clientY<r.top || event.clientY>r.bottom) dialog.close()
   }
   function enter(inRace) {
+    if(!inRace && race)filter.release()
     race=inRace
     pending=false
     governor=new ResolutionGovernor()
@@ -95,8 +96,8 @@ export function createDisplay(renderer, types) {
     }
     return scale(governor.level)
   }
-  function finish(camera,now,playing=true) {
-    filter.draw(camera,config.sharpen)
+  function finish(camera,now,playing=true,shade=0) {
+    filter.draw(camera,config.sharpen,race?config.glowWidth:0,shade)
     const resized=lastWidth!==canvas.width || lastHeight!==canvas.height
     if (resized) {
       lastWidth=canvas.width

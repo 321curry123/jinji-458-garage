@@ -1,13 +1,18 @@
+import {createHalo} from './halo.mjs?v=62'
+
 // A display-space pass on the resolved default framebuffer. Leave the
 // existing tone mapping, MSAA, transparency, mirror composite and DOM intact.
-export function clarityPass(renderer, {Scene, Mesh, Plane, Shader, Texture}) {
+export function clarityPass(renderer, types) {
+  const {Scene, Mesh, Plane, Shader, Texture}=types
+  const halo=createHalo(renderer,types)
+  const radiance={value:null},glow={value:0},cover={value:0}
   const gl = renderer.getContext()
   const nativeAA = !!gl.getContextAttributes()?.antialias && gl.getParameter(gl.SAMPLES) > 1
   const scene = new Scene()
   const frame = {value:null}, amount = {value:0}
   const filter = new Shader({
     depthWrite:false, depthTest:false, toneMapped:false,
-    uniforms:{frame, amount},
+    uniforms:{frame, amount, radiance, glow, cover},
     defines:{AA_FALLBACK: nativeAA ? 0 : 1},
     vertexShader:`
       varying vec2 st;
@@ -18,7 +23,8 @@ export function clarityPass(renderer, {Scene, Mesh, Plane, Shader, Texture}) {
     fragmentShader:`
       varying vec2 st;
       uniform sampler2D frame;
-      uniform float amount;
+      uniform sampler2D radiance;
+      uniform float amount,glow,cover;
       float luma(vec3 c){return dot(c,vec3(.2126,.7152,.0722));}
       void main(){
         vec2 p=1./vec2(textureSize(frame,0));
@@ -43,6 +49,19 @@ export function clarityPass(renderer, {Scene, Mesh, Plane, Shader, Texture}) {
             result=mix(result,clamp(aa,lo,hi),smoothstep(.08,.28,range)*.8);
           }
         #endif
+        if(glow>0.){
+          vec3 bloom=texture2D(radiance,st).rgb;
+          // A gentle shoulder preserves saturated lamp cores. Keep a little
+          // blue in the shadows, and adapt gently inside covered sections.
+          float lum=luma(result);
+          float lift=cover*.043;
+          vec2 r=st-.5;
+          float edge=smoothstep(.08,.51,dot(r,r));
+          result+=(result-vec3(.28))*.042+(result-lum)*.038;
+          result*=1.-edge*.092;
+          result+=vec3(.002,.008,.014)*(1.-lum)+lift*(.75-lum);
+          result+=glow*bloom*max(vec3(0.),1.-result*.79);
+        }
         gl_FragColor=vec4(result,center.a);
       }`
   })
@@ -50,10 +69,12 @@ export function clarityPass(renderer, {Scene, Mesh, Plane, Shader, Texture}) {
   screen.frustumCulled=false
   scene.add(screen)
   function release() {
+    halo.release()
+    radiance.value=null
     frame.value?.dispose()
     frame.value=null
   }
-  function draw(camera, strength) {
+  function draw(camera, strength, widthLimit=0, shade=0) {
     if (!strength && nativeAA) {
       if (frame.value) release()
       return
@@ -73,6 +94,9 @@ export function clarityPass(renderer, {Scene, Mesh, Plane, Shader, Texture}) {
     }
     amount.value=strength
     renderer.copyFramebufferToTexture(frame.value)
+    radiance.value=halo.draw(camera,frame.value,widthLimit)
+    glow.value=radiance.value ? .56-.11*shade : 0
+    cover.value=shade
     renderer.render(scene,camera)
   }
   return {draw,release}

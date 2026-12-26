@@ -1,4 +1,5 @@
 import {shoreSample} from './shore-view.mjs?v=61'
+import {pools,shadeGLSL} from './night-lights.mjs?v=62'
 
 // Stationary, band-limited detail for both road aggregate and capillary waves.
 // Each channel has an independent seed. The GPU filters the mip chain as
@@ -92,7 +93,9 @@ export const pavement={
  uniform sampler2D grain,asphalt,wearMap,lake,marina;
  uniform float bearing,wetDetail;
  ${shoreSample()}
- uniform float drift,cruise,span,lane,pace,spacing;
+ ${pools}
+ ${shadeGLSL}
+ uniform float drift,cruise,span,pace,spacing;
  uniform vec3 cover;
  float band(float width,float edge,float s){
    return 1.-smoothstep(width-edge,width+edge,abs(s));
@@ -141,7 +144,14 @@ export const pavement={
    float reflection=shine((r-5.35+normal*1.7)*1.55)+.46*shine((r-5.1+normal)*6.);
    c=c*(1.-shade*.44)+shade*wet*reflection*neon*(.58+.7*puddle);
    c+=shade*vec3(.14,.2,.27)*wet*shine((r-1.27+normal)*3.4);
-   c+=vec3(.13,.144,.145)*shine((x-lane+normal)*.34)*smoothstep(6.,15.,dep)*(1.-smoothstep(16.,47.,dep));
+   // Separate spill from the lamp's specular streak. Warm pools on the
+   // city side and low, cool fixtures on the lake side stop at the portal.
+   float lampZ=min(pole,1.-pole)*spacing;
+   float flood=shine(lampZ*.165)*shine((x+5.61)*.235);
+   c+=mix(vec3(.019,.058,.096)*shine((x-6.74)*.72)+vec3(.221,.149,.083)*flood,
+          neon*.134*shine((r-6.16)*.87),shade);
+   c+=carLight(roadPoint,normal)*(.88+.22*wet+1.37*stone);
+   c+=shade*vec3(.027,.035,.046)*(.65+.35*cos(y*.45));
    // The same four horizon sectors as the sky, broken up by the road normal.
    // Smooth mode keeps the broad lamp reflections and skips the sky lookup.
    if(wetDetail>.5){
@@ -183,7 +193,8 @@ export const pavement={
      if(y>3.&&y<4.6)c=vec3(.095+.65*mod(floor(x*2.5)+floor((y-3.)*2.5),2.))+stone;
    }
    c+=pace*vec3(.064,.094,.12)*puddle*smoothstep(3.,7.,r)*(1.-smoothstep(5.,27.,dep));
-   c*=1.-.26*smoothstep(7.47,7.98,r);
+   c*=1.-.33*smoothstep(7.28,7.98,r);
+   c*=1.-(.47-.12*shade)*chassisShade(roadPoint);
    gl_FragColor=vec4(mix(c,vec3(.21,.275,.34),smoothstep(46.,228.,dep)),1.);
  }`
 }

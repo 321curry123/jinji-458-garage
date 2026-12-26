@@ -400,7 +400,7 @@ export function createRivals({route, laps, eventsForLap, difficulty = 'standard'
       id: c.id, carId: c.carId, name: c.name, d: c.d, x: c.x, vel: c.vel, dx: c.dx,
       steer: c.steer, slip: c.slip, angle: c.angle, lap: c.lap, completed: c.completed,
       finished: c.finished, finishTime: c.finishTime, progress: c.progress,
-      position: c.position, pace: c.pace, braking: c.braking
+      position: c.position, pace: c.pace, braking: c.braking, boosting: !!c.drive.boosting
     }))
   }
 

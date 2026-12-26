@@ -1,4 +1,4 @@
-import {createLinePicker,lineSeconds} from './race-radio.mjs?v=59'
+import {createLinePicker,lineSeconds} from './race-radio.mjs?v=62'
 
 // An attack starts behind the player, draws alongside in a different
 // lane and then falls back. Mere following or an aborted lane change
@@ -130,6 +130,40 @@ export function createPassDetector() {
   return {update, contact, interrupt}
 }
 
+// Keep the reward instant. Hold speech for the short whoosh, or a little
+// longer if the next car is right there. A chain gets one line, not a queue.
+export function createOvertakeCall(pick){
+  let pending, spoken, line
+  function reset(){
+    pending=spoken=line=null
+  }
+  function update(time,event,order){
+    if(event && event.kind!=='gain'){reset();return}
+    if(event){
+      if(!spoken || event.count===1 || event.from!==spoken.from || time>spoken.until){
+        spoken=line=null
+        const me=order.find(row=>row.id==='player')
+        if(!me || me.finished){reset();return}
+        const pack=event.rank>1 && order.some(row=>row!==me && !row.finished &&
+          row.progress>me.progress && row.progress-me.progress<18)
+        pending={event,at:time+(pack ? .74 : .17)}
+      }else{
+        spoken.until=time+3
+      }
+    }
+    if(!pending || time<pending.at)return
+    const {event:gain,at}=pending
+    pending=null
+    const me=order.find(row=>row.id==='player')
+    if(!me || me.finished || me.position>gain.rank || time-at>.45)return
+    const kind=gain.rank===1?'lead':gain.count>1?'combo':'pass'
+    line=pick(kind)
+    spoken={from:gain.from,until:time+3,end:time+lineSeconds}
+    return {event:gain,line}
+  }
+  return {reset,update,current:time=>line && time<spoken.end ? line : null}
+}
+
 const preference = 'jinji.race.reactions'
 const volumeKey = 'jinji.race.passVolume'
 
@@ -139,7 +173,7 @@ function place(cue, right) {
   const hud = cue.parentElement
   const box = hud.getBoundingClientRect()
   const w = cue.offsetWidth, h = cue.offsetHeight
-  const obstacles = [...hud.querySelectorAll('.clock,.tools,#pb,#track,#paceNote,#routeCall,#notice,#earn,.guideActions,#shifts,#nitro,.arrows,.feet,.meter')]
+  const obstacles = [...hud.querySelectorAll('.clock,#rear,.tools,#pb,#track,#paceNote,#routeCall,#notice,#earn,.guideActions,#shifts,#nitro,.arrows,.feet,.meter')]
     .map(el => el.getBoundingClientRect()).filter(r => r.width && r.height)
   const fits = (x,y) => obstacles.every(r =>
     x+w+5 <= r.left || x-5 >= r.right || y+h+9 <= r.top || y-5 >= r.bottom)
@@ -164,7 +198,7 @@ function place(cue, right) {
 export function bindReactions(cue, toggle, liveries, volume, play) {
   // The garage may already be open with the previous HTML when race.js loads.
   if (!volume) return {reset(){}, interrupt(){}, contact(){}, update(){}, radioOn:()=>false}
-  const pick = createLinePicker()
+  const pick = createLinePicker(), overtake=createOvertakeCall(pick)
   let detector, until, enabled = true, level = 2, right, layout
   try {
     enabled = localStorage.getItem(preference) !== '0'
@@ -192,50 +226,56 @@ export function bindReactions(cue, toggle, liveries, volume, play) {
   return {
     radioOn: () => enabled && level > 0,
     reset(active) {
+      overtake.reset()
       detector = active ? createPassDetector() : null
       toggle.hidden = volume.hidden = !active
       cue.hidden = true
     },
     interrupt() {
       detector?.interrupt()
+      overtake.reset()
       cue.hidden = true
     },
     contact(time) {
       if (!detector) return
       detector.contact(time)
+      overtake.reset()
       if (!cue.hidden) cue.hidden = true
     },
     update(time, order) {
       if (!detector) return
-      const event = detector.update(time, order)
+      const crossing = detector.update(time, order)
+      const call = enabled && overtake.update(time,crossing,order)
+      const event = call ? call.event : crossing
       if (event && (enabled || event.kind === 'gain')) {
         const gain = event.kind === 'gain'
         const defend = event.kind === 'defend'
-        const speaker = defend ? 'player' : event.id
-        const line = gain ? null : pick(speaker)
+        const speaker = defend || gain ? 'player' : event.id
+        const line = gain ? overtake.current(time) : pick(speaker)
         const lead = event.rank === 1
         right = gain ? false : event.right
         cue.dataset.kind = event.kind
         cue.dataset.rival = speaker || ''
         cue.dataset.lead = String(lead)
         cue.style.setProperty('--paint',gain ? (lead ? '#ffdc68' : liveries.player) : liveries[speaker])
-        const duration = gain ? 1.45 : lineSeconds+.18
+        const duration = gain && !line ? 1.45 : lineSeconds+.18
         cue.style.setProperty('--cue-duration', duration+'s')
-        cue.querySelector('b').textContent = gain
-          ? 'P'+event.from+' → P'+event.rank
-          : (defend ? '我　守住了 #' : '#') + event.name.split(' ').at(-1)
         const combo = event.count > 1 ? '连超 '+event.count : ''
-        cue.querySelector('span').textContent = gain
-          ? (lead ? (combo ? combo+' · 领跑！' : '夺回领先！') : combo || '漂亮超车！')
-          : line.text
+        cue.querySelector('b').textContent = gain
+          ? 'P'+event.from+' → P'+event.rank+(line && combo ? ' · '+combo : '')
+          : (defend ? '我　守住了 #' : '#') + event.name.split(' ').at(-1)
+        cue.querySelector('span').textContent = line ? line.text
+          : (lead ? (combo ? combo+' · 领跑！' : '夺回领先！') : combo || '漂亮超车！')
         cue.hidden = false
         // Alternate animation names so a combo can replace a live cue without reflow.
-        cue.classList.toggle('odd')
+        if(!call)cue.classList.toggle('odd')
+        else cue.style.setProperty('--cue-duration', (duration+time-(until-1.45))+'s')
         until = time + duration
         layout = null
         if (level) {
           const mix = level === 1 ? .35 : 1
-          if (gain) play(event.kind,lead,mix)
+          if (call) play('overtake',lead,mix,line)
+          else if (gain) play(event.kind,lead,mix)
           else play(event.kind,lead,mix,line)
         }
       }

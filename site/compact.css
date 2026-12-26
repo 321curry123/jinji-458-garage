@@ -1,0 +1,222 @@
+/* Keep native selection in the guides. A held pedal must never start a callout. */
+button,button *,#hud,#hud *,#stage > canvas {
+  -webkit-touch-callout:none;
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-user-drag:none;
+  -webkit-tap-highlight-color:transparent;
+}
+button {touch-action:manipulation}
+#hud [data-btn],#hud [data-btn] * {touch-action:none}
+button[data-screen] {display:grid;place-items:center;padding:0}
+button[data-screen] svg,#carSwitch svg,#carTools svg,#moreTitle svg {
+  width:22px;height:22px;pointer-events:none;stroke:currentColor;fill:none;
+  stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8
+}
+button[data-screen][aria-pressed=false] path+path,
+button[data-screen][aria-pressed=true] path:first-child {display:none}
+#screenHint {
+  position:fixed;top:calc(env(safe-area-inset-top) + 70px);left:50%;transform:translateX(-50%);
+  width:max-content;max-width:87vw;z-index:1000;padding:10px 16px;pointer-events:none;
+  border:1px solid #6cffdd82;border-radius:9px;background:#07192efa;color:#e6fffe;
+  font:600 14px/1.5 system-ui;text-align:center
+}
+#carSwitch[hidden],#carTools[hidden],#quick > #moreTitle[hidden] {display:none}
+
+/* The compact showroom has its own model switcher and tool rail. */
+body.compact {
+  --edge-l:max(14px,calc(env(safe-area-inset-left) + 8px));
+  --edge-r:max(14px,calc(env(safe-area-inset-right) + 8px));
+  --ceiling:calc(env(safe-area-inset-top) + 10px);
+  --floor:max(12px,calc(env(safe-area-inset-bottom) + 6px));
+  --tile:clamp(44px,6vmin,58px);
+  --gap:clamp(6px,1.1vmin,12px);
+  --footer:clamp(49px,7.4vmin,66px);
+  --tint:linear-gradient(115deg,#10283ff2,#061223e8);
+  --stroke:1px solid #95f5ff4d;
+}
+body.compact .layout {min-height:0;height:100dvh;--bar:0px;background:#04111f}
+body.compact .layout #stage {inset:0;height:100%;width:100%}
+body.compact .layout:before {
+  height:100%;pointer-events:none;z-index:1;box-shadow:none;
+  background:linear-gradient(180deg,#020f222b,transparent 24%,transparent 61%,#04142840 72%,#031021ed)
+}
+body.compact .layout .brand {
+  z-index:2;inset:var(--ceiling) auto auto var(--edge-l);height:var(--tile);width:auto;
+  font-size:clamp(17px,3.5vmin,26px);padding:0;letter-spacing:-.05em;pointer-events:none
+}
+body.compact .layout .brand:after {height:2px;bottom:13%}
+body.compact:not(.stills) header {pointer-events:none;inset:0 auto auto 0;height:auto;width:100%;margin:0;padding:0;border:none;background:none}
+body.compact:not(.stills) header > div:first-child,
+body.compact:not(.stills) header:before,body.compact:not(.stills) header:after,
+body.compact .layout #info,body.compact .layout #hint {display:none}
+body.compact header #status {inset:calc(var(--ceiling) + 2.5 * var(--tile)) auto auto var(--edge-l);font-size:12px}
+body.compact #stage .stage-tools {
+  top:var(--ceiling);right:var(--edge-r);left:auto;gap:var(--gap);padding:0
+}
+body.compact #stage .stage-tools:before {display:none}
+body.compact #stage .stage-tools button,
+body.compact .layout > .guideActions button,#carTools button,
+body.compact #carSwitch button,body.compact #quick #moreTitle button {
+  display:grid;place-items:center;width:var(--tile);height:var(--tile);
+  padding:0;min-width:0;min-height:0;border-radius:12px;border:var(--stroke);
+  color:#e0f6ff;background:var(--tint);clip-path:none;transform:none;
+  box-shadow:0 3px 10px #04142836,inset 0 1px #fff1
+}
+body.compact #stage #qualityGarage,body.compact .layout > .guideActions button {
+  font-size:0;line-height:0;gap:0;display:flex;align-items:center;justify-content:center
+}
+body.compact #stage #qualityGarage svg,body.compact .layout > .guideActions svg {display:block;width:22px;height:22px}
+body.compact #stage #garageMeter {position:absolute;inset:calc(100% + 6px) 0 auto auto}
+body.compact #stage .scenery {inset:var(--ceiling) auto auto 50%;transform:translateX(-50%);padding:0}
+body.compact #stage .scenery .loc-shell {height:var(--tile);min-width:0;width:auto;padding:0 3px;gap:0;border:var(--stroke);border-radius:30px;background:#081b30cb;clip-path:none}
+body.compact #stage #scene-menu {min-width:0;width:auto;clip-path:none;border:0;padding:0;background:none}
+body.compact #stage .scenery :is(.loc-shell,#scene-menu):before,
+body.compact #stage .scenery :is(.loc-shell,#scene-menu):after,
+body.compact #stage .scenery :is(.loc-order,small) {display:none}
+body.compact #stage .scenery button {width:var(--tile);height:var(--tile);padding:0;display:grid;place-items:center}
+body.compact #stage .scenery svg {height:16px}
+body.compact #stage .scenery :is(.loc-view,.loc-type) {width:auto;flex:none;gap:0;margin:0;padding:0;border:0}
+body.compact #stage .scenery strong {font:700 clamp(13px,2.1vmin,17px)/1 system-ui;letter-spacing:.02em}
+body.compact .layout #stage .detail458 {inset:calc(var(--ceiling) + var(--tile) + 8px) auto auto var(--edge-l)}
+body.compact #stage .detail458 button {min-height:38px}
+body.compact .layout > .guideActions {
+  inset:auto calc(var(--edge-r) + var(--start) + 14px) var(--floor) auto;
+  width:auto;height:var(--footer);gap:var(--gap);align-items:center
+}
+body.compact {--start:clamp(147px,24vw,256px)}
+body.compact .layout:has(> .guideActions) #challenge {
+  inset:auto calc(var(--edge-r) + 3px) var(--floor) auto;z-index:3;
+  width:var(--start);min-width:0;height:var(--footer);min-height:0;
+  padding:0;gap:10px;justify-content:center;align-items:center;transform:skew(-6deg)
+}
+body.compact .layout #challenge svg {width:24px;height:24px;border:none;padding:0;transform:none}
+body.compact .layout #challenge span {font-size:0;line-height:0}
+body.compact .layout #challenge small {margin:0;font:900 clamp(17px,3vmin,23px)/1.12 system-ui;letter-spacing:.08em}
+#carTools,#carSwitch {display:flex;align-items:center;gap:var(--gap);position:absolute;z-index:3}
+#carTools {right:var(--edge-r);top:50%;transform:translateY(-50%);flex-direction:column}
+#carTools button {position:relative}
+#carTools button span {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+#carTools button:is([aria-pressed=true],[aria-expanded=true]) {background:#60ffde;color:#062128;border-color:#a1fff0}
+#carTools #moreTools:not([aria-expanded=true]) {color:#64ffdb;border-color:#55d7c8aa}
+#carSwitch {left:var(--edge-l);bottom:var(--floor);height:var(--footer);gap:0}
+body.compact #carSwitch #chooseCar {
+  display:flex;flex-direction:column;justify-content:center;gap:6px;align-items:center;
+  width:clamp(116px,20vw,180px);border:0;background:none;box-shadow:none;text-shadow:0 2px 8px #001
+}
+#chooseCar strong {font:italic 900 clamp(18px,3.35vmin,24px)/1 Arial,sans-serif;letter-spacing:-.02em}
+#chooseCar span {display:flex;gap:4px}
+#chooseCar i {width:6px;height:4px;background:#c5d4f283;border-radius:5px}
+#chooseCar i.current {width:18px;background:var(--ice);box-shadow:0 0 8px #44ffcd63}
+body.compact .layout :is(#carList,#quick) {
+  display:none;position:absolute;z-index:7;inset:auto auto calc(var(--floor) + var(--footer) + 10px) var(--edge-l);
+  width:clamp(205px,32vw,296px);height:auto;max-height:calc(100dvh - var(--floor) - var(--ceiling) - var(--footer) - 12px);
+  padding:10px;gap:6px;overflow-y:auto;overscroll-behavior:contain;transform:none;
+  background:linear-gradient(145deg,#0c2539fa,#081327fa);border:1px solid #66dcdf8a;border-radius:16px;
+  clip-path:none;box-shadow:0 10px 36px #0009;scrollbar-width:thin
+}
+body.compact .layout:has(#chooseCar[aria-expanded=true]) #carList {display:grid;grid-template-columns:100%}
+body.compact .layout #carList button[data-car] {
+  height:44px;min-height:44px;width:100%;justify-content:start;gap:10px;
+  font-size:15px;border-radius:8px;padding:0 12px
+}
+body.compact .layout #quick {
+  inset:50% calc(var(--edge-r) + var(--tile) + 10px) auto auto;transform:translateY(-50%);
+  width:min(305px,100vw - var(--edge-l) - var(--edge-r));
+  max-height:calc(100dvh - 2 * max(var(--floor),var(--ceiling)));grid-template-columns:repeat(2,minmax(0,1fr));align-items:center
+}
+body.compact .layout:has(#moreTools[aria-expanded=true]) #quick {display:grid}
+body.compact #quick:before,body.compact #quick:after {display:none}
+body.compact #quick > :is(#moreTitle,#lids458,#colors,#style458,#view-next) {grid-column:1/-1}
+body.compact #quick :is(#moreTitle,#colors,#style458,#lids458):not([hidden]) {
+  display:flex;align-items:center;justify-content:space-between;border:0;gap:6px;margin:0;
+  width:100%;height:auto;min-height:40px;background:none;padding:0;position:static
+}
+body.compact #quick #moreTitle {font:800 17px/1 system-ui;padding-left:6px;color:white}
+body.compact #quick #moreTitle button {width:42px;height:40px}
+body.compact #quick #colors svg,body.compact #quick #lids458 svg {display:none}
+body.compact #quick #colors {justify-content:space-around;min-height:46px}
+body.compact #quick #colors button {width:34px;height:34px;aspect-ratio:1;max-width:none;min-width:34px;flex:none;box-sizing:border-box}
+body.compact #quick > button,body.compact #quick :is(#lids458,#style458) button {
+  position:relative;inset:auto;min-width:0;min-height:40px;height:auto;width:100%;padding:4px;
+  margin:0;display:flex;align-items:center;justify-content:center;gap:6px;
+  font:700 13px/1.15 system-ui;border:var(--stroke);background:#132d48;border-radius:8px;color:#d6f4ff
+}
+body.compact #quick button[aria-pressed=true]:not([data-paint]) {color:#072633;background:var(--ice)}
+body.compact #quick > :is(#drift,#parts) {grid-column:auto}
+body.compact #quick > button:is(#drift,#parts) span {border:0;padding:0;background:none;box-shadow:none;width:auto}
+body.compact #quick #moreTitle button svg {width:20px;height:20px;border:0;padding:0}
+body.compact #quick > button svg {width:18px;height:18px;border:0;padding:0}
+body.compact #quick > button:is(#zoom-out,#zoom-in) {font-size:21px}
+body.compact #quick > [hidden] {display:none}
+body.compact .layout #quick #colors {grid-column:1/-1;padding:0}
+body.compact .layout #quick #lids458 > div {width:100%}
+body.compact.tour .layout #quick :is(#lids458,#style458),
+body.compact.stills #carTools,body.compact.inspecting :is(#carSwitch,#carTools),
+body.compact.inspecting .layout > .guideActions {display:none}
+@media (orientation:portrait) {
+  body.compact {--start:min(280px,100vw - var(--edge-l) - var(--edge-r) - 2 * var(--tile) - var(--gap) - 16px)}
+  body.compact .layout #stage {height:calc(100% - var(--footer) - var(--tile) - 50px);mask-image:linear-gradient(#000 72%,transparent)}
+  body.compact .layout #stage .scenery {top:calc(var(--ceiling) + var(--tile) + 10px)}
+  body.compact .layout #stage .detail458 {top:calc(var(--ceiling) + 2 * var(--tile) + 16px)}
+  body.compact .layout > .guideActions {left:var(--edge-l);right:auto}
+  #carSwitch {inset:auto auto calc(var(--floor) + var(--footer) + var(--tile) + 42px) 50%;transform:translateX(-50%)}
+  body.compact #carSwitch #chooseCar {width:clamp(150px,53vw,290px)}
+  #chooseCar strong {font-size:clamp(20px,5.5vw,29px)}
+  #carTools {inset:auto auto calc(var(--floor) + var(--footer) + 18px) 50%;transform:translateX(-50%);flex-direction:row;gap:clamp(12px,5vw,36px)}
+  body.compact .layout :is(#quick,#carList) {
+    inset:auto auto calc(var(--floor) + var(--footer) + var(--tile) + 28px) 50%;
+    max-height:calc(100dvh - var(--ceiling) - var(--floor) - var(--footer) - var(--tile) - 34px);
+    transform:translateX(-50%)
+  }
+  body.compact .layout #carList {
+    width:min(310px,88vw);
+    bottom:calc(var(--floor) + 2 * var(--footer) + var(--tile) + 52px);
+    max-height:calc(100dvh - var(--ceiling) - var(--floor) - 2 * var(--footer) - var(--tile) - 58px)
+  }
+}
+@media (orientation:landscape) and (max-height:375px) {
+  body.compact {--floor:max(6px,env(safe-area-inset-bottom));--ceiling:max(5px,env(safe-area-inset-top));--gap:4px;--footer:44px}
+  body.compact .layout #quick {grid-template-columns:repeat(4,minmax(0,1fr));width:min(375px,100vw - var(--edge-l) - var(--edge-r) - var(--tile) - 10px)}
+  body.compact .layout #quick > :is(#lids458,#style458,#view-next,#drift,#parts) {grid-column:span 2}
+  body.compact .layout #quick > :is(#zoom-out,#zoom-in) {grid-column:span 1}
+  body.compact .layout #carList {padding:6px;gap:3px}
+}
+@media (orientation:landscape) and (max-width:680px) {
+  body.compact {--start:137px}
+  body.compact .layout > .guideActions {right:calc(var(--edge-r) + var(--start) + 10px)}
+  body.compact #carSwitch #chooseCar {width:105px}
+  #chooseCar strong {font-size:16px}
+}
+@media (orientation:landscape) and (max-width:535px) {
+  body.compact .layout > .guideActions {
+    inset:50% auto auto var(--edge-l);height:calc(2 * var(--tile) + var(--gap));max-height:none;transform:translateY(-50%);flex-direction:column
+  }
+  body.compact .layout .brand {display:none}
+  body.compact .layout #stage .scenery {left:var(--edge-l);transform:none}
+  body.compact .layout #stage .detail458 {left:calc(var(--edge-l) + var(--tile) + 4px)}
+  body.compact #modes .modeFoot > span {padding-inline:5px}
+  body.compact #modes #rule {letter-spacing:-.035em;word-spacing:-.25em}
+  body.compact #modes .modeFoot {gap:6px}
+  body.compact #modes .modeFoot .guideActions {gap:4px}
+}
+@media (orientation:landscape) and (max-height:310px) {
+  body.compact {--tile:clamp(35px,14dvh,42px);--footer:var(--tile);--gap:3px}
+}
+@media (orientation:portrait) and (max-height:510px) {
+  body.compact .layout #quick {row-gap:4px;padding-block:7px}
+}
+body.compact :is(#modes .modeFoot,#hud) .guideActions {width:auto;gap:var(--gap)}
+body.compact #modes .modeFoot .guideActions button,body.compact #race #hud .guideActions button {
+  flex:none;display:flex;align-items:center;justify-content:center;gap:0;width:var(--tile);
+  height:var(--tile);padding:0;min-height:0;font-size:0;line-height:0
+}
+body.compact #race #hud .guideActions svg {width:21px;height:21px}
+@media (max-width:720px) {
+  #race #hud .tools {gap:4px}
+  #race #hud .tools button {width:clamp(32px,8.6vw,40px);min-height:34px}
+  #race #hud .tools [data-screen] svg {width:19px;height:19px}
+}
+@media (orientation:landscape) and (max-width:620px) {
+  #race #hud .tools button {width:clamp(31px,6.35vw,39px)}
+}

@@ -85,6 +85,11 @@ export function picture(device, mode, level) {
     width, height: Math.round(width / 4.5),
     samples: ultra && !mobile ? 4 : high ? 2 : 0,
     hz: mobile ? (high ? 20 : 12) : (low ? 15 : high ? 30 : 20),
+    // Protect input latency before increasing light resolution. A dropped
+    // auto tier immediately returns to contact shadows and direct lighting.
+    shadowSize: low || mobile ? 0 : ultra ? 1024 : high ? 768 : 512,
+    glowWidth: low || (mobile && !high) ? 0 : mobile ? 320 : ultra ? 960 : high ? 704 : 512,
+    trafficLights: !low,
     wetReflection: !low,
     sharpen: low ? 0 : high ? .58 : .38
   }

@@ -3867,8 +3867,8 @@ function bindFinish458(apply,locked=()=>false){
  group.hidden=false
 }
 async function j_(){let s=new ca({antialias:!0,alpha:!0});s.outputColorSpace=dt,s.toneMapping=yo,s.toneMappingExposure=1.15;
-const {createDisplay}=await import('./display.mjs?v=61');
-const quality=createDisplay(s,{Scene:Hs,Mesh:_t,Plane:yi,Shader:fn,Texture:gt});
+const {createDisplay}=await import('./display.mjs?v=62');
+const quality=createDisplay(s,{Scene:Hs,Mesh:_t,Plane:yi,Shader:fn,Texture:gt,Target:Mn});
 const phone=quality.device==='phone';
 const [shadowSize,ambientHz,mirrorWidth,mirrorHz]={
  phone:[512,15,384,24],tablet:[1024,18,512,30],desktop:[1024,24,640,30],fast:[2048,24,640,40]
@@ -5394,6 +5394,7 @@ document.querySelectorAll('[data-paint]').forEach((b,j)=>b.onclick=()=>setPaint(
 function driverFinish(m,id,kind,rest=null){
  const paint=kind==='body',glass=kind==='glass',coated=paint||glass;
  const original458=id===0&&!rest;
+ if(paint||kind==='tyre'||glass)m.userData.raceHull=true;
  const key=['driverFinish61',id,kind,Boolean(rest)].join(':');
  m.customProgramCacheKey=()=>key;
  m.roughness=paint?.26:glass?.12:kind==='tyre'?.9:kind==='brake'?.44:.28;
@@ -6446,7 +6447,7 @@ launch.onclick=async()=>{
   if(driver&&!raceCars.has(driver))raceCars.set(driver,buildDriver(driver))
   if(!raceModule){
    launch.textContent='载入赛道 …';
-   const {createRace}=await import('./race.js?v=61');
+   const {createRace}=await import('./race.js?v=62');
    raceModule=await createRace({s,car:garageCar,waterfront,eastbank,surfaceView,reflectedCoast,shadow:d,phone,quality,target:Mn,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
     driving458.value=0;surfaceView.value.set(0,0,0);setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;lastFrame='';quality.enter(false);q();launch.disabled=false;Ot('challenge').focus({preventScroll:true})
    }})
@@ -6469,7 +6470,23 @@ Ot('motor').onclick=()=>{
  const x=[0,2.42,2.5,-2.39,-1.94][activeCar];inspect(_r(x+Math.sign(x)*1.84,2.24,1.52),_r(x,1.31,0))
 };
 Ot('rotor').onclick=()=>inspect(_r(-3.75,1.94,2.48),_r([-1.16,-1.126,-1.18,-1.414,-.96][activeCar],.68,activeCar?1.44:1.08));
-Gu=F=>{if(F)stow458();if(F&&!activeCar&&!Wu)requestKit();Ot('study').hidden=!F;if(closeUp&&F){Ot('overview').onclick()}closeUp=false;if(opened||returnPose)setDoor(0,true);if(cabinMove){n.target.copy(cabinMove.end.target);t.position.copy(cabinMove.end.position);cabinMove=null}if(!run&&!!F!==!!k){cancelFlight();if(!F&&dockMode)harbourView();else if(!F&&sceneIndex===2)rooftopView();else if(!F&&activeCar)defaultAngle(activeCar);else moveCabin(F?{target:_r(0,activeCar?1.49:1.24,0),position:_r(-3.24,activeCar?4.15:3.84,6.1)}:{target:r,position:i})}k=F;hint.textContent=F?'拖动旋转 · 点击部件查看':'点击车门或车灯 · 拖动旋转'},a();function q(){if(racing)return;let F=Di.clientWidth,J=Di.clientHeight;!F||!J||(o=F/J<1.27,t.aspect=F/J,t.fov=114.592*Math.atan(Math.max(.418/t.aspect,.178)),t.setViewOffset(F,J,F*(F>680||F>J? .107:0),J*(F>680||F>J?-.018:.069),F,J),t.updateProjectionMatrix(),fullDpr=quality.ratio(F,J),currentDpr=fullDpr,s.setDrawingBufferSize(F,J,fullDpr),lastFrame="")}quality.bind(q);new ResizeObserver(q).observe(Di),q(),a(),Ot("zoom-in").onclick=()=>Z(.86),Ot("zoom-out").onclick=()=>Z(1.17);function Z(F){cancelFlight();Ni();let J=t.position.clone().sub(n.target);J.setLength(Xn.clamp(J.length()*F,n.minDistance,n.maxDistance)),t.position.copy(n.target).add(J),n.update()}Ot("reset").onclick=()=>{stow458();finishDrift();setLights(false);if(dockMode){xr.value=0;yl();harbourView();return}if(sceneIndex===2){xr.value=0;yl();rooftopView();return}if(activeCar){xr.value=0;yl();defaultAngle(activeCar);return}cancelFlight();Ni(),xr.value=0,yl(),cancelFlight(),a()},Ot("enter").onclick=()=>{Ni(),s.domElement.focus()},n.addEventListener("start",Ni),s.domElement.tabIndex=0,s.domElement.setAttribute("aria-label","3D \u8F66\u8F86\u89C6\u7A97\u3002\u65B9\u5411\u952E\u65CB\u8F6C\uFF0C\u52A0\u51CF\u53F7\u7F29\u653E\u3002"),s.domElement.addEventListener("keydown",F=>{if(run)return;if(F.key==="+"||F.key==="=")Z(.86);else if(F.key==="-")Z(1.17);else if(F.key.startsWith("Arrow")){let J=new ni().setFromVector3(t.position.clone().sub(n.target));F.key==="ArrowLeft"&&(J.theta-=.14),F.key==="ArrowRight"&&(J.theta+=.14),F.key==="ArrowUp"&&(J.phi-=.1),F.key==="ArrowDown"&&(J.phi+=.1),J.phi=Xn.clamp(J.phi,.26,Math.PI*.491),t.position.setFromSpherical(J).add(n.target),n.update(),Ni()}else return;F.preventDefault()});let X=new ar,ie=new Ee,H;s.domElement.addEventListener("pointerdown",F=>{H=[F.clientX,F.clientY]}),s.domElement.addEventListener("pointerup",F=>{if(run)return;if(!H||Math.hypot(F.clientX-H[0],F.clientY-H[1])>5)return;let J=Di.getBoundingClientRect();ie.set((F.clientX-J.left)/J.width*2-1,1-(F.clientY-J.top)/J.height*2),X.setFromCamera(ie,t);let he=X.intersectObjects(activeCar?[loaded.get(activeCar)]:[w],true).find(h=>{for(let o=h.object;o;o=o.parent)if(!o.visible)return false;return true});if(he&&V<.01&&k===0){
+Gu=F=>{if(F)stow458();if(F&&!activeCar&&!Wu)requestKit();Ot('study').hidden=!F;if(closeUp&&F){Ot('overview').onclick()}closeUp=false;if(opened||returnPose)setDoor(0,true);if(cabinMove){n.target.copy(cabinMove.end.target);t.position.copy(cabinMove.end.position);cabinMove=null}if(!run&&!!F!==!!k){cancelFlight();if(!F&&dockMode)harbourView();else if(!F&&sceneIndex===2)rooftopView();else if(!F&&activeCar)defaultAngle(activeCar);else moveCabin(F?{target:_r(0,activeCar?1.49:1.24,0),position:_r(-3.24,activeCar?4.15:3.84,6.1)}:{target:r,position:i})}k=F;hint.textContent=F?'拖动旋转 · 点击部件查看':'点击车门或车灯 · 拖动旋转'},a();function q(){
+ if(racing)return;
+ const F=Di.clientWidth,J=Di.clientHeight;
+ if(!F||!J)return;
+ const compact=document.body.classList.contains('compact'),wide=F>680||F>J;
+ const portrait=compact && matchMedia('(orientation: portrait)').matches;
+ o=F/J<1.27;t.aspect=F/J;
+ const fit=portrait ? .346 : compact && F<=535 ? .47 : .418;
+ t.fov=114.592*Math.atan(Math.max(fit/t.aspect,.178));
+ // Frame the car above the mobile dock, leaving space for the landscape rail.
+ const dx=compact ? (portrait ? 0 : .038) : (wide ? .107 : 0);
+ const dy=compact ? (portrait ? -.008 : .108) : (wide ? -.018 : .069);
+ t.setViewOffset(F,J,F*dx,J*dy,F,J);
+ t.updateProjectionMatrix();fullDpr=quality.ratio(F,J);currentDpr=fullDpr;
+ s.setDrawingBufferSize(F,J,fullDpr);lastFrame=""
+}
+quality.bind(q);new ResizeObserver(q).observe(Di),q(),a(),Ot("zoom-in").onclick=()=>Z(.86),Ot("zoom-out").onclick=()=>Z(1.17);function Z(F){cancelFlight();Ni();let J=t.position.clone().sub(n.target);J.setLength(Xn.clamp(J.length()*F,n.minDistance,n.maxDistance)),t.position.copy(n.target).add(J),n.update()}Ot("reset").onclick=()=>{stow458();finishDrift();setLights(false);if(dockMode){xr.value=0;yl();harbourView();return}if(sceneIndex===2){xr.value=0;yl();rooftopView();return}if(activeCar){xr.value=0;yl();defaultAngle(activeCar);return}cancelFlight();Ni(),xr.value=0,yl(),cancelFlight(),a()},Ot("enter").onclick=()=>{Ni(),s.domElement.focus()},n.addEventListener("start",Ni),s.domElement.tabIndex=0,s.domElement.setAttribute("aria-label","3D \u8F66\u8F86\u89C6\u7A97\u3002\u65B9\u5411\u952E\u65CB\u8F6C\uFF0C\u52A0\u51CF\u53F7\u7F29\u653E\u3002"),s.domElement.addEventListener("keydown",F=>{if(run)return;if(F.key==="+"||F.key==="=")Z(.86);else if(F.key==="-")Z(1.17);else if(F.key.startsWith("Arrow")){let J=new ni().setFromVector3(t.position.clone().sub(n.target));F.key==="ArrowLeft"&&(J.theta-=.14),F.key==="ArrowRight"&&(J.theta+=.14),F.key==="ArrowUp"&&(J.phi-=.1),F.key==="ArrowDown"&&(J.phi+=.1),J.phi=Xn.clamp(J.phi,.26,Math.PI*.491),t.position.setFromSpherical(J).add(n.target),n.update(),Ni()}else return;F.preventDefault()});let X=new ar,ie=new Ee,H;s.domElement.addEventListener("pointerdown",F=>{H=[F.clientX,F.clientY]}),s.domElement.addEventListener("pointerup",F=>{if(run)return;if(!H||Math.hypot(F.clientX-H[0],F.clientY-H[1])>5)return;let J=Di.getBoundingClientRect();ie.set((F.clientX-J.left)/J.width*2-1,1-(F.clientY-J.top)/J.height*2),X.setFromCamera(ie,t);let he=X.intersectObjects(activeCar?[loaded.get(activeCar)]:[w],true).find(h=>{for(let o=h.object;o;o=o.parent)if(!o.visible)return false;return true});if(he&&V<.01&&k===0){
  if(he.object.name==='rear-light-guide'||X.intersectObjects(activeCar?[loaded.get(activeCar)]:[C[1]],true).some(h=>h.object.name==='rear-light-guide'&&Math.abs(h.distance-he.distance)<.008)){Ni();setLights(!lights);return}
  let [px,py,pz]=lensData[activeCar],hit=he.point;
  if(Math.abs(hit.x-px)<.38&&Math.abs(hit.y-py)<.213&&Math.abs(Math.abs(hit.z)-pz)<.251){Ni();setLights(!lights);return}

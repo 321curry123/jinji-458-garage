@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {bindReactions, createPassDetector} from '../site/rival-reactions.mjs'
+import {bindReactions, createPassDetector, createOvertakeCall} from '../site/rival-reactions.mjs'
 import {RaceAudio} from '../site/race-audio.js'
-import {createLinePicker,radioLines,lineSeconds} from '../site/race-radio.mjs'
+import {createLinePicker,radioLines,overtakes,lineSeconds} from '../site/race-radio.mjs'
 
 function field(gaps, distance = 100, finished, speed = 30) {
   const rows = [{id:'player', progress:distance, vel:speed}]
@@ -309,6 +309,55 @@ test('nitro fill rises, a dry valve drops twice and rapid re-presses stay quiet'
   assert.equal(audio.valve,null)
 })
 
+test('player passes shuffle within their own bank with one clip per chain', () => {
+  const lines = Object.values(overtakes).flat()
+  assert.equal(new Set(lines.map(l => l.text)).size, 14)
+  assert.deepEqual(lines.map(l => l.slot), Array.from({length:14}, (_,i) => i))
+  const pick = createLinePicker(() => .27)
+  for (const [what, bank] of Object.entries(overtakes)) {
+    const drawn = bank.map(() => pick(what))
+    assert.equal(new Set(drawn).size, bank.length)
+    assert.notEqual(pick(what),drawn.at(-1))
+  }
+  const calls=createOvertakeCall(pick)
+  const gain={kind:'gain',from:4,rank:3,count:1}
+  const combo={...gain,rank:2,count:2}
+  const lead={...gain,rank:1,count:3}
+  const road = field([19,48,-13])
+  assert.equal(calls.update(5,gain,road),undefined)
+  assert.ok(overtakes.pass.includes(calls.update(5.2,null,road).line))
+  assert.equal(calls.update(6,combo,field([10,-7,-28])),undefined)
+  assert.equal(calls.update(7,null,field([10,-7,-28])),undefined)
+  assert.equal(calls.current(8),null)
+
+  calls.reset()
+  calls.update(9,gain,field([7,34,-11]))
+  assert.equal(calls.update(9.3,null,road),undefined)
+  calls.update(9.5,combo,field([24,-8,-25]))
+  assert.ok(overtakes.combo.includes(calls.update(9.7,null,field([24,-8,-25])).line))
+
+  calls.reset()
+  calls.update(11,combo,field([7,-5,-15]))
+  calls.update(11.4,lead,field([-6,-20,-37]))
+  assert.ok(overtakes.lead.includes(calls.update(11.6,null,field([-6,-20,-37])).line))
+  calls.reset()
+  assert.equal(calls.current(11.8),null)
+})
+
+test('cancel stale player speech on a lost place, finish, reset or delayed tick', () => {
+  const calls=createOvertakeCall(()=>assert.fail('cancelled speech'))
+  const gain={kind:'gain',from:2,rank:1,count:1}, road=field([-9])
+  for (const [time,event,fieldNow] of [[5.2,null,field([7])],[5.2,null,field([-8],500,'player')],
+    [5.2,{kind:'loss'},road],[6,null,road],[5.2,null,[]]]) {
+    calls.update(5,gain,road)
+    calls.update(time,event,fieldNow)
+    calls.update(6.2,null,road)
+  }
+  calls.update(7,gain,road)
+  calls.reset()
+  calls.update(7.2,null,road)
+})
+
 test('spoken lines use the matching audio segment, the counter-pass cuts them off and quiet fades', () => {
   const audio = new RaceAudio()
   const sweeps = [], targets = []
@@ -337,8 +386,18 @@ test('spoken lines use the matching audio segment, the counter-pass cuts them of
   assert.equal(targets.filter(v=>v===0).length,1)
   audio.pass('defend',false,.35,radioLines.player[0])
   assert.equal(voices[1][2],radioLines.player[0].slot*lineSeconds)
+  audio.playerRadio={duration:32.2}
+  const winner=overtakes.lead[1]
+  audio.pass('overtake',true,1,winner)
+  assert.deepEqual(voices.at(-1),[audio.playerRadio,4,winner.slot*lineSeconds,lineSeconds])
+  const before = audio.playerCue
+  audio.pass('gain',true,1)
+  assert.equal(audio.playerCue,before)
+  audio.pass('overtake',true,0,winner)
+  assert.equal(voices.length,3)
   audio.quiet()
   assert.equal(targets.at(-1),0)
+  assert.equal(audio.playerCue,null)
   assert.equal(audio.cue,null)
   audio.pass('gain',true,1)
   assert.equal(audio.cue,null)

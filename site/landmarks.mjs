@@ -1,3 +1,5 @@
+import {pools} from './night-lights.mjs?v=62'
+
 // Grazing highlights, vertical light spill and panel grain in world space.
 // Leave emissive strips and direction signs readable at night.
 export const finishStructures=`
@@ -5,6 +7,7 @@ export const finishStructures=`
  varying float depth,trim;
  uniform sampler2D grain;
  uniform vec3 neon;
+ ${pools}
  void main(){
    vec3 normal=normalize(cross(dFdx(local),dFdy(local)));
    float h=local.y;
@@ -43,6 +46,9 @@ export const finishStructures=`
        col+=(detail.b*.063+vec3(.107,.152,.178)*lip)*closeUp;
      }
    }
+   // Project running lights onto the guardrail and the lower tunnel wall.
+   if(depth<74. && h<2.9)col+=carLight(local,detail.r)*(.67+.24*edge);
+   col+=neon*(.13/(1.+4.2*abs(h-1.42))+.083*spill)*smoothstep(.12,.6,br);
    col=mix(col,c,emit);
    gl_FragColor=vec4(mix(col,vec3(.12,.21,.31),smoothstep(48.,240.,depth)),1.);
  }`

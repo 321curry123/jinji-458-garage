@@ -46,5 +46,7 @@ export function bindControls(hud, active, onPress) {
   win.matchMedia('(orientation: landscape)').addEventListener('change', clear)
   win.addEventListener('orientationchange', clear)
   win.addEventListener('blur', clear)
+  doc.addEventListener?.('fullscreenchange', clear)
+  doc.addEventListener?.('webkitfullscreenchange', clear)
   return {input, down, clear}
 }

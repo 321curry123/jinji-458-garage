@@ -45,7 +45,33 @@ export const radioLines = {
   ]
 }
 
-// One shuffled deck per driver. Keep it across restarts; neither the
+// Independent player-pass.mp3 bank. A successful pass and a successfully
+// defended position should never use each other's lines.
+export const overtakes = {
+  pass: [
+    {slot:0, text:'借过！你挡着我提速了。'},
+    {slot:1, text:'刚才挺狂啊，车呢？'},
+    {slot:2, text:'尾灯好看吗？多看会儿！'},
+    {slot:3, text:'油门在右边，记住了！'},
+    {slot:4, text:'你这防守，跟没关门似的。'},
+    {slot:5, text:'这就过了？我还没使劲呢！'},
+    {slot:6, text:'后视镜里，你倒挺快。'},
+    {slot:7, text:'别追了，省点油吧！'}
+  ],
+  lead: [
+    {slot:8, text:'第一我收了，你们慢慢争。'},
+    {slot:9, text:'冠军的位子，坐热了吗？'},
+    {slot:10, text:'领跑体验卡，到期了！'}
+  ],
+  combo: [
+    {slot:11, text:'都排好队，别挤啊！'},
+    {slot:12, text:'一个个来？一起上吧！'},
+    {slot:13, text:'哟，买一送一啊！'}
+  ]
+}
+const banks={...radioLines,...overtakes}
+
+// One shuffled deck per driver and situation. Keep it across restarts; neither the
 // choices nor the voice playback feed into the simulation or standings.
 export function createLinePicker(random = Math.random) {
   const decks = new Map()
@@ -57,7 +83,7 @@ export function createLinePicker(random = Math.random) {
     }
     const {left} = deck
     if (!left.length) {
-      left.push(...radioLines[speaker])
+      left.push(...banks[speaker])
       for (let i=left.length-1; i>0; i--) {
         const j = Math.floor(random()*(i+1))
         ;[left[i],left[j]] = [left[j],left[i]]

@@ -3,23 +3,24 @@ import {createBrakeLights} from './brake-lights.mjs?v=49'
 import {cornering} from './handling.mjs?v=43'
 import {createRollingWheels} from './rolling.mjs?v=61'
 import {contactMaterial,fitContact} from './contact-shadow.mjs?v=61'
-import {RaceAudio} from './race-audio.js?v=59'
+import {RaceAudio} from './race-audio.js?v=62'
 import {Drivetrain, isTuned} from './drivetrain.mjs?v=44'
 import {readTune} from './tuning.js?v=44'
 import {course, courseMap} from './course.mjs?v=46'
-import {detailTexture, panorama, pavement} from './shores.mjs?v=61'
+import {detailTexture, panorama, pavement} from './shores.mjs?v=62'
+import {createNightLights,markCasters,locateLights} from './night-lights.mjs?v=62'
 import {roadSurfaces} from './road-surface.mjs?v=61'
 import {loadCanopy, plantAvenue, lampHalo, exposureTravel} from './avenue.mjs?v=60'
-import {districts, districtBuilder, finishStructures} from './landmarks.mjs?v=61'
+import {districts, districtBuilder, finishStructures} from './landmarks.mjs?v=62'
 import {RaceClock, recordKey, lapCount, formatTime as fmt, formatGap, validTrace} from './session.mjs?v=46'
 import {ChallengeRun, gateLabel, raceGrade, bypass, layout} from './challenges.mjs?v=58'
-import {createRivals} from './rivals.mjs?v=58'
+import {createRivals} from './rivals.mjs?v=62'
 import {awareness} from './awareness.mjs?v=60'
 import {createImpacts} from './impacts.mjs?v=58'
 import {createHighlights, replayFrame, shotCamera} from './highlights.mjs?v=58'
-import {bindReactions} from './rival-reactions.mjs?v=59'
+import {bindReactions} from './rival-reactions.mjs?v=62'
 import {heading} from './traffic.mjs?v=58'
-import {bindControls} from './drive-controls.mjs?v=59'
+import {bindControls} from './drive-controls.mjs?v=62'
 import {bindGuidePause} from './driving-guide.mjs?v=55'
 import {createOpponents, liveries, resultRows} from './opponents.mjs?v=61'
 import {buildChallenges} from './course-props.mjs?v=46'
@@ -80,10 +81,16 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
  }
  const contactShadow=makeShadow(),shadowOffset=contactShadow.material.uniforms.offset
  racerc.add(contactShadow)
- world.add(new hemi(0xe2efff,0x586188,2))
+ const moon=new hemi(0xd6e9ff,0x4a5271,1.91)
+ world.add(moon)
  const overhead=new light(0xffdfb0,3.4),fill=new light(0x8bcaff,3.4)
  overhead.position.set(3,6,3);fill.position.set(-3,4,-5)
  world.add(overhead);world.add(fill)
+ const night=createNightLights(s,world,overhead,target,shader)
+ function illuminate(cars,d,brake,power){
+  locateLights(night.uniforms,racerc,brake,power,cars,route,d,quality.config.trafficLights)
+  night.cast(quality.config,racerc,surfaceView.value.y)
+ }
  // Follow the nearest lamp without a discontinuity as it passes the roof.
  function streetLight(station,heading,offset){
   const gap=road.material.uniforms.spacing.value
@@ -91,15 +98,19 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
   const c=Math.cos(heading),s=Math.sin(heading)
   overhead.position.set(across*c+along*s,6.7,across*s-along*c)
   const strength=motion.matches?0:(.5+.5*Math.cos(phase))/(1+.013*across*across)
-  const shade=district.shade(station)
+  const cover=district.shade(station)
+  const shade=cover*cover*(3-2*cover)
   surfaceView.value.y=shade
   // A short offset away from the street lamp keeps the shadow under
   // the wheels, even when the suspension lifts or the car slides.
   const cast=strength*(1-shade)
   shadowOffset.value.set(-.029*along*cast,.024*across*cast,0)
-  overhead.intensity=(2.55+strength*1.32)*(1-.37*shade)
-  fill.intensity=3.4+shade*.94
-  fill.color.set(route.key==='port'?0xffbd8a:drifting?0xc7a1ff:0x8bcaff)
+  // Follow the road heading so the rim light sweeps across the body in a turn.
+  fill.position.set(-3*c+5*s,4,-3*s-5*c)
+  overhead.intensity=(2.39+strength*1.58)*(1-.48*shade)
+  moon.intensity=1.91-.86*shade
+  fill.intensity=3.14+shade*1.43
+  fill.color.set(route.key==='port'?0xffb77d:drifting?0xd59aff:0x83cfff)
  }
  const quad=(w,h,m)=>new mesh(new plane(w,h),m)
  const grain={value:detailTexture(texture,anisotropy)}
@@ -127,8 +138,8 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
  const geometry=geo(pos,uv,idx)
  geometry.setAttribute('corner',new Attr(new Float32Array(corners),1))
  road=new mesh(geometry,new shader({side:2,
-  uniforms:{...surfaces,wetDetail,bearing,lake:reflectedCoast.waterfront,marina:reflectedCoast.eastbank,
-     drift:accent,cruise,grain,span:{value:L/4},spacing:{value:interval*L/N},pace:{value:0},lane:{value:0},
+  uniforms:{...night.uniforms,...surfaces,wetDetail,bearing,lake:reflectedCoast.waterfront,marina:reflectedCoast.eastbank,
+     drift:accent,cruise,grain,span:{value:L/4},spacing:{value:interval*L/N},pace:{value:0},
     cover:{value:vec(...district.tunnel,+(route.key==='port'))}},
   ...pavement}))
  trackGroup.add(road)
@@ -194,7 +205,7 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
   }
   const g=geo(vertices,[],indices);g.deleteAttribute('uv');g.setAttribute('color',new Attr(new Float32Array(colors.map(v=>v/255)),3))
   g.setAttribute('phase',new Attr(new Float32Array(phases),1))
-  promenade??=new shader({side:2,uniforms:{purple:accent,cruise,pulse,grain,
+  promenade??=new shader({side:2,uniforms:{...night.uniforms,purple:accent,cruise,pulse,grain,
     neon:{value:drift?vec(.98,.25,.93):route.key==='port'?vec(1,.53,.23):vec(.18,.68,.94)}},vertexShader:`
     uniform float purple,cruise,pulse;
     attribute vec3 color;
@@ -420,6 +431,7 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
   showImpact(kind,side,strength,event.end)
   if(!muted)sound.hit(strength*.68)
  }
+ markCasters(car)
  const opponents=createOpponents({world,car,shadow:makeShadow(),group,mesh,plane,vec,quad,shader,geo,grain})
  let rivals=null,field=[],order=[],gridDepth=0
  const reactions=bindReactions($('passCue'),$('passToggle'),liveries,$('passVolume'),
@@ -711,7 +723,7 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
   travel.value.set(Math.sin(a.h)*shutter,0,-Math.cos(a.h)*shutter)
   wind.value=motion.matches?0:t
   bearing.value=-p[0].h+(route.key==='port'?-2.15:-.29)+.18*Math.sin(station*tau/L)
-  road.material.uniforms.lane.value=v.x
+  illuminate(cars,station,t>0&&v.braking,v.boost)
   road.material.uniforms.pace.value=0
   pulse.value=motion.matches?-1:tau*(t+4)/2.45
   entryGate.visible=v.d<48
@@ -722,7 +734,7 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
   effects(a,-racerc.rotation.y,t,v.vel,v.angle)
   treeViewport()
   s.render(world,camera)
-  quality.finish(camera,now,false)
+  quality.finish(camera,now,false,surfaceView.value.y)
   if(!muted&&!reel.paused)sound.update({dt,speed:v.vel,rpm:v.rpm,gear:v.gear,gas:v.gas,view:0,
     lane:v.x,steer:v.steer,distance:station,brake:v.braking,boosting:v.boosting,slip:clamp((v.angle-3)/28,0,1),scrape:0,cut:0})
   $('reelSpeed').textContent=Math.round(v.vel*3.6)+' km/h'
@@ -820,6 +832,7 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
  $('back').onclick=()=>{
   resetResult();open=false;clear();quiet();opponents.detach()
   rear.show(false)
+  night.release()
   reactions.reset(false)
   rivals=null;field=[];order=[]
   root.hidden=true;document.body.classList.remove('driving');document.querySelector('main').inert=false;exit()
@@ -861,6 +874,7 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
   car.visible=!rx
   brakes.setCar(id,rx||car,paint)
   fitContact(contactShadow,wheels.setCar(id,rx||car))
+  markCasters(rx||car)
   root.classList.toggle('cruise',free);setView(0);zoom=0
   $('retry').textContent=free?'回到起点':'重新挑战'
   const menu=$('modes')
@@ -1045,7 +1059,6 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
   camera.rotateZ(.023*shake-(motion.matches?0:.018*lean))
   wind.value=motion.matches?0:elapsed
   bearing.value=-p[0].h+(route.key==='port'?-2.15:free?Math.PI*.5-.58:drifting?Math.PI-.11:-.29)+.18*Math.sin(dist*tau/L)
-  road.material.uniforms.lane.value=x
   effects(a,-racerc.rotation.y)
   pulse.value=motion.matches?-1:tau*(clock+4)/(drifting?2.15:2.45)
   if(!drifting){
@@ -1056,6 +1069,7 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
   props.update(dist,elapsed,motion.matches)
   guide?.update(dist,vel,guideMode)
   treeViewport()
+  illuminate(field,dist,clock>=0&&down('brake'),body.boost)
   let nearby
   if(rivals){
    if(!done)nearby=rear.update(field,dist,x,vel,route,clock,opponents)
@@ -1063,7 +1077,7 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
   }
   s.render(world,camera)
   // Shader compilation and the starting grid do not represent driving load.
-  quality.finish(camera,now,!done && clock>=0)
+  quality.finish(camera,now,!done && clock>=0,surfaceView.value.y)
   if(rivals&&!done)rear.draw()
   if(delta===0)prev=performance.now()
   const {gear,cut,rpm}=drive

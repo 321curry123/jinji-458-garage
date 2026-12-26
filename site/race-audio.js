@@ -1,4 +1,4 @@
-import {lineSeconds} from './race-radio.mjs?v=59'
+import {lineSeconds} from './race-radio.mjs?v=62'
 
 // The same credited recordings as the garage. Each window gives the start,
 // period, overlap (seconds) and firing frequency (Hz) measured in the clip.
@@ -451,7 +451,10 @@ export class RaceAudio {
       const ctx = this.ctx, engine = engines[id] || engines[0]
       ctx.resume().catch(() => {})
       const mix = this.mix = new DriveMix(ctx, this.output, this.noise, engine)
-      if (radio) this.loadRadio()
+      if (radio) {
+        this.loadRadio()
+        this.loadRadio(true)
+      }
       if (!this.cache.has(engine)) {
         this.cache.set(engine, samples(ctx, engine).catch(() => {
           this.cache.delete(engine)
@@ -471,29 +474,40 @@ export class RaceAudio {
   hit(strength) { this.mix?.impact?.(strength) }
   // Preload once during the grid countdown. A slow or missing asset
   // must not stall the start or play a stale line over the next race.
-  loadRadio() {
-    if (!this.radio && !this.loadingRadio) {
-      this.loadingRadio = fetch(new URL('./race-radio.mp3?v=59',import.meta.url))
+  loadRadio(playerPass=false) {
+    const key=playerPass?'playerRadio':'radio'
+    const loading=playerPass?'loadingPlayerRadio':'loadingRadio'
+    const file=playerPass?'./player-pass.mp3?v=62':'./race-radio.mp3?v=59'
+    if (!this[key] && !this[loading]) {
+      this[loading] = fetch(new URL(file,import.meta.url))
         .then(response => {
           if (!response.ok) throw new Error('Radio unavailable')
           return response.arrayBuffer()
         })
         .then(data => this.ctx.decodeAudioData(data))
-        .then(buffer => { this.radio = buffer })
+        .then(buffer => { this[key] = buffer })
         .catch(() => {}) // Keep the corresponding text bubble.
-        .finally(() => { this.loadingRadio = null })
+        .finally(() => { this[loading] = null })
     }
-    return this.loadingRadio
+    return this[loading]
   }
 
-  // One replaceable bus for speech and overtake rewards. Duck only the
-  // driving mix, so the voice stays clear of the engine even at redline.
+  // A subsequent rank-up can play its short reward without clipping a
+  // player's line. All four drivers still share one speech slot.
   pass(kind, lead, level, line) {
     if (!this.mix || !level || this.ctx.state !== 'running') return
     const voice = kind !== 'gain'
     if (voice && !line) return
-    this.cue?.fade()
-    const cue = this.cue = new Mix(this.ctx, this.output, this.noise)
+    const playerPass = kind === 'overtake'
+    if (!playerPass) this.cue?.fade()
+    if (voice) {
+      this.playerCue?.fade()
+      this.playerCue = null
+      this.speakingUntil = 0
+    }
+    const cue = new Mix(this.ctx, this.output, this.noise)
+    if (playerPass) this.playerCue = cue
+    else this.cue = cue
     cue.bus.gain.value = level * (voice ? 1.45 : 1.25)
     const drive = this.mix.bus.gain, requested = this.ctx.currentTime
     const duck = (now,duration,depth) => {
@@ -504,19 +518,23 @@ export class RaceAudio {
     if (voice) {
       const speak = () => {
         const now = this.ctx.currentTime
-        if (!this.radio || this.cue !== cue || now-requested > .35 || this.ctx.state !== 'running') return
+        const buffer = playerPass ? this.playerRadio : this.radio
+        const active = playerPass ? this.playerCue : this.cue
+        if (!buffer || active !== cue || now-requested > .35 || this.ctx.state !== 'running') return
         const source = this.ctx.createBufferSource()
-        source.buffer = this.radio
+        source.buffer = buffer
         source.connect(cue.bus)
         cue.loops.push(source)
+        this.speakingUntil = now+lineSeconds-.16
         duck(now,lineSeconds-.16,.64)
         source.start(now,line.slot*lineSeconds,lineSeconds)
       }
-      if (this.radio) speak()
-      else this.loadRadio().then(speak)
+      if (playerPass ? this.playerRadio : this.radio) speak()
+      else this.loadRadio(playerPass).then(speak)
       return
     }
-    duck(requested,lead ? .32 : .22,.4)
+    if (this.playerCue && requested<this.speakingUntil) cue.bus.gain.value *= .62
+    else duck(requested,lead ? .32 : .22,.4)
     cue.burst(380, 6800, .38, .3, 1.25, 0, .097)
     cue.burst(720, 3200, .115, .235, 0, .025, .066)
     if (lead) {
@@ -551,6 +569,9 @@ export class RaceAudio {
   quiet() {
     this.valve?.fade()
     this.valve = null
+    this.playerCue?.fade()
+    this.playerCue = null
+    this.speakingUntil = 0
     this.cue?.fade()
     this.cue = null
     this.mix?.fade()

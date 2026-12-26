@@ -99,6 +99,15 @@
   #modes[data-choice=race] #raceOptions button {padding-inline:.58em}
 }
 
+/* Use individual scale so skewed and translated garage controls stay anchored. */
+main.layout button:enabled:not(#lamps):active {filter:brightness(1.4);box-shadow:inset 0 0 0 2px #bafff0}
+main.layout button:enabled:not(#lamps):focus-visible {outline:2px solid #8affe4;outline-offset:3px}
+main.layout button[data-car][aria-busy=true],#style458[aria-busy=true] #real458,
+#modes.entering #goRace {cursor:progress;background-image:linear-gradient(105deg,#0d3141,#187a78);color:white}
+@media (prefers-reduced-motion:no-preference) {
+  main.layout button:enabled:not(#lamps):active {scale:.95}
+}
+
 #impactCue {
   position:absolute;inset:0;pointer-events:none;z-index:4;--hit:#ffbc64;
   font:italic 900 clamp(14px,1.6vw,24px)/1.3 Arial,sans-serif

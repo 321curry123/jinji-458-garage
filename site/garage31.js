@@ -5875,7 +5875,20 @@ async function changeCar(id){
  }catch(err){if(request!==serial)return;console.error(err);Hu.textContent='加载失败，请重试';Hu.setAttribute('aria-busy','false')}
  finally{if(request===serial){window.syncGarage(activeCar);Ot('challenge').disabled=false}}
 }
-switches.forEach((el,idx)=>{el.disabled=false;el.onclick=()=>changeCar(idx)});
+let switching
+switches.forEach((el,idx)=>{
+ el.disabled=false
+ el.onclick=async()=>{
+  if(switching===el)return
+  switching?.removeAttribute('aria-busy')
+  switching=el
+  el.setAttribute('aria-busy','true')
+  const request=serial+1
+  try{await changeCar(idx)}finally{
+   if(request===serial){el.removeAttribute('aria-busy');switching=null}
+  }
+ }
+});
 document.querySelectorAll('[data-view]').forEach(el=>el.onclick=()=>{
  const [theta,up]=el.dataset.view.split(',').map(Number);if(k){frameCar(theta,up);n.target.y=1.49;t.position.y=1.49+up;n.update()}else if((activeCar===4||activeCar===1)&&theta===.65)defaultAngle(activeCar);else frameCar(theta,up)
 });

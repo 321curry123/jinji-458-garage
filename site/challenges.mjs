@@ -1,6 +1,8 @@
 // Metres along the route and metres right of centre. Keep the middle of
 // the 3.2 km runway open for straight-line runs, then force a line choice.
 const gate=(d,x,target=0)=>({d,x,kind:target?'speed':'charge',target,half:2.3})
+// Start the slide before the local apex. Keep both lap layouts close
+// enough to the centreline to carry yaw through the gate and unwind.
 const slide=(d,x)=>({d,x,kind:'slide',half:2.7})
 const block=(d,x,half=2.7)=>({d,x,kind:'block',half})
 const plans={
@@ -13,28 +15,28 @@ const plans={
     // Split the line on the exits. Leave space to change direction before
     // the next apex, especially through the descending-radius S bends.
     block(3865,-3.5),gate(4110,-3.6),block(4340,0,2.15),
-    gate(4500,-3.75),block(4780,3.1),slide(4990,-2.7),
+    gate(4500,-3.75),slide(4665,1.3),block(4780,3.1),
     gate(5180,-3.6,160),block(5285,-3.2),gate(5400,3.4),
     gate(5600,-3.75,135),block(5760,-3.1),gate(5990,3.6),
-    block(6120,3.3),slide(6265,-2.8),gate(6420,3.6),
-    block(6550,3.35),slide(6670,-2.75),block(6860,0,1.95),
+    block(6120,3.3),slide(6245,-1.4),gate(6420,3.6),
+    block(6550,3.35),slide(6648,-1.25),block(6860,0,1.95),
     gate(6960,3.45),gate(7085,-3.45),gate(7350,3.75,155),
     block(7510,3.45),gate(7700,-3.6),gate(7885,3.2)
   ],
   port:[
     gate(120,-3.8),block(277,-3.15),gate(449,3.9,165),
-    block(560,-3.45),gate(740,3.65),block(890,3.2),slide(1040,-2.6),
+    block(560,-3.45),gate(740,3.65),block(890,3.2),slide(1015,-1.25),
     block(1160,3.1),gate(1260,-3.3),gate(1385,3.4),gate(1520,-3.4),
     gate(1640,3.35),block(1780,0,2.12),gate(1910,3.5,135),
-    block(2040,3.15),slide(2180,-2.9),gate(2345,3.4),
-    block(2490,-3.15),slide(2715,-2.8),block(2855,3.1),
+    block(2040,3.15),slide(2158,-1.25),gate(2345,3.4),
+    block(2490,-3.15),slide(2695,-1.4),block(2855,3.1),
     gate(3000,3.6),block(3120,0,2.15),gate(3230,3.45),
-    slide(3360,-2.7),block(3490,-3.2),gate(3630,3.6),
+    slide(3342,-1.2),block(3490,-3.2),gate(3630,3.6),
     block(3820,-3.25),gate(4050,3.8,170)
   ],
   drift:[
-    gate(68,-2),slide(218,-2.4),slide(382,2.55),gate(505,2.5),
-    slide(606,-2.25),slide(755,2.4),slide(870,-2.6),slide(995,2.4)
+    gate(68,-2),slide(202,-1),slide(374,1),gate(505,2.5),
+    slide(597,-1),slide(738,1),slide(858,-1),slide(987,1)
   ]
 }
 

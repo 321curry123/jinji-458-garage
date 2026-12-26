@@ -1,4 +1,4 @@
-import {bypass} from './challenges.mjs?v=46'
+import {bypass} from './challenges.mjs?v=66'
 
 // A visual aid only. This module has no access to gas, brake or steering.
 // At each station, walk backward from the next corner to solve the maximum
@@ -21,7 +21,13 @@ export function linePlan(route,tune,events){
     let x=apex-clamp(ahead*190,-1.85,1.85)*(1-Math.abs(apex)/2.65)
     const near=events.find(e=>Math.abs(e.d-d)<64)
     if(near){
-      const target=near.kind==='block'?bypass(near,sample):near.x
+      let target=near.kind==='block'?bypass(near,sample):near.x
+      // Allow 2 m for the rear to swing out. Approach from the outside of
+      // the bend (even on a mirrored lap), then sweep through the opening.
+      if(near.kind==='slide'){
+        const turn=Math.sign(sample(near.d).k)
+        target-=turn*2*smooth(clamp((near.d-d+8)/22,0,1))
+      }
       x+=(target-x)*smooth(1-Math.abs(near.d-d)/64)
     }
     lane[i]=x

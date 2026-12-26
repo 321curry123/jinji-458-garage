@@ -5,13 +5,13 @@
 // coordinates as the player: d is metres along the centreline (unwrapped for
 // laps), x is metres right of the centreline. The renderer maps a rival to the
 // world with route.sample(d, 0, x); this module never touches Three.js.
-import {linePlan} from './guide.mjs?v=46'
+import {linePlan} from './guide.mjs?v=66'
 import {cornering} from './handling.mjs?v=63'
 import {Drivetrain, settings} from './drivetrain.mjs?v=44'
-import {ChallengeRun} from './challenges.mjs?v=58'
+import {ChallengeRun} from './challenges.mjs?v=66'
 import {createContacts} from './traffic.mjs?v=58'
 import {BodyFeedback} from './feedback.mjs?v=58'
-import {attacks, attackLines, approachBlock, attackTurn, shiftForExit} from './legend.mjs?v=63'
+import {attacks, attackLines, approachBlock, attackTurn, shiftForExit} from './legend.mjs?v=66'
 
 // All three shells (including their collision dimensions) are 458s.
 // Legend copies the player's mechanical setup, not the 458 presets.

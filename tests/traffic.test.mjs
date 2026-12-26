@@ -248,8 +248,8 @@ test('contact wraps at the seam, ignores finishers and resets cleanly',()=>{
 
 // Replay the same 458 guide inputs at each level. Continue timing
 // unfinished AI after the player's flag to compare all three lap times.
-function lap(key,difficulty,speedCap=90,nitro=true,tune={}){
-  const route=course(false,key),events=layout(key,0,nitro)
+function lap(key,difficulty,speedCap=90,nitro=true,tune={},events=layout(key,0,nitro)){
+  const route=course(false,key)
   const blocks=events.filter(e=>e.kind==='block')
   const playerTune={...tune,nitro}
   const rivals=createRivals({route,laps:1,difficulty,playerTune,eventsForLap:()=>events})
@@ -326,6 +326,26 @@ const previous = {
   lake: {standard:[144.257528,140.015943,136.320814],expert:[132.979320,129.348239,125.995019]},
   port: {standard:[103.339547,100.383305,96.962633],expert:[95.752073,92.480717,89.572999]}
 }
+// The former drift gates were plain steering targets. Replay those exact
+// targets for the historical timing check. Neither tier fires nitro.
+const oldAims = {
+  lake: [[4990,-2.7],[6265,-2.8],[6670,-2.75]],
+  port: [[1040,-2.6],[2180,-2.9],[2715,-2.8],[3360,-2.7]]
+}
+for(const key of ['lake','port'])test(key+': original pace on the previous driving line',()=>{
+  const events=layout(key).filter(e=>e.kind!=='slide')
+    .concat(oldAims[key].map(([d,x])=>({d,x}))).sort((a,b)=>a.d-b.d)
+  for(const [tier,baseline] of [['casual','standard'],['standard','expert']]){
+    const {times}=lap(key,tier,90,true,{},events)
+    times.forEach((t,i)=>assert.ok(Math.abs(t-previous[key][baseline][i])<.001))
+  }
+})
+
+// Timings for the same controls on the new, wider drift approaches.
+const driftLineTimes = {
+  lake: {casual:[144.347964,140.128889,136.417367],standard:[133.086447,129.446130,126.077463]},
+  port: {casual:[103.567617,100.587964,97.166263],standard:[95.950503,92.681395,89.770308]}
+}
 for(const key of ['lake','port'])test(key+': all three AI gain pace on each level and clear every barrier',()=>{
   const casual=lap(key,'casual'),standard=lap(key),expert=lap(key,'expert')
   assert.equal(casual.player,standard.player)
@@ -343,8 +363,8 @@ for(const key of ['lake','port'])test(key+': all three AI gain pace on each leve
   // A stock Legend grid beats the fastest Master on the default race.
   assert.ok(Math.max(...legend.times)<Math.min(...master.times))
   for(let i=0;i<3;i++){
-    assert.ok(Math.abs(casual.times[i]-previous[key].standard[i])<.001)
-    assert.ok(Math.abs(standard.times[i]-previous[key].expert[i])<.001)
+    assert.ok(Math.abs(casual.times[i]-driftLineTimes[key].casual[i])<.001)
+    assert.ok(Math.abs(standard.times[i]-driftLineTimes[key].standard[i])<.001)
     assert.ok(expert.times[i]<standard.times[i]-(key==='lake'?7:4.5))
     assert.ok(master.times[i]<expert.times[i]-1.5)
     assert.ok(legend.times[2-i]<master.times[i]-2.5)

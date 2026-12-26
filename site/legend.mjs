@@ -1,7 +1,7 @@
 // Driving policy only. No adjustment to the engine, distance, tyre grip or fuel.
 // Number 17 attacks at the lights. The other two leave a small reaction gap
 // and start their boost once they have room in the next lane.
-import {linePlan} from './guide.mjs?v=46'
+import {linePlan} from './guide.mjs?v=66'
 import {cornerAssist} from './handling.mjs?v=63'
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))

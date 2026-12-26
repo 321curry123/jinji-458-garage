@@ -10,21 +10,23 @@ import {BodyFeedback} from '../site/feedback.mjs'
 
 // Sample the guide as a reference, including on the drift circuit where it
 // isn't displayed. The driver can only hold/release keys every 100 ms.
-function buttons(line,route,gate,dist,x,speed,dx,bend){
+function buttons(line,route,gate,dist,x,speed,dx,bend,hold){
   const drift=route.key==='drift'
   const point=d=>line[Math.round((line.length-1)*(d%route.L)/route.L)]
   const target=point(dist).speed
   // Aim slightly ahead, damp sideways motion and steer against cornering wash.
   const aim=point(dist+speed*.34).x
   const demand=(aim-x)*3.5-dx*.43+bend*speed*speed*(drift?.123:.194)
-  const slide=drift && gate?.kind==='slide' && gate.d-dist<speed*.29
-  const turn=slide?Math.sign(gate.x):Math.abs(demand)>3?Math.sign(demand):0
-  return {turn,slide,gas:speed<target,brake:speed>target+1}
+  const slide=(drift||hold>0) && gate?.kind==='slide' && gate.d-dist<speed*(hold||.29)
+  // A powered slide follows the turn, including when lap two mirrors the gate.
+  const turn=slide?Math.sign(hold?route.sample(gate.d).k:gate.x):Math.abs(demand)>3?Math.sign(demand):0
+  const power=hold>0&&slide
+  return {turn,slide,gas:power||speed<target,brake:!power&&speed>target+1}
 }
 
-function driveRoute(id,key,nitro){
+function driveRoute(id,key,nitro,hold=0,angle){
   const drift=key==='drift',route=course(drift,key),{L,sample}=route
-  const drive=new Drivetrain(id,{nitro},drift)
+  const drive=new Drivetrain(id,{nitro,angle},drift)
   const run=new ChallengeRun(key,drive.tune.nitro)
   const body=new BodyFeedback(),race=drift?null:new RaceClock(route,3)
   const dt=1/90
@@ -35,7 +37,7 @@ function driveRoute(id,key,nitro){
   for(;ticks<limit&&!race?.finished;ticks++){
     const curve=sample(dist).k
     const bend=drift?curve:(sample(dist-7).k+2*curve+sample(dist+7).k)/4
-    if(ticks%9===0)input=buttons(line,route,run.next,dist,x,speed,tyres.dx,bend)
+    if(ticks%9===0)input=buttons(line,route,run.next,dist,x,speed,tyres.dx,bend,hold)
     const {turn,slide,gas,brake}=input
     braked||=brake
     tyres=cornering(dt,id,drive.tune,drift,speed,bend,turn,slide,brake,gas,tyres.steer,tyres.slip,tyres.dx,tyres.recovery)
@@ -57,7 +59,16 @@ function driveRoute(id,key,nitro){
       body.obstruction(crossing.force,crossing.side)
       assert.fail('barrier on lap '+(laps+1)+' at '+crossing.e.d+' m')
     }
-    if(crossing?.amount&&crossing.e.kind==='slide')slides++
+    if(crossing?.e.kind==='slide'){
+      if(hold){
+        const where=key+' / '+id+' / lap '+(laps+1)+' / '+crossing.e.d+' m / '+hold+' s'
+        assert.ok(crossing.amount,where+' missed')
+        assert.ok(tyres.angle>=(angle?45:30),where+' insufficient angle')
+        assert.equal(Math.sign(tyres.slip),Math.sign(curve),where+' wrong direction')
+        assert.ok(Math.abs(x)<5,where+' too near the rail')
+      }
+      if(crossing.amount)slides++
+    }
 
     if(race){
       race.advance(step,dt)
@@ -73,6 +84,7 @@ function driveRoute(id,key,nitro){
     }
   }
   assert.equal(run.hits,0)
+  if(hold)assert.ok(slides>=2*run.events.filter(e=>e.kind==='slide').length,'cover both lap layouts')
   if(nitro)assert.ok(run.passed>0)
   else{
     assert.ok(run.events.length>0 && run.events.every(e=>e.kind==='block'))
@@ -90,6 +102,13 @@ function driveRoute(id,key,nitro){
     assert.ok(validTrace(race.trace,3*L,race.elapsed))
   }
 }
+
+for(const key of ['lake','port','drift'])test(key+' — powered drifts clear every purple gate on both layouts',()=>{
+  for(const id of [0,2,4]){
+    for(const hold of [.36,.48,.60])driveRoute(id,key,true,hold)
+    driveRoute(id,key,true,.50,55)
+  }
+})
 
 for(const id of [0,2,4])for(const key of ['lake','port','drift']){
   for(const nitro of key==='drift'?[true]:[true,false]){

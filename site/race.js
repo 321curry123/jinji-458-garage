@@ -3,7 +3,7 @@ import {createBrakeLights} from './brake-lights.mjs?v=49'
 import {cornering} from './handling.mjs?v=63'
 import {createRollingWheels} from './rolling.mjs?v=61'
 import {contactMaterial,fitContact} from './contact-shadow.mjs?v=61'
-import {RaceAudio} from './race-audio.js?v=62'
+import {RaceAudio} from './race-audio.js?v=65'
 import {Drivetrain, isTuned} from './drivetrain.mjs?v=44'
 import {readTune} from './tuning.js?v=44'
 import {course, courseMap} from './course.mjs?v=46'
@@ -13,18 +13,18 @@ import {roadSurfaces} from './road-surface.mjs?v=61'
 import {loadCanopy, plantAvenue, lampHalo, exposureTravel} from './avenue.mjs?v=60'
 import {districts, districtBuilder, finishStructures} from './landmarks.mjs?v=62'
 import {RaceClock, recordKey, lapCount, formatTime as fmt, formatGap, validTrace} from './session.mjs?v=46'
-import {ChallengeRun, gateLabel, raceGrade, bypass, layout} from './challenges.mjs?v=58'
-import {createRivals} from './rivals.mjs?v=63'
+import {ChallengeRun, gateLabel, raceGrade, bypass, layout} from './challenges.mjs?v=66'
+import {createRivals} from './rivals.mjs?v=66'
 import {awareness} from './awareness.mjs?v=60'
 import {createImpacts} from './impacts.mjs?v=58'
 import {createHighlights, replayFrame, shotCamera} from './highlights.mjs?v=58'
-import {bindReactions} from './rival-reactions.mjs?v=62'
+import {bindReactions} from './rival-reactions.mjs?v=66'
 import {heading} from './traffic.mjs?v=58'
 import {bindControls} from './drive-controls.mjs?v=62'
 import {bindGuidePause} from './driving-guide.mjs?v=55'
 import {createOpponents, liveries, resultRows} from './opponents.mjs?v=61'
-import {buildChallenges} from './course-props.mjs?v=46'
-import {buildGuide,guideModes} from './guide.mjs?v=46'
+import {buildChallenges} from './course-props.mjs?v=66'
+import {buildGuide,guideModes} from './guide.mjs?v=66'
 
 const tau=Math.PI*2,clamp=(a,l,h)=>Math.max(l,Math.min(h,a))
 export async function createRace({s,car,waterfront,eastbank,surfaceView,reflectedCoast,shadow,phone,quality,target,scene,cam,group,mesh,plane,material,shader,texture,light,hemi,vec,exit}){
@@ -941,7 +941,7 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
   props.place(challenges.events)
   guide?.place(tune,challenges.events)
  }
- function update(dt){
+ function update(dt,intermediate){
   clock+=dt
   if(clock<0){
    drive.stage(dt,down('gas'),down('brake'))
@@ -996,6 +996,8 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
   }
   const split=raceClock.advance(step,dt)
   ;({dist,elapsed,cp,completed:loops}=raceClock)
+  // The final step is observed with the HUD's official order below.
+  if(stepField&&intermediate)reactions.observe(clock,loops*L+dist,x,stepField)
   if(stepField&&(raceClock.finished||recorder.due(elapsed)))recordStep(stepField)
   if(split!=null){
    if(raceClock.finished){finish();return}
@@ -1015,7 +1017,7 @@ export async function createRace({s,car,waterfront,eastbank,surfaceView,reflecte
   const now=performance.now(),delta=prev?(now-prev)/1000:0;prev=now
   if(delta>2){if(clock<0)return;pause();return}
   if(resizePending||quality.pending){size();resizePending=false}
-  for(let r=delta;r>0&&!done;r-=1/90)update(Math.min(r,1/90))
+  for(let r=delta;r>0&&!done;r-=1/90)update(Math.min(r,1/90),r>1/90)
   if(clock>=cueUntil)impactCue.hidden=true
   else if(!impactCue.hidden)impactCue.style.opacity=motion.matches?'1':String(Math.min(1,(cueUntil-clock)/.2))
   if(rivals&&!done)refreshOrder()

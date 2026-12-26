@@ -1,5 +1,9 @@
 import {lineSeconds} from './race-radio.mjs?v=62'
 
+// The offline takes fit the existing fast dialogue window. Keep the full
+// slot stride for seeking, but release the engine mix before the padding.
+const speechSeconds = lineSeconds / 1.2
+
 // The same credited recordings as the garage. Each window gives the start,
 // period, overlap (seconds) and firing frequency (Hz) measured in the clip.
 const engines = {
@@ -477,7 +481,7 @@ export class RaceAudio {
   loadRadio(playerPass=false) {
     const key=playerPass?'playerRadio':'radio'
     const loading=playerPass?'loadingPlayerRadio':'loadingRadio'
-    const file=playerPass?'./player-pass.mp3?v=62':'./race-radio.mp3?v=59'
+    const file=playerPass?'./player-pass.mp3?v=65':'./race-radio.mp3?v=65'
     if (!this[key] && !this[loading]) {
       this[loading] = fetch(new URL(file,import.meta.url))
         .then(response => {
@@ -525,9 +529,9 @@ export class RaceAudio {
         source.buffer = buffer
         source.connect(cue.bus)
         cue.loops.push(source)
-        this.speakingUntil = now+lineSeconds-.16
-        duck(now,lineSeconds-.16,.64)
-        source.start(now,line.slot*lineSeconds,lineSeconds)
+        this.speakingUntil = now+speechSeconds
+        duck(now,speechSeconds,.64)
+        source.start(now,line.slot*lineSeconds,speechSeconds)
       }
       if (playerPass ? this.playerRadio : this.radio) speak()
       else this.loadRadio(playerPass).then(speak)

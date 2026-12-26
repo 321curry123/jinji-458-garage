@@ -36,22 +36,63 @@ function defended(state, time, gap, car, player) {
   return true
 }
 
-// Compare official cumulative progress, never the lap-local station or the map.
+// Sample each rival's cumulative progress, not the net change of HUD rank.
+// Each completed pass gets one turn on the radio, even if several cars passed
+// during the same frame. Only player rewards require a full car of clearance.
 export function createPassDetector() {
-  const cars = new Map()
-  let lastRank, next = 0, blocked = 0, nextDefense = 0, chain
+  const cars = new Map(), taunts = []
+  let lastRank, blocked = 0, nextDefense = 0, chain
 
-  function interrupt() {
+  function clearPlayerCalls() {
     lastRank = chain = undefined
     for (const state of cars.values()) state.pass = state.attack = null
   }
 
+  function interrupt() {
+    clearPlayerCalls()
+    taunts.length = 0
+  }
+
   function contact(time) {
-    interrupt()
+    clearPlayerCalls()
     blocked = time + 1
   }
 
-  function update(time, order) {
+  // Intermediate physics steps can contain passes that cancel out before
+  // the next render. Observe those steps too, without updating the DOM.
+  function observe(time, progress, x, field) {
+    const pending = taunts.length
+    for (const car of field) {
+      if (car.id === 'player') continue
+      const gap = car.progress - progress
+      let state = cars.get(car.id)
+      if (!state) {
+        if (car.finished) continue
+        state = {gap, ahead:false, pass:null, attack:null, nextDefense:0}
+        cars.set(car.id, state)
+      }
+      // An exact tie keeps the last side. Passing a stationary player, passing
+      // during contact and losing a place in the first metres all count.
+      if (state.gap < 0 && gap > 0 && time >= 0) {
+        taunts.push({
+          fraction: -state.gap / (gap-state.gap),
+          cue: {kind:'loss', id:car.id, name:car.name, right:car.x > x}
+        })
+      }
+      if (car.finished) {
+        cars.delete(car.id)
+        continue
+      }
+      if (gap !== 0) state.gap = gap
+    }
+    // The standings are sorted by current position, not crossing time.
+    if (taunts.length > pending + 1) {
+      const pack = taunts.splice(pending)
+      taunts.push(...pack.sort((a,b) => a.fraction-b.fraction))
+    }
+  }
+
+  function update(time, order, radioFree = true) {
     const player = order.find(row => row.id === 'player')
     if (!player || player.finished) {
       interrupt()
@@ -59,58 +100,42 @@ export function createPassDetector() {
     }
     const rank = player.position
     if (chain && (rank > lastRank || time > chain.until)) chain = undefined
-    let loss, defense, gained = 0, from = rank
+    let defense, gained = 0, from = rank
+    observe(time, player.progress, player.x, order)
     for (const car of order) {
-      if (car === player) continue
-      if (car.finished) {
-        cars.delete(car.id)
-        continue
-      }
+      if (car === player || car.finished) continue
       const gap = car.progress - player.progress
-      let state = cars.get(car.id)
-      if (!state) {
-        state = {side:0, pass:null, next:0, attack:null, nextDefense:0}
-        cars.set(car.id, state)
-      }
-      if (time < 4 || time < blocked || time < next || time < nextDefense ||
-          time < state.nextDefense || (lastRank !== undefined && rank !== lastRank)) {
+      const state = cars.get(car.id)
+      if (time < 4 || time < blocked || time < nextDefense || time < state.nextDefense ||
+          (lastRank !== undefined && rank !== lastRank)) {
         state.attack = null
       } else if (defended(state,time,gap,car,player)) defense = car
-      // +1 means the rival is ahead. Arm at a full car length even during
-      // launch protection. Consume each crossing once, including suppressed ones.
-      const side = gap === 0 ? (car.position < rank ? 1 : -1) : Math.sign(gap)
-      if (state.side && state.side !== side) {
-        state.side = 0
-        const changed = lastRank !== undefined && (rank - lastRank) * side > 0
-        if (changed && time >= 4 && time >= blocked && player.vel > 0 &&
-            (side < 0 || (time >= next && time >= state.next))) {
-          state.pass = {side, from:lastRank, clearSince:null}
+
+      if (gap >= 5) state.ahead = true
+      if (state.ahead && gap < 0) {
+        state.ahead = false
+        if (rank < lastRank && time >= 4 && time >= blocked && player.vel > 0) {
+          state.pass = {from:lastRank, clearSince:null}
         }
       }
-      if (Math.abs(gap) >= 5) state.side = side
       const pass = state.pass
       if (!pass) continue
-      if (side !== pass.side || (rank - pass.from) * side <= 0 || (side > 0 && time < next)) {
+      if (gap >= 0 || rank >= pass.from) {
         state.pass = null
         continue
       }
-      if (Math.abs(gap) < 5) {
+      if (gap > -5) {
         pass.clearSince = null
         continue
       }
       pass.clearSince ??= time
       if (time < pass.clearSince + .35) continue
       state.pass = null
-      if (side < 0) {
-        from = Math.max(from, pass.from)
-        gained++
-      } else {
-        loss = car
-        state.next = time + 30
-        next = time + 10
-      }
+      from = Math.max(from, pass.from)
+      gained++
     }
     lastRank = rank
+    if (taunts.length && radioFree) return taunts.shift().cue
     if (gained) {
       // Only credit confirmed cars. A second car may still be alongside even
       // though the instantaneous HUD already shows first place.
@@ -119,15 +144,13 @@ export function createPassDetector() {
       chain = {from:start, count, until:time + 3}
       return {kind:'gain', from:start, rank:start-count, count}
     }
-    if (loss) return {kind:'loss', id:loss.id, name:loss.name, right:loss.x > player.x}
-    if (defense) {
-      next = time+lineSeconds
+    if (defense && radioFree) {
       nextDefense = time+10
       cars.get(defense.id).nextDefense = time+30
       return {kind:'defend', id:defense.id, name:defense.name, right:defense.x > player.x}
     }
   }
-  return {update, contact, interrupt}
+  return {update, observe, contact, interrupt}
 }
 
 // Keep the reward instant. Hold speech for the short whoosh, or a little
@@ -197,9 +220,9 @@ function place(cue, right) {
 
 export function bindReactions(cue, toggle, liveries, volume, play) {
   // The garage may already be open with the previous HTML when race.js loads.
-  if (!volume) return {reset(){}, interrupt(){}, contact(){}, update(){}, radioOn:()=>false}
+  if (!volume) return {reset(){}, interrupt(){}, contact(){}, observe(){}, update(){}, radioOn:()=>false}
   const pick = createLinePicker(), overtake=createOvertakeCall(pick)
-  let detector, until, enabled = true, level = 2, right, layout
+  let detector, until, enabled = true, level = 2, right, layout, radioFreeAt = 0
   try {
     enabled = localStorage.getItem(preference) !== '0'
     const stored = localStorage.getItem(volumeKey)
@@ -227,12 +250,14 @@ export function bindReactions(cue, toggle, liveries, volume, play) {
     radioOn: () => enabled && level > 0,
     reset(active) {
       overtake.reset()
+      radioFreeAt = 0
       detector = active ? createPassDetector() : null
       toggle.hidden = volume.hidden = !active
       cue.hidden = true
     },
     interrupt() {
       detector?.interrupt()
+      radioFreeAt = 0
       overtake.reset()
       cue.hidden = true
     },
@@ -240,16 +265,21 @@ export function bindReactions(cue, toggle, liveries, volume, play) {
       if (!detector) return
       detector.contact(time)
       overtake.reset()
-      if (!cue.hidden) cue.hidden = true
+      if (cue.dataset.kind !== 'loss') cue.hidden = true
+    },
+    observe(time, progress, x, field) {
+      detector?.observe(time, progress, x, field)
     },
     update(time, order) {
       if (!detector) return
-      const crossing = detector.update(time, order)
+      const crossing = detector.update(time, order, time >= radioFreeAt)
       const call = enabled && overtake.update(time,crossing,order)
       const event = call ? call.event : crossing
       if (event && (enabled || event.kind === 'gain')) {
         const gain = event.kind === 'gain'
         const defend = event.kind === 'defend'
+        // A pack shares one speech channel. A counter-pass still cuts in.
+        radioFreeAt = event.kind === 'loss' ? time + lineSeconds : 0
         const speaker = defend || gain ? 'player' : event.id
         const line = gain ? overtake.current(time) : pick(speaker)
         const lead = event.rank === 1

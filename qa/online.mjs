@@ -8,18 +8,19 @@ import {chromium} from 'playwright-core'
 import {PNG} from 'pngjs'
 import jsQR from 'jsqr'
 import {startServer} from '../room/server.mjs'
-import {COLUMNS,NAMES} from '../site/online/protocol.mjs'
+import {COLUMNS,HZ,NAMES} from '../site/online/protocol.mjs'
+import {LAP} from '../site/course.mjs'
 import {nativeChrome} from './native.mjs'
 import {temporaryTLS} from './tls.mjs'
 import {startPages} from './pages.mjs'
 
 const what=process.argv[2]||'all'
-assert.ok(['all','duel','three','four','solo','isolation','screens','lifecycle','soak','pages','secure'].includes(what))
+assert.ok(['all','duel','three','four','solo','isolation','screens','lifecycle','soak','pages','secure','reload','sharing','series','finish'].includes(what))
 const dir=resolve('.neon/online-qa',what)
 await mkdir(dir,{recursive:true})
 const windows='C:/Program Files/Google/Chrome/Application/chrome.exe'
 const executablePath=process.env.NEON_CHROME||(process.platform==='win32'?windows:undefined)
-const tls=what==='secure'?temporaryTLS():null
+const tls=['secure','series'].includes(what)?temporaryTLS():null
 const app=what==='pages'||tls?await startPages(tls):await startServer({port:0})
 const browsers=[],drivers=[],issues=[],results={scenarios:[],warnings:[]}
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
@@ -153,6 +154,7 @@ function observe({wsOnly,columns,key}) {
     const notice=document.getElementById('notice'),kind=document.getElementById('kind')
     const note=document.getElementById('roomRaceNote')
     new MutationObserver(()=>{
+      if(note.textContent.includes('真人已完赛'))metrics.aiGrace??=note.textContent
       if(note.textContent.includes('你已冲线') && !note.textContent.includes('4/4') && !metrics.waiting) {
         metrics.waiting=note.textContent
         metrics.waitingLabel=document.getElementById('split').textContent
@@ -204,13 +206,20 @@ async function garage(p,url=app.url+'/') {
 }
 async function create(p,route='port',laps=1) {
   await p.click('#onlinePlay')
-  await p.click('[data-track='+route+']')
-  while(parseInt(await text(p,'roomLaps'))!==laps)await p.click(parseInt(await text(p,'roomLaps'))<laps?'#roomPlus':'#roomMinus')
   await p.click('#roomCreate')
+  await visible(p,'roomGrid')
+  if(route!=='port'||laps!==1){
+    await p.click('#roomEdit')
+    await p.click('[data-track='+route+']')
+    while(parseInt(await text(p,'roomLaps'))!==laps)await p.click(parseInt(await text(p,'roomLaps'))<laps?'#roomPlus':'#roomMinus')
+    await p.click('#applyRules')
+    await p.waitForFunction(n=>document.querySelector('#roomTrack').textContent.includes(n+' 圈'),laps)
+  }
   await visible(p,'roomQR')
   assert.equal(await p.isDisabled('#roomStart'),true)
 }
 async function decode(p) {
+  await p.waitForSelector('#zoomQR:enabled')
   const img=PNG.sync.read(await p.locator('#roomQR').screenshot())
   const qr=jsQR(Uint8ClampedArray.from(img.data),img.width,img.height)
   assert.ok(qr?.data.startsWith(app.url+'/#join='))
@@ -218,31 +227,27 @@ async function decode(p) {
   return qr.data
 }
 async function invite(host,guest,method='qr',touch=false) {
-  // Welcome and the regenerated invitation arrive on separate sockets.
+  // A friend's admission must leave the shared invitation valid.
   await visible(host,'inviteCode')
   const old=await text(host,'inviteCode')
-  assert.match(old,/^\d{6}$/)
+  assert.match(old,/^\d{3} \d{3}$/)
   if(method==='qr') {
-    await garage(guest,await decode(host))
-    await visible(guest,'promptAction')
+    await guest.goto(await decode(host),{waitUntil:'domcontentloaded'})
+    await guest.waitForFunction(()=>document.querySelector('#promptAction').textContent==='入座')
+    assert.ok(await guest.evaluate(()=>!performance.getEntriesByType('resource').some(x=>/garage31|[.]glb/.test(x.name))))
+    assert.equal(await host.locator('#roomSeats li:not(.vacant)').count(),1)
     assert.equal(new URL(guest.url()).hash,'')
     if(touch)await guest.tap('#promptAction')
     else await guest.click('#promptAction')
   } else {
     await guest.click('#onlinePlay')
     await guest.fill('#roomCode',old)
-    await guest.click('#roomJoin button')
   }
-  await visible(host,'allowSeat')
-  await visible(guest,'roomProof')
-  assert.equal(await text(guest,'roomProof'),await text(host,'hostProof'))
-  await host.click('#allowSeat')
-  await visible(guest,'roomReady')
-  await host.waitForFunction(()=>document.querySelector('#confirmPanel').hidden)
-  assert.notEqual(await text(host,'inviteCode'),old)
+  await visible(guest,'roomGrid')
+  assert.equal(await text(host,'inviteCode'),old)
 }
 async function startRound(pages) {
-  await Promise.all(pages.map(p=>p.click('#roomReady')))
+  await Promise.all(pages.map(p=>p.waitForFunction(()=>document.querySelector('#roomReady').textContent==='已自动就绪')))
   await pages[0].waitForSelector('#roomStart:enabled')
   await pages[0].click('#roomStart')
   await Promise.all(pages.map(p=>p.waitForFunction(()=>document.querySelector('#notice').textContent==='3')))
@@ -256,7 +261,7 @@ async function green(pages) {
   assert.ok(skew<100,'observed start skew should be below 100 ms on loopback')
   return skew
 }
-async function flags(pages,seconds,label) {
+async function flags(pages,seconds,label,finishers=4) {
   const t0=Date.now()
   let next=0,captured=false
   while(!await pages[0].isVisible('#raceResult')) {
@@ -280,6 +285,9 @@ async function flags(pages,seconds,label) {
   const rows=await Promise.all(pages.map(equalRows))
   const states=await Promise.all(pages.map(telemetry))
   assert.equal(rows[0].length,4)
+  // Capture the settled panel, not its transparent opening animation.
+  await Promise.all(pages.map(p=>p.locator('#victory .finishPanel').evaluate(
+    el=>Promise.all(el.getAnimations().filter(a=>a.effect.getTiming().iterations===1).map(a=>a.finished)))))
   for(let i=0;i<pages.length;i++) {
     assert.deepEqual(rows[i],rows[0])
     assert.equal(states[i].finish.length,1)
@@ -294,7 +302,7 @@ async function flags(pages,seconds,label) {
     assert.equal(await pages[i].locator('#raceResult li.you').count(),1)
     await shot(pages[i],label+'-finish-'+i)
   }
-  assert.ok(states[0].finish[0].result.every(r=>r.time>0))
+  assert.ok(states[0].finish[0].result.every((r,i)=>i<finishers?r.time>0:r.time===null))
   if(label!=='three')assert.ok(states.some(s=>s.waiting),'first human did not see the waiting screen')
   log('Identical results',rows[0])
   return {rows:rows[0],states}
@@ -358,6 +366,35 @@ async function duel() {
   await endRoom(a,[b])
   results.scenarios.push({case:'duel',skew,...result})
 }
+// A straight run on the lake puts both players ahead of casual AI. The
+// relay lets us compare the last authoritative tick with the crossing time.
+async function finishGrace() {
+  const a=await driver(0),b=await driver(1,{wsOnly:true}),pages=[a,b]
+  await garage(a)
+  await create(a)
+  await a.click('#roomEdit')
+  await a.click('[data-track=lake]')
+  await a.click('[data-level=casual]')
+  await a.click('#applyRules')
+  await a.waitForFunction(()=>document.querySelector('#raceRules').textContent.includes('休闲'))
+  await invite(a,b)
+  await startRound(pages)
+  await retryDrive(pages)
+  const skew=await green(pages)
+  const report=await flags(pages,200,'finish',2)
+  await Promise.all(pages.map(p=>p.keyboard.up('w')))
+  const {states,rows}=report
+  const order=states[0].finish[0].result
+  assert.deepEqual(order.slice(0,2).map(r=>r.slot).sort(),[0,1])
+  assert.ok(order[2].metres>=order[3].metres && order[2].metres<LAP && order[3].metres>0)
+  for(const i of [2,3])assert.equal(rows[i][2],'还剩 '+Math.ceil(LAP-order[i].metres)+' m')
+  for(const state of states)assert.match(state.aiGrace,/真人已完赛.*[1-3] s 后结算/)
+  const ticks=states[0].tick-Math.ceil(order[1].time*HZ)
+  assert.equal(ticks,2.5*HZ,'AI grace must end 2.5 s after the last human crossing tick')
+  await endRoom(a,[b])
+  results.scenarios.push({case:'finish',skew,ticks,...report})
+  log('Both humans finished, AI ranked by distance after',ticks,'ticks')
+}
 async function touchDrive(p) {
   const cdp=await p.context().newCDPSession(p)
   async function point(name,id) {
@@ -400,7 +437,7 @@ async function pack(n) {
   await Promise.all(pages.map(p=>garage(p)))
   await create(a,n===4?'lake':'port',n===4?2:1)
   for(const guest of pages.slice(1))await invite(a,guest,'code')
-  if(n===4)assert.equal(await a.isVisible('#roomQR'),false)
+  if(n===4)assert.equal(await a.locator('#roomSeats li.vacant').count(),0)
   await b.setViewportSize({width:844,height:390})
   await b.waitForFunction(()=>document.querySelector('#roomPing').textContent.includes('WebRTC'))
   assert.match(await text(pages.at(-1),'roomPing'),/WS/)
@@ -464,18 +501,120 @@ async function pack(n) {
   await endRoom(a,pages.slice(1))
   results.scenarios.push({case:label,skew,...result})
 }
+async function sharing(){
+  const a=await driver(0,{native:true,touch:true}),b=await driver(1,{touch:true})
+  await Promise.all([garage(a),garage(b)])
+  await create(a)
+  await a.waitForFunction(()=>document.querySelector('#roomReady').textContent==='已自动就绪')
+  const code=await text(a,'inviteCode')
+  // Exercise Chrome's visibility events, without opening a share sheet or
+  // sending an actual message. A second player can join in the meantime.
+  const other=await a.context().newPage()
+  let hidden
+  try {
+    await other.bringToFront()
+    await a.waitForFunction(()=>document.hidden,null,{polling:100})
+    hidden=Date.now()
+    await b.tap('#onlinePlay')
+    await b.fill('#roomCode',code)
+    await visible(b,'roomGrid')
+    await b.waitForFunction(()=>testDriver.metrics.hold)
+    await shot(b,'joined-while-away')
+    log('Host tab hidden, guest seated. Testing a 115 second share window.')
+    await wait(Math.max(0,115000-(Date.now()-hidden)))
+    assert.ok((await telemetry(b)).hold)
+  } finally {
+    await a.bringToFront()
+    await other.close()
+  }
+  const awayMs=Date.now()-hidden
+  await a.waitForSelector('#roomStart:enabled')
+  assert.equal(code,await text(a,'inviteCode'))
+  assert.deepEqual((await telemetry(b)).seats,['here','here','AI','AI'])
+  await shot(a,'returned-from-sharing')
+  await endRoom(a,[b])
+  results.scenarios.push({case:'sharing',awayMs})
+}
+async function reloadRace() {
+  const a=await driver(0,{touch:true}),b=await driver(1),pair=[a,b]
+  await Promise.all(pair.map(p=>garage(p)))
+  await create(a)
+  const code=await text(a,'inviteCode')
+  await invite(a,b,'code')
+  await a.waitForSelector('#roomStart:enabled')
+  const times=[]
+  async function refresh(p,label) {
+    const t=Date.now()
+    await p.reload({waitUntil:'domcontentloaded'})
+    if(label==='lobby') {
+      await a.waitForSelector('#roomStart:enabled')
+      assert.equal(await text(a,'inviteCode'),code)
+      assert.equal(await a.locator('#roomSeats li:not(.vacant)').count(),2)
+    } else {
+      await visible(p,'race')
+      await a.waitForFunction(()=>testDriver.metrics.latest?.[0].d>1 && !testDriver.metrics.hold &&
+        testDriver.metrics.latest[1].auto===0)
+      await b.waitForFunction(()=>!testDriver.metrics.hold)
+      await retryDrive(pair)
+      await a.waitForFunction(()=>testDriver.metrics.latest.slice(0,2).every(c=>c.mask===1))
+    }
+    times.push({label,ms:Date.now()-t})
+    log('Reloaded',times.at(-1))
+  }
+  await refresh(a,'lobby')
+  await a.setViewportSize({width:844,height:390})
+  await startRound(pair)
+  await retryDrive(pair)
+  const skew=await green(pair)
+  await a.waitForFunction(()=>testDriver.metrics.latest[1].d>200)
+  await refresh(b,'guest')
+  await a.waitForFunction(()=>testDriver.metrics.latest[0].d>800)
+  await a.keyboard.down('Shift')
+  await wait(1100)
+  await a.keyboard.up('Shift')
+  const before=(await telemetry(a)).latest
+  await refresh(a,'host')
+  const after=(await telemetry(a)).latest
+  for(let i=0;i<4;i++)assert.ok(after[i].d>=before[i].d && after[i].d<before[i].d+95,'Resume must keep progress')
+  assert.ok(after[0].charge<1)
+  assert.ok((await telemetry(b)).holds>0)
+  await shot(a,'host-restored')
+  await shot(b,'guest-restored')
+  const result=await flags(pair,165,'reload')
+  await Promise.all(pair.map(p=>p.keyboard.up('w')))
+  await b.reload({waitUntil:'domcontentloaded'})
+  await b.waitForFunction(()=>document.querySelector('#promptTitle').textContent==='本局成绩')
+  await shot(b,'restored-results')
+  await b.click('#roomScores')
+  assert.equal(await text(b,'teamRounds'),'已赛 1 局')
+  await shot(b,'restored-scores')
+  await b.click('#backFromScores')
+  await b.click('#promptAction')
+  await a.click('#again37')
+  await a.waitForSelector('#roomStart:enabled')
+  assert.equal(await text(a,'inviteCode'),code)
+  await a.click('#roomEdit')
+  await a.click('[data-track=lake]')
+  await a.click('#applyRules')
+  await b.waitForFunction(()=>document.querySelector('#roomTrack').textContent.includes('金鸡湖'))
+  await startRound(pair)
+  await endRoom(a,[b])
+  results.scenarios.push({case:'reload',times,skew,before,after,...result})
+}
 async function lifecycle() {
   const a=await driver(0,{native:true}), b=await driver(1,{native:true}),pages=[a,b]
   await Promise.all(pages.map(p=>garage(p)))
   await create(a)
+  await a.click('#roomApproval')
   const code=await text(a,'inviteCode')
   await b.click('#onlinePlay')
   await b.fill('#roomCode',code)
-  await b.click('#roomJoin button')
+  await visible(a,'denySeat')
   await a.click('#denySeat')
   await b.waitForFunction(()=>document.querySelector('#promptText').textContent.includes('未接受'))
   await b.click('#roomClose')
-  assert.notEqual(code,await text(a,'inviteCode'))
+  assert.equal(code,await text(a,'inviteCode'))
+  await a.click('#roomApproval')
   await invite(a,b,'code')
   await b.setViewportSize({width:844,height:390})
   await b.waitForFunction(()=>document.querySelector('#roomPing').textContent.includes('WebRTC'))
@@ -556,7 +695,7 @@ async function screens() {
       const r=b.getBoundingClientRect(),box=d.getBoundingClientRect()
       return r.width && (r.left<box.left-1 || r.right>box.right+1)
     }).map(b=>b.id||b.textContent)
-    const clips=[...d.querySelectorAll('#roomCreate,#roomJoin button,#roomReady,#roomStart')].filter(b=>{
+    const clips=[...d.querySelectorAll('#roomCreate,#roomCode,#roomReady,#roomStart')].filter(b=>{
       const r=b.getBoundingClientRect(),box=d.getBoundingClientRect()
       return r.width && (r.top<box.top || r.bottom>box.bottom)
     }).map(b=>b.id||b.textContent)
@@ -660,7 +799,7 @@ async function solo() {
   await p.click('#back')
   assert.ok(!await p.isVisible('#race'))
   const assets=await p.evaluate(()=>performance.getEntriesByType('resource').map(r=>r.name.split('/').at(-1)))
-  for(const key of ['gantry.mjs?v=67','street-reflection.mjs?v=67','race.js?v=77','drive-controls.mjs?v=68'])assert.ok(assets.includes(key),key)
+  for(const key of ['gantry.mjs?v=67','street-reflection.mjs?v=67','race.js?v=79','drive-controls.mjs?v=68'])assert.ok(assets.includes(key),key)
   assert.equal((await telemetry(p)).opens,0)
   assert.equal((await telemetry(p)).workers,0)
   assert.equal(await p.evaluate(k=>localStorage.getItem(k),savedKey),'81.123')
@@ -686,10 +825,12 @@ async function isolation() {
   const before=await Promise.all(pages.map(records))
   await a.click('#challenge')
   await a.click('#modeOnline')
+  await a.click('#roomCreate')
+  await a.click('#roomEdit')
   await a.click('[data-track=lake]')
   await a.click('[data-level=expert]')
   await a.click('#roomPlus')
-  await a.click('#roomCreate')
+  await a.click('#applyRules')
   await visible(a,'roomQR')
   await invite(a,b,'code')
   assert.match(await text(b,'roomTrack'),/金鸡湖.*2 圈/)
@@ -744,6 +885,7 @@ async function pages() {
   await visible(p,'roomOffline')
   assert.ok(!await p.isVisible('#roomCreate'))
   assert.match(await text(p,'roomOffline'),/同一 Wi-Fi/)
+  assert.doesNotMatch(await text(p,'roomOffline'),/npm |node |--lan|192[.]168/)
   await shot(p,'pages-offline')
   for(const [width,height] of [[320,568],[390,844],[568,320]]) {
     await p.setViewportSize({width,height})
@@ -805,8 +947,8 @@ async function pages() {
   await p.click('#scene-prev')
   await p.waitForSelector('#scene-menu[data-scene="0"]')
   await drive(0,'port','time','星港码头计时挑战','458 ITALIA')
-  for(const path of ['garage31.js?v=77','compact.mjs?v=77','hk-city.mjs?v=77','race.js?v=77',
-    'gantry.mjs?v=67','street-reflection.mjs?v=67','vehicle-finish.mjs?v=77','traffic.mjs?v=77',
+  for(const path of ['garage31.js?v=79','friends.js?v=70','online/lobby.mjs?v=70','compact.mjs?v=77','hk-city.mjs?v=77','race.js?v=79',
+    'gantry.mjs?v=67','street-reflection.mjs?v=67','vehicle-finish.mjs?v=77','traffic.mjs?v=78',
     'rx7.glb?v=77','spider.glb?v=77','urus.glb?v=77','huracan.glb','italia30.glb'])assert.ok(requests.has(path),path)
   assert.deepEqual(sockets,[])
   assert.equal((await telemetry(p)).workers,0)
@@ -817,7 +959,7 @@ async function pages() {
 // Use two distinct ephemeral HTTPS origins. Give each isolated browser
 // the site's real index with only the deployment meta tag populated.
 async function secure() {
-  const signal=await startServer({tls,port:0,gameOrigin:app.origin})
+  const signal=await startServer({tls,port:0,gameOrigin:app.origin,hosted:true})
   try {
     const a=await driver(0),b=await driver(1,{wsOnly:true}),pages=[a,b]
     const expected=signal.url.replace('https:','wss:')+'/room'
@@ -828,7 +970,7 @@ async function secure() {
     await create(a)
     app.configure(expected)
     await invite(a,b)
-    assert.deepEqual(sockets,[expected,expected])
+    assert.deepEqual(sockets,[expected,expected,expected])
     await startRound(pages)
     await retryDrive(pages)
     const skew=await green(pages)
@@ -840,6 +982,82 @@ async function secure() {
     await endRoom(a,[b])
     results.scenarios.push({case:'secure',skew,states:await Promise.all(pages.map(telemetry))})
     log('Separate HTTPS game and WSS room origins, QR, admission, countdown and driving OK')
+  } finally {await signal.close()}
+}
+// Four complete rounds in one unchanged team. Both simulated phones hold
+// their own touch pedal in a real Chrome document, via separate HTTPS/WSS.
+async function series() {
+  const signal=await startServer({tls,port:0,gameOrigin:app.origin,hosted:true})
+  try {
+    app.configure(signal.url.replace('https:','wss:')+'/room')
+    const a=await driver(0,{touch:true}),b=await driver(1,{touch:true,wsOnly:true})
+    const pages=[a,b]
+    await garage(a)
+    await create(a)
+    const code=await text(a,'inviteCode')
+    await invite(a,b,'qr',true)
+    await Promise.all(pages.map(p=>p.setViewportSize({width:844,height:390})))
+    const touch=await Promise.all(pages.map(p=>p.context().newCDPSession(p)))
+    const scores=[0,0],rounds=[]
+    async function gas(i) {
+      const pedal=pages[i].locator('[data-btn=gas]')
+      const r=await pedal.boundingBox()
+      assert.ok(r)
+      await touch[i].send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{id:1,x:r.x+r.width/2,y:r.y+r.height/2}]})
+      await pages[i].waitForSelector('[data-btn=gas].on')
+    }
+    for(let round=1;round<=4;round++) {
+      const label='series-'+round
+      if(round>1){
+        // Reset QA observers only. Navigation, races and results use the UI.
+        for(const p of pages)await p.evaluate(()=>Object.assign(testDriver.metrics,{go:[],finish:[],finishSounds:0,waiting:null}))
+        await a.tap('#roomEdit')
+        await a.tap('[data-level='+(round%2?'standard':'casual')+']')
+        await a.tap('#applyRules')
+        await b.waitForFunction(word=>document.querySelector('#raceRules').textContent.includes(word),round%2?'标准':'休闲')
+      }
+      await startRound(pages)
+      await gas((round+1)%2)
+      const skew=await green(pages)
+      await wait(3400)
+      await gas(round%2)
+      await wait(1350)
+      for(const p of pages)assert.ok(+await text(p,'speed')>10)
+      await shot(a,label+'-drive')
+      const {rows,states}=await flags(pages,178,label)
+      assert.equal(states[0].finish[0].round,round)
+      assert.ok(states[0].ws.frame>1000)
+      assert.ok(states[1].ws.input>500)
+      const racers=states[0].finish[0].result.filter(r=>r.slot<=1)
+      assert.ok(racers.every(r=>!r.assisted))
+      racers.forEach((r,index)=>scores[r.slot]+=4-index)
+      await Promise.all(touch.map(c=>c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})))
+      for(const p of pages) {
+        await p.tap('#raceScores')
+        await visible(p,'teamBoard')
+        assert.equal(await text(p,'teamRounds'),'已赛 '+round+' 局')
+        const read=await p.locator('#teamRows li').evaluateAll(items=>items.map(el=>[
+          el.querySelector('span').textContent.slice(1,3),parseInt(el.querySelector('strong').textContent)
+        ]))
+        assert.deepEqual(read.sort(),[['01',scores[0]],['17',scores[1]]])
+      }
+      await shot(a,label+'-scores')
+      await a.tap('#backFromScores')
+      await a.tap('#again37')
+      assert.ok(await b.isVisible('#teamBoard'))
+      await b.tap('#backFromScores')
+      await b.tap('#again37')
+      await Promise.all(pages.map(p=>visible(p,'roomGrid')))
+      assert.equal(await text(a,'inviteCode'),code)
+      assert.equal(await a.locator('#roomSeats .vacant').count(),2)
+      await b.tap('#roomScores')
+      assert.equal(await text(b,'teamRounds'),'已赛 '+round+' 局')
+      await b.tap('#backFromScores')
+      rounds.push({round,skew,rows,scores:[...scores]})
+      log('Team after',round,'rounds',scores)
+    }
+    await endRoom(a,[b])
+    results.scenarios.push({case:'series',rounds})
   } finally {await signal.close()}
 }
 async function soak() {
@@ -889,15 +1107,19 @@ async function run(fn) {
 }
 try {
   if(['duel','all'].includes(what))await run(duel)
+  if(what==='finish')await run(finishGrace)
   if(['three','all'].includes(what))await run(()=>pack(3))
   if(['four','all'].includes(what))await run(()=>pack(4))
   if(['solo','all'].includes(what))await run(solo)
   if(['isolation','all'].includes(what))await run(isolation)
   if(['screens','all'].includes(what))await run(screens)
   if(['lifecycle','all'].includes(what))await run(lifecycle)
+  if(what==='reload')await run(reloadRace)
+  if(what==='sharing')await run(sharing)
   if(['soak','all'].includes(what))await run(soak)
   if(what==='pages')await run(pages)
   if(what==='secure')await run(secure)
+  if(what==='series')await run(series)
   assert.ok(results.scenarios.length,'Choose a valid QA scenario')
   assert.deepEqual(issues,[])
   results.passed=true

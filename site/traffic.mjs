@@ -105,8 +105,7 @@ function proposal(car,from) {
   }
 }
 
-export function createContacts(L, sample, onPair) {
-  const touching = new Set()
+export function createContacts(L, sample, onPair, touching=new Set()) {
   let cooldown = 0
   function reset() { touching.clear(); cooldown = 0 }
 

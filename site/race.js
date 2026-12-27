@@ -7,24 +7,24 @@ import {RaceAudio} from './race-audio.js?v=67'
 import {Drivetrain, isTuned} from './drivetrain.mjs?v=67'
 import {readTune} from './tuning.js?v=67'
 import {course, courseMap} from './course.mjs?v=73'
-import {detailTexture, panorama, pavement} from './shores.mjs?v=77'
-import {createNightLights,markCasters,locateLights} from './night-lights.mjs?v=77'
+import {detailTexture, panorama, pavement} from './shores.mjs?v=78'
+import {createNightLights,markCasters,locateLights} from './night-lights.mjs?v=78'
 import {roadSurfaces} from './road-surface.mjs?v=61'
 import {loadCanopy, plantAvenue, lampHalo, exposureTravel} from './avenue.mjs?v=60'
-import {districts, districtBuilder, finishStructures} from './landmarks.mjs?v=77'
+import {districts, districtBuilder, finishStructures} from './landmarks.mjs?v=78'
 import {RaceClock, recordKey, lapCount, formatTime as fmt, formatGap, validTrace} from './session.mjs?v=67'
 import {ChallengeRun, gateLabel, raceGrade, bypass, layout} from './challenges.mjs?v=73'
-import {createRivals,RIVALS} from './rivals.mjs?v=77'
+import {createRivals,RIVALS} from './rivals.mjs?v=78'
 import {reflectOnRoad,streetReflection} from './street-reflection.mjs?v=67'
 import {buildGantry,buildStart,stripeStart} from './gantry.mjs?v=67'
 import {awareness} from './awareness.mjs?v=60'
 import {createImpacts} from './impacts.mjs?v=58'
 import {createHighlights, replayFrame, shotCamera} from './highlights.mjs?v=58'
 import {bindReactions} from './rival-reactions.mjs?v=66'
-import {heading} from './traffic.mjs?v=77'
+import {heading} from './traffic.mjs?v=78'
 import {bindControls} from './drive-controls.mjs?v=68'
 import {bindGuidePause} from './driving-guide.mjs?v=55'
-import {createOpponents, liveries, resultRows} from './opponents.mjs?v=77'
+import {createOpponents, liveries, resultRows} from './opponents.mjs?v=79'
 import {buildChallenges} from './course-props.mjs?v=77'
 import {buildGuide,guideModes} from './guide.mjs?v=73'
 
@@ -1129,7 +1129,8 @@ export async function createRace({s,car,harbour,waterfront,eastbank,surfaceView,
   const note=$('roomRaceNote')
   const remaining=Math.max(0,Math.ceil(state.limit-clock))
   const text=onlineMessage || (crossed?'你已冲线　P'+rank()+'　·　'+fmt(me.finishTime)+'\n'+
-   '等待其余车手　'+order.filter(c=>c.finished).length+'/4　·　'+remaining+' s':
+   (state.driversLeft?'等待 '+state.driversLeft+' 位车手　·　最多 '+remaining+' s':
+    '真人已完赛　·　'+(remaining>0&&remaining<=3?remaining+' s 后结算':'正在结算')):
    remaining<=30?'完赛倒计时　'+remaining+' s':state.status)
   if(note.textContent!==text)note.textContent=text
   note.hidden=!text
@@ -1201,7 +1202,7 @@ export async function createRace({s,car,harbour,waterfront,eastbank,surfaceView,
   let nearby
   if(rivals){
    if(!done)nearby=rear.update(field,dist,x,vel,route,clock,opponents)
-   opponents.update(field,route,dist,delta,camera.position)
+   opponents.update(field,route,dist,delta,camera.position,crossed?x:null)
   }
   reflection.draw(camera,quality.config.reflectionSize)
   // Shader compilation and the starting grid do not represent driving load.

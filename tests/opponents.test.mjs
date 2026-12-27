@@ -71,6 +71,14 @@ test('three pooled 458s share assets but isolate paint, brakes, positions and re
   assert.equal(rigs[0].visible,false,'the chase camera cannot see inside a rival')
   opponents.update(cars,route,0,.1,{...lens,y:8})
   assert.equal(rigs[0].visible,true,'the high starting shot still shows the field')
+  // The last pre-finish snapshot of a real four-car port race. The final
+  // competitor is still driving, but the listener is parked on the line.
+  const arrivals=cars.map((car,i)=>({...car,d:4197.8553,x:i?3.4:-.0451}))
+  opponents.update(arrivals,route,4200,.1,null,.182)
+  assert.equal(rigs[0].visible,false,'a finishing car must not be drawn through the parked player')
+  assert.equal(rigs[1].visible,true,'another lane stays visible')
+  opponents.update(arrivals,route,4200,.1)
+  assert.equal(rigs[0].visible,true,'running players still see the entire field')
   opponents.update(cars,route,900,.1)
   assert.ok(rigs.every(r=>!r.visible))
   opponents.detach()

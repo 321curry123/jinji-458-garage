@@ -3,7 +3,7 @@ import {attackLines, attackTurn, approachBlock} from '../legend.mjs?v=73'
 import {cornering} from '../handling.mjs?v=67'
 import {settings} from '../drivetrain.mjs?v=67'
 import {layout} from '../challenges.mjs?v=73'
-import {clamp} from './protocol.mjs?v=68'
+import {clamp} from './protocol.mjs?v=69'
 
 const stock=settings(0)
 const RAIL=6.68

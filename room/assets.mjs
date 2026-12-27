@@ -6,7 +6,7 @@ import {resolve, extname} from 'node:path'
 // The service never maps a request to a directory or follows an asset symlink.
 const files=new Set((
   'index.html neon-manifest.json sky30.jpg spider-preview.jpg urus-display.jpg '+
-  'garage31.js interaction.js lobby.js race.js race-audio.js spider.js tuning.js '+
+  'friends.js garage31.js interaction.js lobby.js race.js race-audio.js spider.js tuning.js '+
   'circuit.css compact.css driving-guide.css duel.css interaction.css lobby.css quality.css race.css rival-reactions.css tuning.css '+
   'assembly.glb huracan.glb italia30.glb rx7.glb spider.glb urus.glb '+
   'hk-city.mjs hk-routes.mjs harbour-modes.webp sf90-drift.webp se-amber.webp se-near.webp se-open.webp se-orange.webp se-seat.webp se-white.webp '+
@@ -21,7 +21,7 @@ const files=new Set((
   'harbour26.webp lakeside-30.webp menu34.webp quay.webp regent.webp shanghai-bund.webp shanghai-pudong.webp tsim.webp wan.webp '+
   'rosso/cabin.glb rosso/cabin.mjs rosso/lake.png rosso/lake.webp rosso/latches.mjs rosso/night.mjs rosso/paint.mjs rosso/style.css '+
   'online/lobby.mjs online/lobby.css online/vendor/uqr.mjs online/vendor/uqr.LICENSE online/protocol.mjs '+
-  'online/transport.mjs online/link.mjs online/presentation.mjs online/match.mjs online/driver.mjs online/worker.mjs'
+  'online/recovery.mjs online/transport.mjs online/link.mjs online/presentation.mjs online/match.mjs online/driver.mjs online/worker.mjs'
 ).split(' '))
 const root=realpathSync(fileURLToPath(new URL('../site/',import.meta.url)))
 const mime={

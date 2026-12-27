@@ -1,5 +1,5 @@
 import {shoreSample} from './shore-view.mjs?v=61'
-import {pools,shadeGLSL} from './night-lights.mjs?v=77'
+import {pools,shadeGLSL} from './night-lights.mjs?v=78'
 
 // Stationary, band-limited detail for both road aggregate and capillary waves.
 // Each channel has an independent seed. The GPU filters the mip chain as

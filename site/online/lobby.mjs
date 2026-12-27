@@ -1,15 +1,23 @@
-import {encode} from './vendor/uqr.mjs?v=68'
 import {course,courseMap} from '../course.mjs?v=73'
-import {liveries} from '../opponents.mjs?v=77'
-import {LEVELS,IDS,NAMES,isCode,isToken,clamp} from './protocol.mjs?v=68'
-import {roomURL,connectRoom} from './transport.mjs?v=68'
-import {createLink} from './link.mjs?v=68'
+import {liveries} from '../opponents.mjs?v=79'
+import {LEVELS,IDS,NAMES,CALLSIGNS,isCode,isToken,clamp,DEFAULT_RULES,digits,groupCode,cleanRules} from './protocol.mjs?v=69'
+import {roomURL,connectRoom} from './transport.mjs?v=69'
+
+import {clearSeat,parkSeat,takeSeat} from './recovery.mjs?v=69'
 
 const errors={
-  service:'未连上房间服务。请检查服务是否在运行、连接地址是否正确。局域网玩家需要打开电脑显示的同一地址。',
+  unavailable:'这个公开房已满、规则有变或暂时无法加入。请刷新列表再试。',
+  removedLocked:'已移除车手并锁房。解锁后允许重新匹配。',
+  locked:'房主已锁房，解锁后才能加入。',renewed:'已换房号和链接，旧邀请已失效。',
+  recovery:'未找回上局进度，原队伍已回到房间。本局不计成绩。',
+  replaced:'这个席位已在刷新后的页面恢复。',
+  service:'暂时连不上好友竞速。请检查网络后重试，也可以先玩单机。',
   version:'游戏版本不同，请双方刷新后重新邀请。',
   rate:'尝试次数过多，请等一分钟再试。',
-  invite:'邀请已使用、已过期或房间已满，请向房主获取新码。',
+  invite:'房号或链接已失效，请向房主索取新的邀请。',
+  full:'车位已满。等朋友腾出车位，或自己开好友房。',
+  started:'朋友已经发车，等这局结束再加入。',offline:'房主暂时离线，请稍后重试。',
+  changed:'入房设置已改变，请重新加入。',pending:'车位正在确认中，请稍后重试。',
   rules:'请选择有效的赛道、圈数和 AI 难度。',
   expired:'申请或重连已过期，请使用新码加入。',
   removed:'房主已移除你的车位。',declined:'房主未接受申请，请重新核对邀请。',
@@ -20,10 +28,8 @@ const errors={
 }
 const local=()=>['127.0.0.1','localhost','[::1]'].includes(location.hostname)
 const description=r=>course(false,r.route).title+' · '+r.laps+' 圈 · AI '+LEVELS[r.level]
-function invitation(canvas,token) {
-  const address=new URL(location.pathname,location.origin)
-  address.hash='join='+token
-  const qr=encode(address.href,{ecc:'M',border:4})
+function invitation(canvas,address,encode) {
+  const qr=encode(address,{ecc:'M',border:4})
   const size=qr.size*8
   canvas.width=canvas.height=size
   const ctx=canvas.getContext('2d')
@@ -33,17 +39,60 @@ function invitation(canvas,token) {
   qr.data.forEach((line,y)=>line.forEach((v,x)=>{if(v)ctx.fillRect(x*8,y*8,8,8)}))
 }
 
-export function installRoom(launch) {
+export function installRoom({launch,prepare,returnToGarage}) {
   const $=id=>document.getElementById(id)
   const dialog=$('onlineRoom'),confirm=$('leaveRoom')
-  const panels=['roomSetup','roomPrompt','roomGrid','roomOffline']
+  const panels=['roomSetup','roomPrompt','roomGrid','roomOffline','roomOptions','roomEnlarged','roomExplore','teamBoard']
   const endpoint=()=>document.querySelector('meta[name=neon-room]')?.content.trim()
-  let wire,state,link,drawn,timer
-  const rules={route:'port',level:'standard',laps:1}
+  let wire,state,link,drawn,timer,inviteURL,qrModule
+  let loading,prepared=0,changing=0,createLink,previewToken,restoring,parked=false,checkpoint
+  function warm() {
+    if(!wire?.connected || state?.phase!=='lobby')return
+    const me=state.players[wire.slot],{revision,rules}=state
+    if(prepared===revision) {
+      if(!document.hidden && !me.away && !me.ready)wire.send({type:'ready',ready:true,revision})
+      return
+    }
+    if(loading?.revision===revision)return
+    const task=loading={revision}
+    Promise.all([prepare(rules),import('./link.mjs?v=70')]).then(([,mod])=>{
+      if(loading!==task)return
+      createLink=mod.createLink
+      prepared=revision
+      warm()
+    }).catch(()=>{if(loading===task)problem('worker')})
+  }
+  const pref='neon.friends.rules.1'
+  let saved={...DEFAULT_RULES},rules
+  try {saved=cleanRules(JSON.parse(localStorage.getItem(pref)))||saved}catch {}
+  const codeInput=$('roomCode')
+  let directEntry=false
+  // The native dialog focuses the first button. Leave that focus alone
+  // until a desktop user actually types a digit. Never pop up a touch
+  // keyboard or redirect keys after the user has navigated elsewhere.
+  $('moreRaces').addEventListener('blur',()=>{directEntry=false})
+  dialog.addEventListener('pointerdown',()=>{directEntry=false})
+  $('moreRaces').addEventListener('keydown',e=>{
+    if(!directEntry || !dialog.open || $('roomSetup').hidden || e.defaultPrevented ||
+       e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || e.repeat ||
+       !/^[0-9]$/.test(e.key) || !matchMedia('(pointer: fine) and (hover: hover)').matches)return
+    e.preventDefault()
+    codeInput.focus()
+    codeInput.setRangeText(e.key,0,0,'end')
+  })
+  function remember(next) {
+    if(['route','laps','level'].every(k=>saved[k]===next[k]))return
+    saved=cleanRules(next)
+    try {localStorage.setItem(pref,JSON.stringify(saved))}catch {}
+  }
   function panel(id,note='') {
     for(const key of panels)$(key).hidden=key!==id
+    $('roomTitle').textContent=id==='roomExplore'||state?.public?'公开竞速':'好友竞速'
+    $('moreRaces').hidden=id!=='roomSetup'
+    $('roomScores').hidden=!state?.standings || !(id==='roomGrid'||(id==='roomPrompt' && state.phase==='finished'))
     $('roomNote').textContent=note
     if(!dialog.open)dialog.showModal()
+    dialog.scrollTop=0
   }
   function prompt(title,text,action,callback,proof='') {
     panel('roomPrompt')
@@ -55,22 +104,30 @@ export function installRoom(launch) {
     $('promptAction').textContent=action
     $('promptAction').onclick=callback
   }
-  function setup() {
-    panel('roomSetup','四车竞速 · 统一原厂 458 自动挡 · 空位由 AI 补齐')
-    $('roomCode').value=''
-    dialog.scrollTop=0
+  function setup(note) {
+    panel('roomSetup',typeof note==='string'?note:'2 人即可发车 · 原厂 458 · 空位由 AI 补齐')
+    $('roomDefault').textContent=description(saved)
+    codeInput.value=''
+    directEntry=document.activeElement===$('moreRaces')
   }
   function show() {
     if(dialog.open)return
     const token=location.hash.startsWith('#join=')?location.hash.slice(6):null
     // Drop the fragment before any subsequent navigation. The URL and
-    // one-time key are neither persisted nor passed to a QR API.
+    // invitation are neither persisted nor passed to a QR API.
     if(token!==null)history.replaceState(history.state,'',location.pathname+location.search)
     if(!endpoint())return panel('roomOffline')
-    if(token===null)return setup()
+    if(token===null) {
+      let seat
+      try {seat=takeSeat(roomURL(location,endpoint()))}catch {}
+      if(!seat)return setup()
+      checkpoint=seat.saved
+      return connect({type:'resume',key:seat.key,reload:true,round:seat.round,saved:!!checkpoint,hidden:document.hidden})
+    }
+    clearSeat()
     if(!isToken(token))return prompt('邀请无效',errors.invite,'输入房间码',setup)
-    prompt('收到面对面邀请','确认加入后，请与房主核对屏幕上的四位数字。','申请加入',
-      ()=>connect({type:'join',token}))
+    previewToken=token
+    connect({type:'preview',token})
   }
 
   function configure(parent,key) {
@@ -94,15 +151,102 @@ export function installRoom(launch) {
     $('roomMinus').disabled=rules.laps===1
     $('roomPlus').disabled=rules.laps===9
   }
-  laps(0)
   $('roomMinus').onclick=()=>laps(-1)
   $('roomPlus').onclick=()=>laps(1)
-  $('roomCreate').onclick=()=>connect({type:'create',rules:{...rules}})
-  $('roomJoin').onsubmit=e=>{
-    e.preventDefault()
-    const code=$('roomCode').value.trim()
-    if(isCode(code))connect({type:'join',code})
+  $('roomCreate').onclick=()=>connect({type:'create',rules:{...saved}})
+  function explore(items,note) {
+    const list=$('publicRooms')
+    list.replaceChildren()
+    $('roomBrowse').textContent=items?'刷新':'查看列表'
+    for(const item of items||[]) {
+      const li=document.createElement('li'),label=document.createElement('span'),button=document.createElement('button')
+      label.textContent=description(item.rules)
+      button.textContent='加入　'+item.count+'/4'
+      button.onclick=()=>connect({type:'select',public:true,id:item.id})
+      li.append(label,button)
+      list.append(li)
+    }
+    panel('roomExplore',items?.length===0?'还没有可加入的公开房，试试随机匹配。':note)
   }
+  $('moreRaces').onclick=()=>explore()
+  $('backToFriends').onclick=setup
+  $('matchNow').onclick=()=>connect({type:'match',public:true})
+  $('openPublic').onclick=()=>connect({type:'openPublic',public:true})
+  $('roomBrowse').onclick=()=>connect({type:'list',public:true})
+  $('roomScores').onclick=$('raceScores').onclick=()=>{
+    if(!state?.standings)return
+    const {rounds,entries}=state.standings
+    $('teamRounds').textContent='已赛 '+rounds+' 局'
+    $('teamRows').replaceChildren()
+    for(const {rank,slot,earned,points,wins} of entries) {
+      const row=document.createElement('li'),place=document.createElement('b')
+      const name=document.createElement('span'),score=document.createElement('strong')
+      const detail=document.createElement('small')
+      row.style.setProperty('--paint',liveries[IDS[slot]])
+      place.textContent=rank
+      name.textContent='#'+NAMES[slot]+' '+CALLSIGNS[slot]+(slot===wire.slot?' · 你':'')
+      detail.textContent=wins+' 胜　+'+earned
+      score.textContent=points+' 分'
+      row.append(place,name,detail,score)
+      $('teamRows').append(row)
+    }
+    $('backFromScores').textContent=state.phase==='lobby'?'返回房间':'返回成绩'
+    panel('teamBoard')
+  }
+  function closeScores() {
+    $('teamBoard').hidden=true
+    if(state?.phase==='lobby')drawRoom()
+    else if(link)dialog.close()
+    else onMessage(state)
+  }
+  $('backFromScores').onclick=closeScores
+  $('roomEdit').onclick=()=>{
+    if(!state||wire.slot)return
+    rules={...state.rules}
+    for(const b of dialog.querySelectorAll('[data-track],[data-level]'))
+      b.setAttribute('aria-pressed',String(b.dataset.track===rules.route||b.dataset.level===rules.level))
+    laps(0)
+    panel('roomOptions','应用后，所有车手都会收到新规则。')
+  }
+  $('discardRules').onclick=()=>drawRoom()
+  $('applyRules').onclick=()=>{
+    if(!wire?.connected||changing||!wire.send({type:'rules',rules}))return
+    // Leave the editor immediately, but do not offer to start under the
+    // old revision during the round trip (including queued room messages).
+    changing=state.revision
+    drawRoom()
+  }
+  $('roomLock').onclick=()=>wire.send({type:'lock',locked:!state.locked})
+  $('roomApproval').onclick=()=>wire.send({type:'approval',enabled:!state.approval})
+  function join() {
+    const code=digits(codeInput.value)
+    if(isCode(code)) {
+      codeInput.blur()
+      connect({type:'join',code})
+    }
+  }
+  codeInput.oninput=e=>{
+    if(e.isComposing)return
+    const value=digits(codeInput.value)
+    if(value==null) {
+      codeInput.value=''
+      $('roomNote').textContent='请输入 6 位数字，空格会自动忽略。'
+      return
+    }
+    // Keep the logical digit position when grouping, including edits
+    // before the separator. Replacing value alone jumps to the end.
+    const grouped=groupCode(value)
+    if(grouped!==codeInput.value) {
+      const before=digits(codeInput.value.slice(0,codeInput.selectionStart)).length
+      const afterSpace=before>3 || (before===3 && e.inputType==='deleteContentForward')
+      const caret=before+Number(afterSpace)
+      codeInput.value=grouped
+      codeInput.setSelectionRange(caret,caret)
+    }
+    if(value.length===6)join()
+  }
+  codeInput.oncompositionend=()=>codeInput.oninput({})
+  $('roomJoin').onsubmit=e=>{e.preventDefault();join()}
   function stopRace() {
     if(link && confirm.open)confirm.close()
     link?.dispose()
@@ -112,7 +256,14 @@ export function installRoom(launch) {
     stopRace()
     if(confirm.open)confirm.close()
     wire?.leave()
-    wire=state=drawn=null
+    wire=state=drawn=loading=previewToken=inviteURL=null
+    changing=prepared=0
+    checkpoint=restoring=null
+    clearSeat()
+    $('manualCopy').value=''
+    $('manualCopy').hidden=true
+    $('largeQR').width=1
+    $('raceScores').hidden=true
     clearInterval(timer)
     $('roomQR').width=1
     $('inviteCode').textContent=''
@@ -120,8 +271,11 @@ export function installRoom(launch) {
   function exit() {
     reset()
     dialog.close()
+    returnToGarage()
   }
   function leave() {
+    if(!$('teamBoard').hidden)return closeScores()
+    if(!$('roomOptions').hidden||!$('roomEnlarged').hidden)return drawRoom()
     if(wire?.slot===0 && state?.players.some((p,i)=>p && i>0))confirm.showModal()
     else exit()
   }
@@ -131,12 +285,22 @@ export function installRoom(launch) {
   $('roomOfflineBack').onclick=exit
   dialog.addEventListener('cancel',e=>{e.preventDefault();leave()})
   for(const el of [confirm,dialog])el.addEventListener('keydown',e=>e.stopPropagation())
+  function park() {
+    if(!wire?.seatKey || !state)return false
+    return parkSeat(roomURL(location,endpoint()),wire,state,link?.checkpoint||checkpoint)
+  }
   document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)park()
+    else clearSeat()
     link?.visibility()
     if(wire?.connected)wire.send({type:'background',hidden:document.hidden})
   })
-  window.addEventListener('pagehide',()=>{if(wire)exit()})
-  window.addEventListener('hashchange',()=>{if(!wire && location.hash.startsWith('#join='))show()})
+  window.addEventListener('pagehide',()=>{
+    parked=park()
+    if(parked)wire.detach()
+    else wire?.leave()
+  })
+  window.addEventListener('pageshow',e=>{if(e.persisted && parked)location.reload()})
 
   const rows=IDS.map((id,i)=>{
     const el=document.createElement('li')
@@ -146,10 +310,28 @@ export function installRoom(launch) {
     badge.textContent=NAMES[i]
     remove.textContent='×'
     remove.setAttribute('aria-label','移除 '+NAMES[i]+' 号车手')
-    remove.onclick=()=>wire.send({type:'remove',slot:i})
+    let armed
+    function disarm(){
+      clearTimeout(armed)
+      delete remove.dataset.armed
+      remove.textContent='×'
+    }
+    remove.onclick=()=>{
+      const generation=state.players[i]?.generation
+      if(!generation)return
+      if(remove.dataset.armed===String(generation)) {
+        disarm()
+        wire.send({type:'remove',slot:i,generation})
+      } else {
+        disarm()
+        remove.textContent='移出？'
+        remove.dataset.armed=String(generation)
+        armed=setTimeout(disarm,3500)
+      }
+    }
     el.append(badge,name,ready,remove)
     $('roomSeats').append(el)
-    return {el,name,ready,remove}
+    return {el,name,ready,remove,disarm}
   })
   function stats() {
     if(!wire||!state || state.phase!=='lobby')return
@@ -157,95 +339,212 @@ export function installRoom(launch) {
     const list=peers.map(i=>wire.info(i))
     const path=[...new Set(list.map(v=>v.mode))].join(' / ')
     const rtt=Math.round(Math.max(0,...list.map(v=>v.rtt)))
-    $('roomPing').textContent=!wire.connected?'正在重连…':!peers.length?'等待好友加入':
+    $('roomPing').textContent=!wire.connected?'正在重连…':!peers.length?(state.public?'等待车手匹配':'等待好友加入'):
       path+' · '+(peers.length>1?'最高 ':'')+rtt+' ms'
-    $('retryPeer').hidden=!list.some(v=>v.mode!=='WebRTC')
-    if(state.invite)$('inviteTime').textContent=Math.max(0,Math.ceil((state.invite.until-wire.serverNow())/1000))+' s 后换码'
+    $('retryPeer').hidden=state.public||!list.some(v=>v.mode!=='WebRTC')
+
   }
   function drawRoom() {
-    const {rules:r,players,invite,pending}=state
+    const {rules:r,players,pending,locked}=state
+    const invite=locked?null:state.invite
     const slot=wire.slot,host=slot===0,me=players[slot]
     const n=players.filter(Boolean).length
-    const allowed=n>=2 && players.every(p=>!p||p.connected&&p.ready&&!p.away) && !pending
-    const note=errors[state.reason] || (state.hold?'等待房主恢复连接':
+    const allowed=wire.connected && !changing && n>=2 && players.every(p=>!p||p.connected&&p.ready&&!p.away) && !pending
+    const note=changing?'正在同步比赛规则…':errors[state.reason] || (state.hold?'等待房主恢复连接':
       allowed?host?'车手已就绪，发车后同步倒数。':'准备完成，等待房主发车。':
-      '每位车手都要准备，空位由 AI 补齐。')
+      n<2?'再来 1 位车手即可发车，空位由 AI 补齐。':'载入完成后自动就绪，保持游戏在前台。')
     panel('roomGrid',note)
     $('roomTrack').textContent=course(false,r.route).title+' · '+r.laps+' 圈'
     $('raceRules').textContent=n+' 名真人 · '+(4-n)+' 辆 AI（'+LEVELS[r.level]+'） · 原厂 458'
-    $('invitePanel').hidden=!invite
+    $('roomEdit').hidden=$('roomAdmin').hidden=!host
+    $('roomEdit').disabled=!!changing
+    $('roomApproval').hidden=state.public
+    $('roomApproval').setAttribute('aria-pressed',String(state.approval))
+    $('roomApproval').textContent=state.approval?'审批已开':'开启审批'
+    $('roomLock').setAttribute('aria-pressed',String(locked))
+    $('roomLock').textContent=locked?'解锁':'锁房'
+    // Revoke a leaked invitation before reopening, without a join window.
+    $('renewInvite').hidden=state.public
+    $('invitePanel').hidden=!invite||!!pending
     $('confirmPanel').hidden=!pending
     $('seatPanel').hidden=!!(invite||pending)
     if(invite) {
       if(drawn!==invite.token) {
-        invitation($('roomQR'),invite.token)
+        const address=new URL(location.pathname,location.origin)
+        address.hash='join='+invite.token
         drawn=invite.token
+        inviteURL=address.href
+        $('manualCopy').value=''
+        $('manualCopy').hidden=true
+        $('zoomQR').disabled=true
+        qrModule??=import('./vendor/uqr.mjs?v=68')
+        qrModule.then(({encode})=>{
+          if(drawn!==invite.token)return
+          invitation($('roomQR'),inviteURL,encode)
+          $('zoomQR').disabled=false
+        }).catch(()=>{$('inviteHint').textContent='二维码暂不可用，请分享房号。'})
       }
-      $('inviteCode').textContent=invite.code
-      $('inviteHint').textContent=local()?'仅本机调试。手机请用局域网地址建房。':'相机扫码 · 每位好友使用新码'
+      $('inviteCode').textContent=groupCode(invite.code)
+      $('inviteHint').textContent=n===4?'车位已满':local()?'本机地址 · 仅供本机试玩':state.approval?'扫码或报房号 · 由你确认':'同一邀请可发给 3 位好友'
     } else {
-      drawn=null
+      drawn=inviteURL=null
       $('roomQR').width=1
       $('inviteCode').textContent=''
     }
-    if(pending)$('hostProof').textContent=pending.check
+    if(pending) {
+      $('confirmLabel').textContent='待确认 · '+state.queue+' 人'
+      $('hostProof').textContent=pending.check
+    }
     $('mySeat').textContent='#'+NAMES[slot]
     $('mySeat').style.color=liveries[IDS[slot]]
-    $('seatTip').textContent=n===4?'四个车位已满。':'车身和车位同色。可用 C 或相机按钮切换视角。'
+    $('seatTip').textContent=locked?'已锁房 · 停止加入':state.public?'公开房 · 仅用服务器转发':CALLSIGNS[slot]+' · 458 Italia'
     players.forEach((p,i)=>{
-      const {el,name,ready,remove}=rows[i]
+      const {el,name,ready,remove,disarm}=rows[i]
+      if(remove.dataset.armed && remove.dataset.armed!==String(p?.generation))disarm()
       el.classList.toggle('vacant',!p)
-      name.textContent=!p?'AI 补位':(i?'车手':'房主')+(i===slot?' · 你':'')
-      ready.textContent=!p?'自动':!p.connected?'重连中':p.away?'暂离':p.ready?'已准备':'未准备'
-      ready.classList.toggle('ready',!!(p?.connected && p.ready && !p.away))
+      name.textContent=!p?'AI 补位':(i?CALLSIGNS[i]:'房主')+(i===slot?' · 你':'')
+      ready.textContent=!p?'自动':!p.connected?'重连中':p.away?'暂离':changing?'同步中':p.ready?'已就绪':'加载中'
+      ready.classList.toggle('ready',!!(!changing && p?.connected && p.ready && !p.away))
       remove.hidden=!host||!p||!i
     })
     $('roomStart').disabled=!allowed
     $('roomStart').hidden=!host
-    $('roomReady').textContent=me.ready?'取消准备':'准备'
-    $('roomReady').classList.toggle('roomPrimary',!me.ready)
+    $('roomReady').textContent=changing?'同步规则中':me.away?'回到前台后就绪':me.ready?'已自动就绪':'正在加载赛道…'
     stats()
   }
-  $('roomReady').onclick=()=>wire.send({type:'ready',ready:!state.players[wire.slot].ready})
-  $('roomStart').onclick=()=>wire.send({type:'start'})
+  $('zoomQR').onclick=()=>{
+    const src=$('roomQR'),large=$('largeQR')
+    large.width=large.height=src.width
+    large.getContext('2d').drawImage(src,0,0)
+    $('largeCode').textContent=$('inviteCode').textContent
+    panel('roomEnlarged')
+  }
+  $('unzoomQR').onclick=()=>drawRoom()
+  async function copy() {
+    const url=inviteURL
+    if(!url)return
+    try {
+      await navigator.clipboard.writeText(url)
+      if(inviteURL===url)$('roomNote').textContent='邀请链接已复制，可发给三位好友。'
+    } catch {
+      if(inviteURL!==url)return
+      const input=$('manualCopy')
+      input.value=url
+      input.hidden=false
+      input.focus()
+      input.select()
+      $('roomNote').textContent='长按或按 Ctrl+C 复制，也可直接告诉朋友房号。'
+    }
+  }
+  $('copyInvite').onclick=copy
+  $('shareInvite').hidden=typeof navigator.share!=='function'
+  $('shareInvite').onclick=async()=>{
+    if(!inviteURL)return
+    try {await navigator.share({title:'NEON DRIVE · 好友竞速',text:'一起跑一场，点链接入座',url:inviteURL})}
+    catch(e){if(e.name!=='AbortError')await copy()}
+  }
+  $('roomStart').onclick=()=>{
+    if(wire.send({type:'start',revision:state.revision})) {
+      $('roomStart').disabled=true
+      $('roomReady').textContent='正在请求发车…'
+    }
+  }
   $('retryPeer').onclick=()=>wire.retry()
   $('renewInvite').onclick=()=>wire.send({type:'renew'})
   for(const key of ['allowSeat','denySeat'])$(key).onclick=()=>{
     if(state.pending)wire.send({type:'decide',accept:key==='allowSeat',id:state.pending.id})
   }
   function problem(reason) {
+    const joining=!state && !$('roomPrompt').hidden
     reset()
+    if(reason==='unavailable')return explore(null,errors.unavailable)
+    if(joining && ['invite','rate','changed','offline','full','started','pending','service','locked'].includes(reason)) {
+      setup(errors[reason])
+      return
+    }
     prompt(reason==='host'?'房间已结束':'暂时无法参赛',errors[reason]||'房间已关闭，请重新加入。','返回联机大厅',setup)
   }
   function onMessage(m) {
+    if(m.type==='preview'||m.type==='rooms') {
+      const token=previewToken
+      wire.leave()
+      wire=null
+      clearInterval(timer)
+      if(m.type==='rooms')return explore(m.items)
+      prompt('好友邀请你参赛',description(m.rules)+'　·　'+m.count+'/4 已入座'+
+        (m.approval?'　·　房主确认后加入':''),'入座',()=>connect({type:'join',token}))
+      return
+    }
     if(m.type==='closed')return problem(m.reason)
     if(m.type==='error') {
+      if(changing || (state?.phase==='lobby' && !$('roomGrid').hidden)){changing=0;drawRoom()}
       $('roomNote').textContent=errors[m.reason]||'操作未生效，请重试。'
       return
     }
     if(m.type==='waiting')return prompt('等待房主确认',description(m.rules)+'。请向房主出示上方核验码。','取消申请',()=>{reset();setup()},m.check)
     if(m.type!=='room')return
+    const reading=!$('teamBoard').hidden && state?.phase===m.phase && m.standings
     state=m
+    if(m.revision!==changing)changing=0
+    $('raceScores').hidden=m.phase!=='finished' || !m.standings
+    if(reading)return link?.update(m)
+    $('teamBoard').hidden=true
     if(m.phase==='lobby') {
       stopRace()
-      drawRoom()
+      checkpoint=restoring=null
+      if(wire.slot===0&&!m.public)remember(m.rules)
+      warm()
+      if($('roomOptions').hidden && ($('roomEnlarged').hidden || m.pending))drawRoom()
       return
     }
     if(m.phase==='loading') {
       const players=m.players.filter(Boolean)
-      prompt('正在载入赛道',description(m.rules)+'　·　就绪 '+players.filter(p=>p.loaded).length+'/'+players.length,
+      const mine=m.players[wire.slot].loaded
+      prompt(mine?'等待其他车手':'正在载入赛道',description(m.rules)+'\n'+
+        (mine?'本机已就绪':'首次绘制可能需要几秒，请保持在前台')+'\n画面就绪 '+players.filter(p=>p.loaded).length+'/'+players.length,
         '取消发车',()=>wire.send({type:'cancel',round:m.round}))
     } else dialog.close()
     if(link)return link.update(m)
-    function failed() {problem('worker')}
+    if(m.phase==='finished') {
+      const rows=m.result.map((row,i)=>(i+1)+'　#'+NAMES[row.slot]+'　'+
+        (row.time==null?'未完赛':Math.floor(row.time*100+1e-8)/100+' 秒'))
+      const voted=m.players[wire.slot].ready
+      prompt('本局成绩',rows.join('\n')+(voted?'\n正在等待其他车手':''),voted?'':'再来一局',
+        ()=>wire.send({type:'again',round:m.round}))
+      return
+    }
+    if(!createLink || prepared!==m.revision) {
+      if(restoring)return
+      const task=restoring={round:m.round}
+      prompt('正在回到比赛','正在恢复你的赛车和赛道…')
+      Promise.all([prepare(m.rules),import('./link.mjs?v=70')]).then(([,mod])=>{
+        if(task!==restoring || state.round!==task.round)return
+        createLink=mod.createLink
+        prepared=m.revision
+        restoring=null
+        onMessage(state)
+      }).catch(()=>{if(task===restoring)problem('worker')})
+      return
+    }
+    function failed() {
+      if(wire.slot===0&&state?.players[0]?.recovering)wire.send({type:'restoreFailed',round:m.round})
+      else problem('worker')
+    }
     try {
-      const race=link=createLink(wire,m,leave,failed)
-      launch(race).catch(()=>{if(link===race)failed()})
+      const race=link=createLink(wire,m,leave,failed,checkpoint)
+      checkpoint=null
+      const enter=()=>{
+        if(link===race)launch(race).catch(()=>{if(link===race)failed()})
+      }
+      // Paint the loading panel before a cold WebGL draw occupies the
+      // main thread. A cancelled start must never enter the old grid.
+      if(m.phase==='loading')requestAnimationFrame(()=>requestAnimationFrame(enter))
+      else enter()
     } catch {failed()}
   }
   function connect(hello) {
     if(wire)return
-    prompt('连接房间服务…','请保持此页面打开。','取消',()=>{reset();setup()})
+    prompt(hello.type==='preview'?'正在查看邀请…':'正在连接…','请保持此页面打开。','取消',()=>{reset();setup()})
     try {
       const url=roomURL(location,endpoint())
       if(!url)return panel('roomOffline')
@@ -255,7 +554,7 @@ export function installRoom(launch) {
           link?.connection(connected)
           if(connected && (document.hidden || state?.players[wire.slot]?.away))
             wire.send({type:'background',hidden:document.hidden})
-          if(!connected)$('roomNote').textContent='连接中断，正在重连…'
+          if(!connected){changing=0;$('roomNote').textContent='连接中断，正在重连…';$('roomStart').disabled=true}
         }
       })
       timer=setInterval(stats,500)

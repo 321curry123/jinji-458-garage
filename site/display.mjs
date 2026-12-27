@@ -1,4 +1,4 @@
-import {deviceClass, modes, picture, renderScale, ResolutionGovernor} from './quality.mjs?v=62'
+import {deviceClass, modes, picture, renderScale, ResolutionGovernor} from './quality.mjs?v=67'
 import {clarityPass} from './clarity.mjs?v=62'
 
 const labels = ['自动', '流畅', '高清', '极致']

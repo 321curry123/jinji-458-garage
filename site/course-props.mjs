@@ -1,4 +1,5 @@
 import {layout} from './challenges.mjs?v=73'
+import {reflectOnRoad} from './street-reflection.mjs?v=67'
 
 const paint={charge:'#22ffd8',speed:'#35cfff',slide:'#f377ff',block:'#ff8a23'}
 
@@ -129,9 +130,9 @@ export function buildChallenges(ctx){
     const blocked=e.kind==='block',width=blocked?(e.half-.1)*512/204:e.half*512/196
     const picture=quad(width,blocked?5.17:5.4,new material({map:maps.get(id),transparent:true,depthWrite:false,toneMapped:false}))
     picture.position.set(0,blocked?2.585:2.51,.03)
-    root.add(picture)
+    root.add(reflectOnRoad(picture))
     const wall=blocked?barriers(e.half,ctx):null
-    if(wall)root.add(wall)
+    if(wall)root.add(reflectOnRoad(wall))
     const color=parseInt(paint[e.kind].slice(1),16)
     const tint=vec((color>>16)/255,((color>>8)&255)/255,(color&255)/255)
     const fade={value:1}

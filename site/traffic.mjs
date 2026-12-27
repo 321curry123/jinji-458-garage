@@ -105,7 +105,7 @@ function proposal(car,from) {
   }
 }
 
-export function createContacts(L, sample) {
+export function createContacts(L, sample, onPair) {
   const touching = new Set()
   let cooldown = 0
   function reset() { touching.clear(); cooldown = 0 }
@@ -128,33 +128,37 @@ export function createContacts(L, sample) {
       body.target = cars[i]
       bodies.push(body)
     }
-    if (!driver) touching.clear()
+    if (!driver && !onPair) touching.clear()
     const pairs = []
     for (let i=0;i<bodies.length;i++) for (let j=i+1;j<bodies.length;j++) {
       const a = bodies[i], b = bodies[j]
       const raw = b.start-a.start
       const gap = raw-Math.round(raw/L)*L
-      if (a===driver && (Math.abs(gap)>5.2 || Math.abs(b.startX-a.startX)>2.9)) touching.delete(b.id)
+      const key = onPair ? a.id+':'+b.id : b.id
+      if ((a===driver || onPair) && (Math.abs(gap)>5.2 || Math.abs(b.startX-a.startX)>2.9)) touching.delete(key)
       if (Math.abs(gap)>8+Math.max(a.travel,b.travel)) continue
       const k = sample ? sample(a.start+gap/2).k || 0 : 0
-      pairs.push({a,b,gap,k})
+      pairs.push({a,b,gap,k,key})
     }
     // Revisit neighbouring contacts after each correction (four-car pack).
     for (let pass=0;pass<24;pass++) {
       let changed = false
-      for (const {a,b,gap,k} of pairs) {
+      for (const {a,b,gap,k,key} of pairs) {
         const hit = sweep(a,b,gap+b.travel-a.travel,k)
         if (!hit) continue
         const rear = Math.abs(hit.u)>Math.abs(hit.v)
         const dv = a.vel-b.vel
         const impact = Math.max(0,hit.u*dv+hit.v*(a.dx-b.dx))+(rear?0:.12*Math.abs(dv))
-        if (a===driver && !touching.has(b.id) && impact>.35) {
-          touching.add(b.id)
+        if ((a===driver || onPair) && !touching.has(key) && impact>.35) {
+          touching.add(key)
           const side = Math.sign(b.x-a.x)||(a.x>0?1:-1)
           const strength = clamp(impact/19,.12,1)
           const drag = rear ? Math.min(14,impact*.44) : Math.min(5,impact*.32)
           a.vel = Math.max(0,a.vel-drag*(rear && hit.u<0 ? .16 : 1))
           b.vel = Math.max(0,b.vel-drag*(rear && hit.u>0 ? .16 : 1))
+          // A network field has four writable proposals, with no privileged
+          // "player". Notify both drivers once for this contact episode.
+          onPair?.(a.target,b.target,side,strength,rear?Math.sign(hit.u):0)
           if (!cooldown && (!event || event.strength<strength)) {
             event = {side,strength,end:rear?Math.sign(hit.u):0,kind:strength>=.8?'重撞':rear?(hit.u>0?'追尾':'后方撞击'):'侧擦'}
           }

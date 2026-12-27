@@ -1,4 +1,4 @@
-import {pools} from './night-lights.mjs?v=73'
+import {pools} from './night-lights.mjs?v=77'
 
 // Grazing highlights, vertical light spill and panel grain in world space.
 // Leave emissive strips and direction signs readable at night.
@@ -50,6 +50,9 @@ export const finishStructures=`
    if(depth<74. && h<2.9)col+=carLight(local,detail.r)*(.67+.24*edge);
    col+=neon*(.13/(1.+4.2*abs(h-1.42))+.083*spill)*smoothstep(.12,.6,br);
    col=mix(col,c,emit);
+   // The wet-road camera looks from below. Suppress the underside of
+   // the banks and fade bright stays before its shorter far plane.
+   if(cameraPosition.y<0.)col*=smoothstep(0.,.21,h)*(1.-smoothstep(70.,114.,depth));
    gl_FragColor=vec4(mix(col,vec3(.12,.21,.31),smoothstep(48.,240.,depth)),1.);
  }`
 
@@ -110,6 +113,10 @@ export function districtBuilder({key,district,sample,face,strip}){
           face(at(d+1.8,x+.1,y),at(anchor,side*9.35+.1,1.25),foot,mid,light)
           face(at(d+1.8,x,y-.17),at(anchor,side*9.35,1.08),foot,mid,0x6187a1)
           strip(anchor-.35,anchor+.35,side*9.35,.35,side*9.35,1.39,0x536676)
+          // Illuminated cable sockets, with a recessed amber marker.
+          strip(anchor-.43,anchor+.43,side*9.23,.46,side*9.23,1.59,0x1a2d46)
+          strip(anchor-.32,anchor+.32,side*9.21,1.26,side*9.21,1.48,ice)
+          panel(anchor-.42,side*9.16,1.31,side*9.56,1.5,0xffd385)
         }
       }
     }
@@ -161,7 +168,7 @@ export function districtBuilder({key,district,sample,face,strip}){
     }
     // Faceted vaulted roof with continuous rails and inset strip lighting.
     const rib=i%8===0,bright=i%32===0
-    const rear=rib?0x273852:0x111b2a
+    const rear=rib?0x273852:0x101929
     strip(d,end,-6.2,7.72,6.2,7.72,rear)
     if(entrance){
       panel(d,-10.7,7.7,10.7,9.6,0x233744)
@@ -172,7 +179,26 @@ export function districtBuilder({key,district,sample,face,strip}){
       const x=s*8.72
       if(entrance)panel(d,x,0,10.7*s,8.22,0x3d5060)
       strip(d,end,x,0,x,5.15,rib?0x425575:0x273647)
-      strip(d,end,x,5.15,6.2*s,7.72,rib?0x536276:0x1c293d)
+      strip(d,end,x,5.15,6.2*s,7.72,rib?0x536276:0x142238)
+      // Recessed service joints, high cable tray and low marker lamps.
+      // Follow local stations through the chicane instead of stretching
+      // one long box diagonally across a corner.
+      if(i%2===0)strip(d,d+.052,8.68*s,1.83,8.68*s,3.94,0x0c1422)
+      strip(d,end,8.65*s,4.63,8.65*s,4.99,0x0a1425)
+      strip(d,end,8.62*s,4.66,8.62*s,4.74,0x637185)
+      strip(d,end,8.62*s,4.86,8.62*s,4.92,0x48678a)
+      if(i%8===4){
+        strip(d,end,8.61*s,1.69,8.61*s,1.82,0xffca74)
+        strip(d,end,8.59*s,1.78,8.59*s,1.82,0xfff6da)
+      }
+      if(i%8>=2&&i%8<=5){
+        strip(d,end,8.65*s,2.31,8.65*s,3.48,0x0a1728)
+        for(let j=0;j<6;j++){
+          const h=2.38+j*.18
+          strip(d,end,8.61*s,h,8.64*s,h+.079,0x44566b)
+        }
+        strip(d,d+.07,8.6*s,2.31,8.6*s,3.48,0x1a2633)
+      }
       strip(d,end,x-.04*s,.95,x-.04*s,1.83,edge)
       strip(d,end,x-.06*s,1.38,x-.06*s,1.52,ice)
       strip(d,end,x-.045*s,3.93,x-.045*s,4.3,shade)
@@ -181,7 +207,7 @@ export function districtBuilder({key,district,sample,face,strip}){
       }
       strip(d,end,s*4.95,7.51,s*4.95,7.71,0x19232e)
       strip(d,end,s*4.95,7.51,s*4.76,7.51,0x3b5461)
-      if(i%23===0){
+      if(i%24===1){
         strip(d,d+1.53,x-.09*s,1.85,x-.09*s,3.65,0x121d28)
         strip(d+.09,d+1.4,x-.12*s,1.86,x-.12*s,3.55,0x354255)
         strip(d+.1,d+1.4,x-.15*s,3.25,x-.15*s,3.55,0x99ffbb)
@@ -189,16 +215,24 @@ export function districtBuilder({key,district,sample,face,strip}){
       strip(d,end,x-.05*s,4.04,x-.05*s,4.18,ice)
       strip(d,end,s*5.3,7.67,s*5.67,7.67,edge)
       strip(d,end,s*1.14,7.67,s*1.22,7.67,0x42617b)
+      strip(d,end,s*2.84,7.66,s*2.84,7.45,0x183050)
+      strip(d,end,s*2.84,7.45,s*3.22,7.45,0x384461)
+      strip(d,end,s*2.84,7.43,s*2.90,7.43,shade)
+      if(i%8>=1&&i%8<=6)strip(d,end,s*2.96,7.42,s*3.16,7.42,ice)
       if(i%8<5)strip(d,end,s*5.33,7.62,s*5.59,7.62,0xfff1df)
       if(rib){
         const inner=x-.21*s
         panel(d,x,0,inner,5.22,0x172236)
         strip(d,d+.45,inner,0,inner,5.15,0x43536d)
         strip(d,d+.46,inner,5.15,s*6,7.55,0x44506a)
+        strip(d,d+.42,s*6,7.4,0,7.4,0x202d44)
+        strip(d,d+.068,s*6,7.38,0,7.38,0x758697)
+        strip(d,d+.43,s*8.34,4.4,s*8.34,5.24,0x102032)
+        strip(d+.055,d+.36,s*8.33,4.49,s*8.33,5.06,0xffdca1)
         if(bright){
           strip(d,d+.23,inner-.04*s,1.72,inner-.04*s,5.15,ice)
           strip(d,d+.23,inner-.04*s,5.15,s*6,7.49,ice)
-          strip(d,d+.23,s*6,7.49,0,7.49,ice)
+          strip(d,d+.23,s*6,7.36,0,7.36,ice)
         }
       }
     }
@@ -206,7 +240,28 @@ export function districtBuilder({key,district,sample,face,strip}){
   function crane(d,side){
     // Working quay: braced steel legs, diagonal jib, hoist and service cabin.
     const x=side*17
+    // The first crane straddles the lap seam, where the quay ends.
+    // Support both running rails over the water on a piled concrete apron.
+    const left=x-5.3,right=x+5.3
+    strip(d-7.8,d+8.2,left,.02,right,.02,0x394454)
+    for(const edge of [left,right]){
+      strip(d-7.8,d+8.2,edge,-1.16,edge,.02,0x1c2a3d)
+      strip(d-7.8,d+8.2,edge,.02,edge,.14,0xd89546)
+    }
+    for(const end of [d-7.8,d+8.2]){
+      panel(end,left,-1.16,right,.02,0x253449)
+      panel(end,left,.02,right,.14,0xeda753)
+      for(let j=0;j<5;j++){
+        const a=left+.36+j*2.36
+        panel(end-.04,a,-1.16,a+.59,.18,0x111d2a)
+        panel(end-.05,a,.045,a+.59,.14,0xffcc6a)
+      }
+    }
     for(const dir of [-1,1]){
+      const track=x+dir*3
+      strip(d-7.48,d+7.96,track-.38,.072,track+.38,.072,0x8a94a3)
+      strip(d-7.5,d+7.95,track,.072,track,.31,0x354051)
+      for(let i=-7;i<8;i++)strip(d+i,d+i+.52,track-side*.055,.13,track-side*.055,.28,0xffc95a)
       beam(d+dir*6,x+dir*3,0,d,x+dir*1.6,14,.46,1.1,0xd05e25,0x883a1f,0xf9b256)
       beam(d, x+dir*1.57,14,d,x,23,.22,.36,0xd88a46,0x4a2c29,0xffcea5)
       strip(d-6,d+6,x+dir*3,.18,x+dir*3,1.2,0x412f29)
@@ -281,7 +336,10 @@ export function districtBuilder({key,district,sample,face,strip}){
       for(const s of [-1,1]){
         strip(d,end,s*9.45,0,s*9.45,1.32,0x25374a)
         strip(d,end,s*9.39,1.1,s*9.39,1.19,ice)
-        if(i%4===0)strip(d,d+.3,s*9.37,.22,s*9.37,1.42,0x708b98)
+        if(i%4===0){
+          strip(d,d+.3,s*9.37,.22,s*9.37,1.42,0x708b98)
+          strip(d,d+.31,s*9.36,1.37,s*9.36,1.52,ice)
+        }
       }
       if(port){
         if(crossed(4040))pylon(4040,34,116)
@@ -292,7 +350,17 @@ export function districtBuilder({key,district,sample,face,strip}){
     if(dock.some(r=>within(d,r))){
       if(i%9===0)cargo(d,i/9)
       if(i%96===0)crane(d,1)
-      strip(d,end,8,0,24,-.1,0x142436)
+      strip(d,end,8,0,24,-.1,i%6===0?0x1e2c3b:0x192839)
+      strip(d,end,10.92,-.003,11.12,-.003,0xd69548)
+      strip(d,end,24,-1.15,24,-.1,0x1e2c3d)
+      if(i%6===0)strip(d,end,11.17,0,11.31,0,0xffd28b)
+      if(i%12===2){
+        strip(d,d+.37,11.02,0,11.02,.86,0x252f3d)
+        strip(d,d+.37,11.02,.7,11.02,.84,0xffb25d)
+        panel(d,10.93,.81,11.45,.95,0xffde87)
+      }
+      if(!dock.some(r=>within(d-(end-d),r)))panel(d,8,-1.11,24,-.1,0x1a2a3c)
+      if(!dock.some(r=>within(end,r)))panel(end,8,-1.11,24,-.1,0x1a2a3c)
     }
     return false
   }

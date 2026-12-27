@@ -1,6 +1,6 @@
 // Load only on the first HK start. Build two local sky atlases in the same
 // angular layout used by the showroom clear coat and wet tarmac samplers.
-import {reflectionAtlas} from './vehicle-finish.mjs?v=67'
+import {reflectionAtlas} from './vehicle-finish.mjs?v=77'
 function canvas(w,h){
  const el=document.createElement('canvas');el.width=w;el.height=h
  return el.getContext('2d')

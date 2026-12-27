@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23051828'/%3E%3Cpath d='M3 24 8 8h6l5 9 3-9h7l-5 16h-6l-6-9-3 9Z' fill='%2354ffdc'/%3E%3C/svg%3E">
 <link rel="preload" href="cover30.webp" as="image" fetchpriority="high">
-<link rel="preload" href="garage31.js?v=74" as="script">
-<link rel="modulepreload" href="display.mjs?v=62">
+<link rel="preload" href="garage31.js?v=77" as="script">
+<link rel="modulepreload" href="display.mjs?v=67">
 <link rel="preload" href="italia30.glb" as="fetch" crossorigin>
 <link rel="preload" href="rosso/cabin.glb" as="fetch" crossorigin>
 <link rel="preload" href="rosso/lake.webp" as="image">
@@ -199,11 +199,13 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 <script type="module" src="tuning.js?v=67"></script><link rel="stylesheet" href="rosso/style.css?v=68">
 <link rel="stylesheet" href="quality.css?v=60">
 <link rel="stylesheet" href="compact.css?v=68">
+<link rel="stylesheet" href="online/lobby.css?v=68">
+<meta name="neon-room" content="">
 <meta name="theme-color" content="#061425">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="manifest" href="neon-manifest.json">
-<script type="module" src="compact.mjs?v=62"></script>
+<script type="module" src="compact.mjs?v=77"></script>
 </head>
 <body>
 <header><div><p class="placename">金鸡湖 · 夜间展厅</p><h1>Ferrari <span>458</span> Italia</h1></div><div id="status" class="status" role="status" aria-busy="true">载入 3D</div></header>
@@ -237,6 +239,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
       </div>
     </div>
     <div class="stage-tools">
+      <button type="button" id="onlinePlay" aria-haspopup="dialog" aria-controls="onlineRoom" aria-label="面对面联机" title="面对面联机" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 3h6v6H3zm12 0h6v6h-6zM3 15h6v6H3zm12 6v-6h6m0 4v2h-2M12 3v9H3m9 3v6m3-9h6"/></svg><span>面对面联机</span></button>
       <button type="button" id="qualityGarage" aria-controls="qualityDialog" aria-haspopup="dialog" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8"/><circle cx="9" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="11" cy="18" r="2"/></svg>画质</button>
       <span id="garageMeter" hidden></span>
       <button type="button" data-screen aria-label="进入全屏" title="进入全屏" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/><path d="M9 4v5H4m16 0h-5V4m0 16v-5h5M4 15h5v5"/></svg></button>
@@ -288,7 +291,17 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 <button id="challenge" disabled><svg viewBox="0 0 40 40" fill="currentColor"><path d="M6 2H3v36h3zM8 4h7v7H8zm14 0h7v7h-7zm-7 7h7v7h-7zm14 0h7v7h-7zM8 18h7v7H8zm14 0h7v7h-7zm-7 7h7v7h-7zm14 0h7v7h-7z"/></svg><span>START DRIVE<small>开始驾驶</small></span></button>
 <button id="info" aria-label="车辆和操作说明">ⓘ</button>
 <dialog id="modes">
- <div class="modeTop"><button id="cancelModes" aria-label="返回大厅">❮</button><strong>选择模式　<em>SELECT MODE</em></strong><div id="driverPick" role="group" aria-label="参赛车型"><button data-driver="0" aria-pressed="true">458 Italia</button><button data-driver="1" aria-pressed="false">SF90 Spider</button><button data-driver="2" aria-pressed="false">Huracán</button><button data-driver="3" aria-pressed="false">Urus SE</button><button data-driver="4" aria-pressed="false">RX-7 FD</button></div></div>
+ <div class="modeTop">
+  <button id="cancelModes" aria-label="返回大厅">❮</button><strong>选择模式　<em>SELECT MODE</em></strong>
+  <button id="modeOnline" aria-label="面对面联机" aria-haspopup="dialog" aria-controls="onlineRoom" disabled><span>面对面</span>联机</button>
+  <div id="driverPick" role="group" aria-label="参赛车型">
+   <button data-driver="0" aria-label="458 Italia" aria-pressed="true">458<span> Italia</span></button>
+   <button data-driver="1" aria-label="SF90 Spider" aria-pressed="false">SF90<span> Spider</span></button>
+   <button data-driver="2" aria-pressed="false">Huracán</button>
+   <button data-driver="3" aria-label="Urus SE" aria-pressed="false">Urus<span> SE</span></button>
+   <button data-driver="4" aria-label="RX-7 FD" aria-pressed="false">RX-7<span> FD</span></button>
+  </div>
+ </div>
  <div class="cards">
  <button data-mode="free" aria-pressed="false"><i></i><span><svg viewBox="0 0 56 56"><path d="M4 51Q15 16 50 5Q27 18 21 51ZM45 5Q32 21 29 51H48Q35 26 45 5"/></svg><b>自由驾驶<em>FREE DRIVE</em></b></span></button>
  <button data-mode="time" aria-pressed="false"><i></i><span><svg viewBox="0 0 56 56"><circle cx="27" cy="32" r="19" stroke="currentColor" fill="none" stroke-width="5"/><path d="M18 1h18v6H18zm6 5h6v7h-6zm16 9 6-6 5 5-7 6zM26 36l-3-4 15-12-8 15z"/></svg><b>计时挑战<em>TIME ATTACK</em></b></span></button>
@@ -344,8 +357,91 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
  </form>
 </dialog>
 </main>
+<dialog id="onlineRoom" aria-labelledby="roomTitle">
+ <div class="roomHead">
+  <div><small>NEON DRIVE　/　2–4 人</small><h2 id="roomTitle">面对面联机</h2></div>
+  <button id="roomClose" aria-label="关闭联机大厅">×</button>
+ </div>
+ <section id="roomOffline" class="roomBox" hidden>
+  <h3>此站点尚未连接房间服务</h3>
+  <p>这里可以玩全部单机模式。和好友比赛时，请用电脑启动房间服务。</p>
+  <ol>
+   <li>电脑和手机连同一 Wi-Fi。在项目目录用 Node.js 22 或更新版运行以下命令。首行仅需运行一次，示例 IP 换成电脑的局域网地址。</li>
+  </ol>
+  <code>npm ci --omit=dev --ignore-scripts<br>node room/server.mjs --lan 192.168.1.23</code>
+  <ol start="2">
+   <li>房主打开命令行显示的地址，点「面对面联机」建房。</li>
+   <li>好友扫码，或在同一地址输入 6 位房间码。核对数字后一起准备发车。</li>
+  </ol>
+  <button id="roomOfflineBack" class="roomPrimary">返回游戏</button>
+ </section>
+ <div id="roomSetup" class="roomColumns" hidden>
+  <section class="roomBox">
+   <h3>创建房间</h3>
+   <div id="onlineTracks" role="group" aria-label="联机赛道">
+    <button data-track="port" aria-pressed="true"><svg viewBox="0 0 240 120" aria-hidden="true"><path/></svg>星港码头 <small>4.2 km</small></button>
+    <button data-track="lake" aria-pressed="false"><svg viewBox="0 0 240 120" aria-hidden="true"><path/></svg>金鸡湖 <small>8.0 km</small></button>
+   </div>
+   <div class="roomLine"><strong>比赛圈数</strong>
+    <div class="roomLaps"><button id="roomMinus" aria-label="联机减少一圈">−</button><output id="roomLaps">1 圈</output><button id="roomPlus" aria-label="联机增加一圈">+</button></div>
+   </div>
+   <div class="roomLine"><strong>AI 难度</strong>
+    <div id="roomLevels" role="group" aria-label="联机 AI 难度"><button data-level="casual" aria-pressed="false">休闲</button><button data-level="standard" aria-pressed="true">标准</button><button data-level="expert" aria-pressed="false">高手</button><button data-level="legend" aria-pressed="false">车神</button></div>
+   </div>
+   <button id="roomCreate" class="roomPrimary">建房并显示二维码</button>
+  </section>
+  <section class="roomBox roomJoin">
+   <h3>加入好友</h3>
+   <p>用手机相机扫房主的二维码，或在同一游戏地址输入房间码。</p>
+   <form id="roomJoin">
+    <label for="roomCode">6 位房间码</label>
+    <input id="roomCode" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" required autocomplete="off" spellcheck="false">
+    <button>申请加入</button>
+   </form>
+  </section>
+ </div>
+ <div id="roomPrompt" class="roomBox" hidden>
+  <h3 id="promptTitle"></h3>
+  <output id="roomProof" hidden></output>
+  <p id="promptText"></p>
+  <button id="promptAction" class="roomPrimary"></button>
+ </div>
+ <div id="roomGrid" class="roomColumns" hidden>
+  <section class="roomBox roomInvite">
+   <div id="invitePanel" hidden>
+    <h3>扫码加入 <small id="inviteTime"></small></h3>
+    <canvas id="roomQR" width="240" height="240" aria-label="本次邀请二维码"></canvas>
+    <div class="roomPin">备用码 <output id="inviteCode"></output><button id="renewInvite">换码</button></div>
+    <p id="inviteHint"></p>
+   </div>
+   <div id="confirmPanel" hidden>
+    <h3>有车手申请加入</h3>
+    <output id="hostProof"></output>
+    <p>和对方核对这四位数字。</p>
+    <div class="roomActions"><button id="denySeat">拒绝</button><button id="allowSeat" class="roomPrimary">同意入房</button></div>
+   </div>
+   <div id="seatPanel" hidden>
+    <small>你的车位</small><strong id="mySeat"></strong>
+    <p id="seatTip"></p>
+   </div>
+  </section>
+  <section class="roomBox roomRoster">
+   <h3 id="roomTrack"></h3>
+   <p id="raceRules"></p>
+   <ol id="roomSeats" aria-label="车手和准备状态"></ol>
+   <div class="roomLine roomNetwork"><small id="roomPing"></small><button id="retryPeer">重试直连</button></div>
+   <div class="roomActions"><button id="roomReady">准备</button><button id="roomStart" class="roomPrimary">发车</button></div>
+  </section>
+ </div>
+ <p id="roomNote" role="status"></p>
+</dialog>
+<dialog id="leaveRoom" aria-labelledby="leaveTitle">
+ <h2 id="leaveTitle">结束房间？</h2><p>其他车手也会退出本场比赛。</p>
+ <div class="roomActions"><button id="stayHere" autofocus>留下</button><button id="leaveNow">结束房间</button></div>
+</dialog>
 <div id="race" hidden role="dialog" aria-modal="true" aria-label="金鸡湖计时挑战">
  <div id="hud">
+ <div id="roomRaceNote" hidden role="status"></div>
  <span id="raceMeter" hidden></span>
  <div id="blindLeft" class="blind" hidden aria-hidden="true"></div>
  <div id="blindRight" class="blind" hidden aria-hidden="true"></div>
@@ -495,7 +591,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
  </div>
 </dialog>
 <div id="screenHint" role="status" hidden></div>
-<script src="lobby.js?v=73"></script><script defer src="garage31.js?v=74"></script>
+<script src="lobby.js?v=73"></script><script defer src="garage31.js?v=77"></script>
 <script defer src="interaction.js?v=55"></script>
 </body>
 </html>

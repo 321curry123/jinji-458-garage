@@ -56,7 +56,10 @@ test('three pooled 458s share assets but isolate paint, brakes, positions and re
     assert.equal(glass.material,car.children[2].material)
     const shader={uniforms:{}}
     body.material.onBeforeCompile(shader)
-    assert.equal(light.material.uniforms.power.value>.5,i===0)
+    // With the running lights on, only the braking car approaches full power.
+    const power=light.material.uniforms.power.value
+    if(cars[i].braking)assert.ok(power>3 && power<=3.1)
+    else assert.equal(power,.83)
     const a=route.sample(cars[i].d,0,cars[i].x)
     assert.deepEqual(chassis.xyz,[a.x,0,a.z])
     return JSON.stringify(shader.uniforms.driverColor.value)
@@ -77,7 +80,7 @@ test('three pooled 458s share assets but isolate paint, brakes, positions and re
   assert.equal(world.children.length,3)
   rigs.forEach((r,i)=>{
     assert.equal(world.children[i],r)
-    assert.equal(r.children[0].children[1].material.uniforms.power.value,.35)
+    assert.equal(r.children[0].children[1].material.uniforms.power.value,.83)
   })
 })
 

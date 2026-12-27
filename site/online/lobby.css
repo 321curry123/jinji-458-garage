@@ -1,0 +1,226 @@
+/* Private races use their own modal. The solo route, pace and model picks
+   remain untouched when it opens or closes. */
+#stage .stage-tools #onlinePlay,#modes #modeOnline {
+  display:flex;align-items:center;justify-content:center;gap:7px;width:auto;padding:0 13px;
+  background:linear-gradient(125deg,#123f48f5,#06182bf7);color:#88ffea;border:1px solid #62eed5af;
+  font:800 14px/1 system-ui;white-space:nowrap
+}
+#stage .stage-tools #onlinePlay:hover,#modes #modeOnline:hover {color:white;border-color:white}
+#stage #onlinePlay svg {fill:none;stroke:currentColor;stroke-width:1.9;width:20px;height:20px}
+/* A short desktop window shifts the original tools 24vw to the left.
+   With a fourth action this would put the QR button under the scene picker. */
+@media(orientation:landscape) and (max-height:600px){
+  body:not(.compact) #stage .stage-tools {right:var(--pad)}
+}
+#modes #modeOnline {height:40px;gap:0;border-radius:4px;transform:skew(-7deg);font-size:clamp(12px,1.35vw,21px)}
+#modes .modeTop strong {white-space:nowrap}
+#modes .modeTop em {display:block}
+@media(max-width:1140px){
+  #modes .modeTop em {display:none}
+}
+body.compact #stage .stage-tools #onlinePlay {font-size:13px;padding:0 10px}
+body.stills #stage #onlinePlay,#onlineRoom [hidden] {display:none!important}
+@media(max-width:810px){
+  #modes .modeTop strong {display:none}
+  #modes #modeOnline {height:37px;padding:0 .8em}
+}
+@media(max-width:550px){
+  #modes #driverPick span {display:none}
+  #modes #driverPick button {flex:1 0 auto;padding:3px 2px}
+  #modes #modeOnline {padding:0 6px}
+}
+@media(max-width:370px){
+  #modes #modeOnline span {display:none}
+  #modes #modeOnline {padding:0 7px;font-size:12px}
+  #modes #driverPick button {font-size:10px}
+}
+@media(orientation:landscape) and (max-width:710px),(max-width:359px){
+  body.compact #stage #onlinePlay span {display:none}
+  body.compact #stage .stage-tools #onlinePlay {width:var(--tile);padding:0}
+}
+#onlineRoom,#leaveRoom {
+  --mint:#61ffe0;--edge:#6fdde347;--gap:clamp(12px,2.4vmin,22px);
+  color:#f2fffe;border:1px solid #66eada77;border-radius:19px;isolation:isolate;
+  background:radial-gradient(ellipse at 3% -10%,#154754,transparent 60%),linear-gradient(130deg,#061a2d,#091327);
+  padding:var(--gap);font:600 clamp(14px,1.8vmin,17px)/1.45 system-ui,sans-serif;
+  width:min(894px,94vw);max-width:none;max-height:calc(96dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;box-shadow:0 18px 85px #010613b0
+}
+#onlineRoom::backdrop,#leaveRoom::backdrop {background:#010c20c9;backdrop-filter:blur(10px)}
+#onlineRoom[open] {display:flex;flex-direction:column;gap:var(--gap)}
+#onlineRoom>* {flex-shrink:0}
+#onlineRoom:has(#roomPrompt:not([hidden])),#leaveRoom {width:min(440px,92vw)}
+#onlineRoom:has(#roomOffline:not([hidden])) {width:min(555px,94vw)}
+#onlineRoom #roomOffline {gap:12px}
+#onlineRoom #roomOffline h3 {color:var(--mint)}
+#onlineRoom #roomOffline ol {font-size:.92em;line-height:1.6;padding-left:1.55em}
+#roomOffline li::marker {color:var(--mint)}
+#roomOffline code {
+  display:block;color:var(--mint);background:#001221;padding:11px;border-radius:8px;
+  overflow-wrap:anywhere;font:600 clamp(12px,1.8vmin,15px)/1.7 ui-monospace,Consolas,monospace;
+  -webkit-user-select:text;user-select:text
+}
+:is(#onlineRoom,#leaveRoom) :is(h2,h3,p,ol) {margin:0;padding:0}
+:is(#onlineRoom,#leaveRoom) :is(h2,h3) {line-height:1.2;font-weight:900;letter-spacing:.02em}
+:is(#onlineRoom,#leaveRoom) h2 {font-size:clamp(21px,3.45vmin,33px)}
+#onlineRoom h3 {font-size:1.27em}
+#onlineRoom small {font-size:.83em;color:#a1ced6}
+:is(#onlineRoom,#leaveRoom) p {font-size:.92em;line-height:1.6;color:#b8d3e0}
+.roomHead,.roomActions,.roomLine,.roomLaps,#roomLevels,.roomPin {display:flex;align-items:center;gap:7px}
+.roomHead,.roomLine,.roomPin {justify-content:space-between}
+.roomHead>div {display:flex;align-items:baseline;gap:14px;flex-direction:row-reverse}
+#onlineRoom .roomHead small {font:italic 900 .85em/1 Arial,sans-serif;letter-spacing:.04em;color:var(--mint)}
+:is(#onlineRoom,#leaveRoom) button {
+  color:#e1ffff;background:#112f45;border:1px solid #69d8db5e;
+  min-height:42px;font:inherit;font-weight:800;padding:6px 13px;border-radius:9px;
+  line-height:1.15;display:flex;align-items:center;justify-content:center;white-space:nowrap
+}
+:is(#onlineRoom,#leaveRoom) button:hover:enabled {border-color:var(--mint);filter:brightness(1.14)}
+:is(#onlineRoom,#leaveRoom) button:disabled {opacity:.44}
+#onlineRoom button[aria-pressed=true] {border-color:var(--mint);color:var(--mint);background:#0c4049}
+#onlineRoom button.roomPrimary {
+  color:#04232a;border-color:#affff1;background:linear-gradient(120deg,#9dffed,#34f3c7);
+  box-shadow:inset 0 0 12px #c1fbe733;font-weight:900
+}
+#onlineRoom #roomClose {padding:0;width:42px;font:400 26px/1 Arial;background:#05192b}
+#onlineRoom .roomColumns {display:grid;grid-template-columns:1.2fr 1fr;gap:var(--gap)}
+#onlineRoom #roomGrid {grid-template-columns:.9fr 1.1fr}
+#onlineRoom .roomBox {
+  display:flex;flex-direction:column;gap:clamp(10px,1.9vmin,19px);
+  padding:clamp(15px,2.8vmin,25px);background:#041429ae;border:1px solid var(--edge);
+  border-radius:14px;min-width:0
+}
+#onlineTracks {display:grid;grid-template-columns:1fr 1fr;gap:9px}
+#onlineRoom #onlineTracks button {display:grid;grid-template-columns:1fr auto;gap:5px;padding:10px;min-width:0}
+#onlineTracks svg {grid-column:1/-1;width:100%;height:clamp(54px,10dvh,100px);fill:none;stroke:currentColor;stroke-width:5;stroke-linejoin:round}
+#onlineRoom #onlineTracks small {font:600 .8em/1.2 Arial;color:inherit;opacity:.8}
+#onlineRoom .roomLine strong {white-space:nowrap}
+#onlineRoom .roomLaps button {width:42px;font-size:1.3em}
+#onlineRoom .roomLaps output {min-width:4em;text-align:center;font-weight:900}
+#onlineRoom #roomLevels {gap:4px}
+#onlineRoom #roomLevels button {padding-inline:clamp(8px,1.2vw,15px)}
+#onlineRoom .roomJoin {justify-content:center;background:radial-gradient(ellipse at 95% 0%,#24415b85,transparent),#041429ae}
+#roomJoin {display:grid;gap:12px}
+#roomJoin label {color:var(--mint)}
+#roomCode {
+  width:100%;min-width:0;padding:10px .1em 10px .3em;letter-spacing:.22em;
+  font:800 clamp(24px,4.2vmin,36px)/1.25 ui-monospace,Consolas,monospace;text-align:center;
+  color:white;background:#03101f;border:1px solid #75e7e88a;border-radius:9px
+}
+#roomCode::placeholder {color:#375868}
+#onlineRoom #roomNote {text-align:center;font-size:.87em;line-height:1.3}
+#onlineRoom #roomNote:empty {display:none}
+#onlineRoom #roomPrompt,#onlineRoom .roomInvite {text-align:center;justify-content:center}
+#roomQR {width:clamp(155px,min(29vw,34dvh),265px);height:auto;max-width:100%;image-rendering:pixelated;border-radius:8px}
+#onlineRoom .roomInvite>div {display:grid;justify-items:center;align-items:center;gap:10px}
+#onlineRoom .roomInvite p {font-size:.85em}
+#onlineRoom #inviteTime {font-size:.66em;margin-left:.5em;font-weight:600}
+#hostProof,#roomProof,#mySeat,#inviteCode {color:var(--mint);font:900 clamp(34px,6vmin,62px)/1.2 ui-monospace,Consolas,monospace;letter-spacing:.13em}
+#mySeat {font-style:italic;letter-spacing:-.045em;font-size:clamp(44px,9vmin,95px)}
+#inviteCode {font-size:1.65em;letter-spacing:.065em;user-select:all}
+#onlineRoom :is(#renewInvite,#retryPeer) {font-size:.86em;min-height:34px;padding:6px 10px;background:#102839}
+#onlineRoom #roomSeats {display:grid;gap:6px;list-style:none;flex:1}
+#roomSeats li {display:flex;align-items:center;gap:10px;padding:5px 9px;background:#16324a91;border-radius:8px;border-left:3px solid var(--paint);min-height:44px}
+#roomSeats li.vacant {background:#0b2136;color:#93b4c7}
+#roomSeats b {color:var(--paint);font:italic 900 1.37em/1 Arial;width:1.36em}
+#roomSeats strong {margin-left:auto;color:#afc5d5;font-size:.88em}
+#roomSeats .ready {color:var(--mint)}
+#onlineRoom #roomSeats button {padding:0 6px;min-height:29px;font:20px/1 Arial}
+#onlineRoom .roomRoster,.roomRoster #roomSeats {gap:9px}
+.roomNetwork {min-height:34px}
+.roomActions {width:100%}
+.roomActions button {flex:1}
+#leaveRoom p {margin:1.1em 0 1.5em}
+#leaveRoom #leaveNow {color:#ffbfaf;background:#461f2d;border-color:#ff8b8070}
+#hud #roomRaceNote {
+  top:38%;left:50%;transform:translateX(-50%);z-index:3;padding:.72em 1.25em;border-radius:10px;
+  font:800 clamp(13px,2.2vmin,21px)/1.65 system-ui;font-variant-numeric:tabular-nums;
+  color:#bafff2;border:1px solid #67ffdfa8;background:#061829ed;white-space:pre;text-align:center;pointer-events:none
+}
+
+@media(orientation:portrait),(max-width:590px){
+  #onlineRoom {width:min(94vw,545px);--gap:12px}
+  #onlineRoom :is(.roomColumns,#roomGrid) {grid-template-columns:1fr}
+  #onlineRoom .roomBox {padding:14px;gap:11px}
+  #onlineRoom .roomHead small {font-size:.73em;letter-spacing:0}
+  #onlineRoom #roomLevels button {padding-inline:9px}
+  #onlineRoom #onlineTracks button {padding:7px}
+  #onlineTracks svg {height:min(8dvh,78px)}
+  #roomJoin {grid-template-columns:1fr auto;gap:7px}
+  #roomJoin label {grid-column:1/-1}
+  #roomCode {font-size:clamp(19px,5vw,24px);letter-spacing:.16em;padding:6px}
+  #onlineRoom #invitePanel {grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:4px 9px}
+  #roomQR {grid-column:1;grid-row:1/4;width:100%}
+  #onlineRoom #inviteTime {display:block;margin:.32em 0 0}
+  .roomPin {flex-direction:column;gap:1px;font-size:.93em}
+  #onlineRoom #inviteHint {font-size:11px}
+  #onlineRoom #seatPanel {display:flex;text-align:left}
+  #seatPanel small {display:none}
+  #seatPanel #mySeat {font-size:43px}
+  #onlineRoom .roomRoster {gap:7px}
+  #onlineRoom #roomSeats li {min-height:39px}
+}
+@media(orientation:landscape) and (max-height:560px){
+  #onlineRoom {--gap:9px;width:min(94vw,820px);padding:10px 14px;font-size:13px;border-radius:14px}
+  #onlineRoom :is(.roomColumns,#roomGrid) {grid-template-columns:1fr 1fr}
+  #onlineRoom #roomTitle {font-size:19px}
+  #onlineRoom #roomClose {width:34px;min-height:33px}
+  #onlineRoom .roomBox {padding:10px 13px;gap:7px}
+  #onlineRoom button {min-height:35px}
+  #onlineRoom #onlineTracks button {padding:6px;gap:3px}
+  #onlineTracks svg {height:min(12dvh,75px)}
+  #onlineRoom #roomLevels button {padding-inline:8px}
+  #onlineRoom .roomLaps button {width:35px}
+  #onlineRoom .roomInvite>div {gap:5px}
+  #roomQR {width:min(25vw,42dvh)}
+  #onlineRoom #invitePanel {grid-template-columns:1fr}
+  #roomQR {grid-row:auto}
+  .roomPin {flex-direction:row;gap:8px}
+  #onlineRoom #inviteTime {display:inline;margin-left:.5em}
+  #onlineRoom #roomSeats {gap:4px}
+  #roomSeats li,#onlineRoom #roomSeats li {min-height:32px;padding:2px 7px}
+  #onlineRoom :is(#roomSeats button,#renewInvite,#retryPeer),.roomNetwork {min-height:28px}
+  #onlineRoom .roomRoster {gap:5px}
+  #onlineRoom #raceRules {line-height:1.25}
+}
+@media(max-width:355px),(orientation:landscape) and (max-width:695px){
+  #onlineRoom {font-size:12px}
+  #onlineRoom #roomLevels button {padding-inline:5px}
+  #onlineRoom .roomBox {padding:10px}
+  #onlineRoom #onlineTracks small {display:none}
+  #onlineRoom #onlineTracks button {grid-template-columns:1fr}
+  #onlineRoom .roomHead small {display:none}
+}
+@media(orientation:landscape) and (max-width:560px){
+  #onlineRoom :is(.roomColumns,#roomGrid) {grid-template-columns:1fr}
+  #onlineRoom {width:86vw}
+}
+@media(orientation:landscape) and (max-height:365px){
+  #onlineRoom {--gap:5px;padding:6px 10px}
+  #onlineRoom .roomBox {gap:4px;padding:7px}
+  #onlineRoom #roomOffline {gap:5px}
+  #onlineRoom #roomOffline code {padding:5px 9px;line-height:1.45}
+  #onlineRoom #roomNote {font-size:11px}
+  #onlineRoom #roomSeats {gap:2px}
+  #onlineRoom #roomSeats li {min-height:29px}
+  #roomQR {width:38dvh}
+}
+/* Keep ready and start above the fold on short phones. Preserve the full
+   button heights and scroll fallback for enlarged text / onscreen keyboards. */
+@media(orientation:portrait) and (max-height:700px){
+  #onlineRoom {--gap:7px}
+  #onlineRoom .roomBox {gap:6px;padding:9px}
+  #onlineRoom #roomSeats {gap:3px}
+  #onlineRoom #roomSeats li {min-height:34px;padding-block:2px}
+  #onlineRoom .roomNetwork {min-height:24px}
+  #onlineRoom #invitePanel {gap:3px 8px}
+  #onlineRoom :is(#renewInvite,#retryPeer) {min-height:30px}
+  #onlineRoom #inviteHint {line-height:1.3}
+}
+@media(orientation:landscape) and (max-height:405px){
+  #onlineRoom {--gap:5px;padding-block:5px}
+  #onlineRoom .roomRoster {padding-block:6px;gap:4px}
+  #onlineRoom .roomNetwork {min-height:20px}
+  #onlineRoom #roomNote {line-height:1.1}
+  #onlineRoom #inviteHint {line-height:1.15}
+}

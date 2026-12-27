@@ -89,6 +89,8 @@ export function picture(device, mode, level) {
     // auto tier immediately returns to contact shadows and direct lighting.
     shadowSize: low || mobile ? 0 : ultra ? 1024 : high ? 768 : 512,
     glowWidth: low || (mobile && !high) ? 0 : mobile ? 320 : ultra ? 960 : high ? 704 : 512,
+    // Maximum long edge of the selective wet-road pass.
+    reflectionSize: low || (mobile && !high) ? 0 : mobile ? (ultra ? 480 : 320) : ultra ? 960 : high ? 640 : 384,
     trafficLights: !low,
     wetReflection: !low,
     sharpen: low ? 0 : high ? .58 : .38

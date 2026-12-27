@@ -1,5 +1,5 @@
 import {shoreSample} from './shore-view.mjs?v=61'
-import {pools,shadeGLSL} from './night-lights.mjs?v=73'
+import {pools,shadeGLSL} from './night-lights.mjs?v=77'
 
 // Stationary, band-limited detail for both road aggregate and capillary waves.
 // Each channel has an independent seed. The GPU filters the mip chain as
@@ -91,12 +91,14 @@ export const pavement={
  varying float dep,curve;
  varying vec3 roadPoint;
  uniform sampler2D grain,asphalt,wearMap,lake,marina;
+ uniform sampler2D streetImage;
+ uniform vec2 streetPixel;
  uniform float bearing,wetDetail;
  ${shoreSample()}
  ${pools}
  ${shadeGLSL}
- uniform float drift,cruise,span,pace,spacing;
- uniform vec3 cover;
+ uniform float drift,cruise,span,pace,spacing,stripeStart;
+ uniform vec3 cover,startSignal;
  uniform float harbourRoad;
  float band(float width,float edge,float s){
    return 1.-smoothstep(width-edge,width+edge,abs(s));
@@ -163,6 +165,22 @@ export const pavement={
      float gloss=(.14+.86*film)*nearRoad*(1.-shade)*smoothstep(.1,.95,1.+view.y);
      c+=min(reflected*vec3(.64,.75,.89),vec3(.48))*gloss;
      c+=vec3(.055,.081,.116)*gloss*(1.+.62*normal);
+     if(streetPixel.x>0. && dep<80.){
+       // The reflected camera is below the road. Break highlights with
+       // the same aggregate as the asphalt so they stay fixed in turns.
+       vec2 p=gl_FragCoord.xy*streetPixel;
+       p.y=1.-p.y;
+       float rough=(1.-.65*film)*(1.-smoothstep(14.,80.,dep));
+       vec2 wobble=vec2(chip.g+.32*medium.g,normal);
+       p+=vec2(.013,.072)*wobble*rough;
+       vec2 dy=vec2(0.,.002+.009*rough);
+       vec3 lights=texture2D(streetImage,p).rgb*.5;
+       lights+=.25*(texture2D(streetImage,p+dy).rgb+texture2D(streetImage,p-dy).rgb);
+       float clearEdge=smoothstep(0.,.05,min(min(p.x,1.-p.x),min(p.y,1.-p.y)));
+       float sheen=clearEdge*smoothstep(.16,.88,1.+view.y)*(1.-smoothstep(33.,80.,dep));
+       vec3 radiance=max(lights-vec3(.115,.145,.18),vec3(0.));
+       c+=radiance*(.21+.45*film+.22*wet)*sheen*(1.-min(c,vec3(1.)));
+     }
    }
    if(harbourRoad>.5){
      // Lamp pools, sheen beneath the tunnel fittings and broken kerb light.
@@ -198,10 +216,19 @@ export const pavement={
    if(drift+cruise<.5){
      float ahead=y<32.?32.-y:mod(-y,span);
      float gate=1.-smoothstep(0.,28.,ahead);
-     c+=tint*gate*shine((r-7.12+normal)*1.4)*.8;
+     vec3 rim=tint*gate*.8;
+     if(startSignal.x>0.&&y<28.){
+       float lamp=shine((y-startSignal.x)*.39);
+       vec3 light=startSignal.y>3.5?vec3(.06,1.,.59):vec3(1.,.037,.017)*(.52+startSignal.y*.16);
+       rim=mix(rim,light*1.14,lamp);
+       c+=light*lamp*shine((r-6.8+normal)*1.04)*wet*.53;
+     }
+     c+=rim*shine((r-7.12+normal)*1.4);
      float arrow=abs(mod(y+r*.66,6.)-3.);
-     c+=tint*band(.26,along,arrow)*(1.-smoothstep(1.32,1.52,r))*(1.-smoothstep(46.,72.,ahead))*.71;
-     if(y>3.&&y<4.6)c=vec3(.095+.65*mod(floor(x*2.5)+floor((y-3.)*2.5),2.))+stone;
+     if(startSignal.z<.5||y<4.*span-18.)
+       c+=tint*band(.26,along,arrow)*(1.-smoothstep(1.32,1.52,r))*(1.-smoothstep(46.,72.,ahead))*.71;
+     float check=y-stripeStart;
+     if(check>=0.&&check<1.6)c=vec3(.095+.65*mod(floor(x*2.5)+floor(check*2.5),2.))+stone;
    }
    c+=pace*vec3(.064,.094,.12)*puddle*smoothstep(3.,7.,r)*(1.-smoothstep(5.,27.,dep));
    c*=1.-.33*smoothstep(7.28,7.98,r);

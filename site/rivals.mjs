@@ -9,7 +9,7 @@ import {linePlan} from './guide.mjs?v=73'
 import {cornering} from './handling.mjs?v=67'
 import {Drivetrain, settings} from './drivetrain.mjs?v=67'
 import {ChallengeRun} from './challenges.mjs?v=73'
-import {createContacts} from './traffic.mjs?v=67'
+import {createContacts} from './traffic.mjs?v=77'
 import {BodyFeedback} from './feedback.mjs?v=67'
 import {attacks, attackLines, approachBlock, attackTurn, shiftForExit} from './legend.mjs?v=73'
 

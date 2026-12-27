@@ -20,12 +20,16 @@ export const clearLayer=`
  uniform vec3 surfaceView;
  ${shoreSample('waterfront','eastbank')}
  vec3 reflectedSky(vec3 ray,float elevation){
-   if(surfaceView.z<.5)return lakeView(ray,elevation);
-   vec3 skyline=scenery(atan(ray.x,-ray.z)+surfaceView.x,clamp(elevation,-.106,.31));
-   vec3 stripColor=mix(vec3(.09,.57,.89),vec3(1.,.43,.078),step(1.5,surfaceView.z));
-   float tunnelStrip=1.-smoothstep(.004,.046,abs(abs(ray.x)-.58));
-   vec3 ceiling=vec3(.012,.021,.038)+stripColor*(.035+.64*tunnelStrip)*smoothstep(-.38,.26,ray.y);
-   return mix(skyline*vec3(.83,.96,1.13),ceiling,surfaceView.y);
+   vec3 sky=vec3(0.);
+   if(surfaceView.z<.5)sky=lakeView(ray,elevation);
+   else{
+     vec3 skyline=scenery(atan(ray.x,-ray.z)+surfaceView.x,clamp(elevation,-.106,.31));
+     vec3 stripColor=mix(vec3(.09,.57,.89),vec3(1.,.43,.078),step(1.5,surfaceView.z));
+     float tunnelStrip=1.-smoothstep(.004,.046,abs(abs(ray.x)-.58));
+     vec3 ceiling=vec3(.012,.021,.038)+stripColor*(.035+.64*tunnelStrip)*smoothstep(-.38,.26,ray.y);
+     sky=mix(skyline*vec3(.83,.96,1.13),ceiling,surfaceView.y);
+   }
+   return sky;
  }
  // Base flakes are locked to the car, not the camera. Integrate subpixel
  // variation into the mean to avoid glitter crawling under motion.

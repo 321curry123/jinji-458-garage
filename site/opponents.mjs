@@ -1,7 +1,7 @@
 import {createBrakeLights} from './brake-lights.mjs?v=73'
 import {createRollingWheels} from './rolling.mjs?v=61'
 import {fitContact} from './contact-shadow.mjs?v=61'
-import {heading} from './traffic.mjs?v=67'
+import {heading} from './traffic.mjs?v=77'
 import {formatTime} from './session.mjs?v=67'
 
 export const liveries={ai1:'#ffad24',ai2:'#539dff',ai3:'#ef69ff',player:'#45ffe2'}

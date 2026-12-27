@@ -1,7 +1,7 @@
 import {createBrakeLights} from './brake-lights.mjs?v=73'
 import {createRollingWheels} from './rolling.mjs?v=61'
 import {fitContact} from './contact-shadow.mjs?v=61'
-import {heading} from './traffic.mjs?v=77'
+import {heading} from './traffic.mjs?v=78'
 import {formatTime} from './session.mjs?v=67'
 
 export const liveries={ai1:'#ffad24',ai2:'#539dff',ai3:'#ef69ff',player:'#45ffe2'}
@@ -65,11 +65,15 @@ export function createOpponents({world,car,shadow,group,mesh,plane,vec,quad,shad
         if(!chassis.parent)world.add(chassis)
       }
     },
-    update(cars,route,station,dt,camera){
+    update(cars,route,station,dt,camera,parkedX=null){
       for(const car of cars){
         const {chassis,brakes,wheels,origin}=rigs.get(car.id)
         const gap=Math.abs(car.d-station)%route.L
-        chassis.visible=!car.finished && Math.min(gap,route.L-gap)<340
+        const separation=Math.min(gap,route.L-gap)
+        // Finished cars no longer collide. Only the parked driver's view
+        // needs to hide a live rival passing through its stationary 458.
+        const overlap=parkedX!=null && separation<4.8 && Math.abs(car.x-parkedX)<2.2
+        chassis.visible=!car.finished && !overlap && separation<340
         if(!chassis.visible)continue
         const a=route.sample(car.d,0,car.x)
         // A close chase view must not put a roof or rear window across the camera.

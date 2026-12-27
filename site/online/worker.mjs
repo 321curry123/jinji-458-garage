@@ -1,13 +1,13 @@
-import {createMatch} from './match.mjs?v=68'
-import {HZ} from './protocol.mjs?v=68'
+import {createMatch} from './match.mjs?v=70'
+import {HZ} from './protocol.mjs?v=69'
 
 // Shader compilation, mirror passes, and the host's frame rate never set
 // the simulation step. One worker lives for exactly one host round.
 let race,green=null,held=false,sent=-Infinity
 self.onmessage=({data:m})=>{
   if(m.type==='init') {
-    race=createMatch(m.rules,m.grid,m.round,(slot,event)=>postMessage({type:'cue',slot,event}))
-    postMessage({type:'boot',frame:race.frame()})
+    race=createMatch(m.rules,m.grid,m.round,(slot,event)=>postMessage({type:'cue',slot,event}),m.saved)
+    postMessage({type:'boot',frame:race.frame(),saved:race.save()})
   }
   if(!race)return
   if(m.type==='run' && green==null)green=m.time-performance.timeOrigin
@@ -33,7 +33,9 @@ const timer=setInterval(()=>{
   while(race.tick<target&&!race.result)race.step()
   if(race.tick>=sent+3||race.result) {
     sent=race.tick
-    postMessage(race.frame())
+    // A reload can persist the last presented step without ever sending
+    // this private simulation state to the room service or another player.
+    postMessage({type:'sample',frame:race.frame(),saved:race.save()})
   }
   if(race.result) {
     clearInterval(timer)

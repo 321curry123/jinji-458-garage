@@ -4,8 +4,10 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "rooms": "node room/server.mjs",
+    "rooms:hosted": "node room/server.mjs --hosted",
     "test": "node --test tests/*.test.mjs",
-    "test:online": "node qa/online.mjs"
+    "test:online": "node qa/online.mjs",
+    "test:friends": "node qa/friends.mjs"
   },
   "dependencies": {
     "ws": "8.23.4"

@@ -1,9 +1,9 @@
-import {buttons, HZ, IDS, NAMES, isSlot, validInput, validCue} from './protocol.mjs?v=68'
-import {createPresentation} from './presentation.mjs?v=68'
-import {liveries} from '../opponents.mjs?v=77'
+import {buttons, HZ, IDS, NAMES, isSlot, validInput, validCue} from './protocol.mjs?v=69'
+import {createPresentation} from './presentation.mjs?v=70'
+import {liveries} from '../opponents.mjs?v=79'
 import {formatTime} from '../session.mjs?v=67'
 
-export function createLink(wire,initial,leave,failed) {
+export function createLink(wire,initial,leave,failed,saved=null) {
   const slot=wire.slot, host=slot===0
   const {rules,round,grid}=initial
   const view=createPresentation(rules,round,slot,grid)
@@ -11,10 +11,13 @@ export function createLink(wire,initial,leave,failed) {
   let room=initial,callbacks,worker,booted=!host,rendered=false,stopped=false,settled=false
   let started=false,pendingResult,away=false,mask=0,seq=0,lastCue=0,hold=false,needSync=false
   let status='',statusUntil=0
+  let checkpoint=saved
   const cues=[]
   function send(type,values={}) {return wire.send({type,round,...values})}
   function loaded() {
-    if(booted && rendered && room.phase==='loading' && !room.players[slot]?.loaded)send('loaded')
+    if(!booted||!rendered||document.hidden)return
+    if(room.phase==='loading' && !room.players[slot]?.loaded)send('loaded')
+    if(room.phase==='race' && room.players[slot]?.recovering)send('restored')
   }
   function receive(from,m) {
     if(stopped || room.phase!=='race' || m?.round!==round || !isSlot(from))return
@@ -32,17 +35,19 @@ export function createLink(wire,initial,leave,failed) {
     if(!away && !hold && cues.length<12)cues.push(event)
   }
   if(host) {
-    worker=new Worker(new URL('./worker.mjs?v=68',import.meta.url),{type:'module',name:'neon-referee'})
+    worker=new Worker(new URL('./worker.mjs?v=70',import.meta.url),{type:'module',name:'neon-referee'})
     worker.onerror=()=>{if(!stopped)failed()}
     worker.onmessage=({data:m})=>{
       if(stopped)return
       if(m.type==='boot') {
+        checkpoint=m.saved
         view.accept(m.frame,performance.now())
         booted=true
         loaded()
-      } else if(m.type==='frame') {
-        view.accept(m,performance.now())
-        for(let i=1;i<4;i++)if(room.players[i]?.connected)wire.packet(i,m)
+      } else if(m.type==='sample') {
+        checkpoint=m.saved
+        view.accept(m.frame,performance.now())
+        for(let i=1;i<4;i++)if(room.players[i]?.connected)wire.packet(i,m.frame)
       } else if(m.type==='cue') {
         if(m.slot===0)cue(m.event)
         else wire.packet(m.slot,{type:'cue',round,event:m.event})
@@ -51,11 +56,14 @@ export function createLink(wire,initial,leave,failed) {
         send('finish',{rows:m.rows})
       }
     }
-    worker.postMessage({type:'init',rules,round,grid})
+    worker.postMessage({type:'init',rules,round,grid,saved})
   }
   function drive() {
     if(stopped||room.phase!=='race'||hold||away||!wire.connected||settled)return
-    const m={type:'input',round,seq:++seq,tick:view.tick,mask}
+    // A reloaded tab starts without its old input counter. Catch up to
+    // the last acknowledged sequence before sending another button edge.
+    seq=Math.max(seq,view.ack)+1
+    const m={type:'input',round,seq,tick:view.tick,mask}
     view.push(m)
     if(host)worker.postMessage({type:'drive',slot,input:m})
     else wire.packet(0,m)
@@ -86,9 +94,11 @@ export function createLink(wire,initial,leave,failed) {
     const previous=room
     room=m
     suspend(!wire.connected || room.hold || (host && document.hidden))
-    if(room.phase==='loading' && needSync)loaded()
+    if(needSync)loaded()
     if(room.phase==='race') {
-      const flags=room.players.map(p=>!p?.connected || p.away)
+      // Only a null seat has been released. A disconnected driver can
+      // return during the grace period, even while AI is steering.
+      const flags=room.players.map(p=>p?(!p.connected || p.away):null)
       // A hidden host freezes everybody. Only a local driving menu should
       // put car 01 on autopilot when simulation resumes.
       if(host)flags[0]=away
@@ -114,7 +124,7 @@ export function createLink(wire,initial,leave,failed) {
         drive()
       }
       if(needSync && pendingResult)send('finish',{rows:pendingResult})
-      if(room.players[slot].away!==(away||document.hidden))send('away',{away:away||document.hidden})
+      if(!room.players[slot].recovering && room.players[slot].away!==(away||document.hidden))send('away',{away:away||document.hidden})
     }
     if(room.phase==='finished') {
       const ready=room.players.filter(p=>p?.ready).length
@@ -125,7 +135,7 @@ export function createLink(wire,initial,leave,failed) {
         clearInterval(repeat)
         const rows=room.result.map(({slot:i,metres,time,assisted},index)=>({
           id:IDS[i],you:i===slot,rank:index+1,name:(grid[i]?'车手 ':'AI ')+NAMES[i]+(assisted?' · 托管':''),
-          time:time!=null?formatTime(time):'差 '+Math.ceil((rules.route==='port'?4200:8000)*rules.laps-metres)+' m'
+          time:time!=null?formatTime(time):'还剩 '+Math.ceil((rules.route==='port'?4200:8000)*rules.laps-metres)+' m'
         }))
         callbacks?.finish(rows)
       }
@@ -147,6 +157,7 @@ export function createLink(wire,initial,leave,failed) {
     if(wait)data.time=-3
     else if(!hold && data.time<0)data.time=Math.max(-3,Math.min(0,(wire.serverNow()-room.green)/1000))
     data.message=!wire.connected?'连接中断 · 正在重连':room.hold?'等待房主恢复':wait?'等待车手就绪':''
+    if(data.me.finished)data.driversLeft=data.order.filter(c=>room.players[c.slot] && !c.finished).length
     data.status=data.time>1 && now<statusUntil?status:''
     data.cues=cues.splice(0).filter(e=>view.tick-e.tick<HZ)
     return data
@@ -155,6 +166,7 @@ export function createLink(wire,initial,leave,failed) {
     mask=0
     callbacks?.clear()
     if(document.hidden && host)suspend(true)
+    if(!document.hidden)loaded()
   }
   function dispose() {
     if(stopped)return
@@ -168,7 +180,7 @@ export function createLink(wire,initial,leave,failed) {
   return {
     rules,round,slot,paint,host,label:'#'+NAMES[slot],grid,receive,update,menu,visibility,render,input,
     leave,dispose,connection,again:()=>send('again'),get stopped(){return stopped},
-    bind(c){callbacks=c},
+    bind(c){callbacks=c},get checkpoint(){return checkpoint},
     rendered(){if(!rendered){rendered=true;loaded()}}
   }
 }

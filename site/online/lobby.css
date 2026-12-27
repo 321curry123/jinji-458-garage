@@ -53,13 +53,9 @@ body.stills #stage #onlinePlay,#onlineRoom [hidden] {display:none!important}
 #onlineRoom:has(#roomOffline:not([hidden])) {width:min(555px,94vw)}
 #onlineRoom #roomOffline {gap:12px}
 #onlineRoom #roomOffline h3 {color:var(--mint)}
-#onlineRoom #roomOffline ol {font-size:.92em;line-height:1.6;padding-left:1.55em}
-#roomOffline li::marker {color:var(--mint)}
-#roomOffline code {
-  display:block;color:var(--mint);background:#001221;padding:11px;border-radius:8px;
-  overflow-wrap:anywhere;font:600 clamp(12px,1.8vmin,15px)/1.7 ui-monospace,Consolas,monospace;
-  -webkit-user-select:text;user-select:text
-}
+#roomOffline summary {cursor:pointer;color:var(--mint);margin-bottom:4px}
+#onlineRoom:has(#roomOptions:not([hidden])) {width:min(550px,95vw)}
+#onlineRoom:has(#roomSetup:not([hidden])) {width:min(760px,95vw)}
 :is(#onlineRoom,#leaveRoom) :is(h2,h3,p,ol) {margin:0;padding:0}
 :is(#onlineRoom,#leaveRoom) :is(h2,h3) {line-height:1.2;font-weight:900;letter-spacing:.02em}
 :is(#onlineRoom,#leaveRoom) h2 {font-size:clamp(21px,3.45vmin,33px)}
@@ -83,7 +79,23 @@ body.stills #stage #onlinePlay,#onlineRoom [hidden] {display:none!important}
   box-shadow:inset 0 0 12px #c1fbe733;font-weight:900
 }
 #onlineRoom #roomClose {padding:0;width:42px;font:400 26px/1 Arial;background:#05192b}
-#onlineRoom .roomColumns {display:grid;grid-template-columns:1.2fr 1fr;gap:var(--gap)}
+#onlineRoom :is(#moreRaces,#backToFriends,#roomScores) {margin-left:auto;min-height:34px;font-size:.88em;color:#b4e9fa}
+#onlineRoom:has(:is(#roomExplore,#teamBoard):not([hidden])) {width:min(580px,94vw)}
+#teamRows {display:grid;list-style:none;gap:7px}
+#teamRows li {display:flex;align-items:center;gap:.7em;background:#10283c;padding:11px;border-left:3px solid var(--paint);border-radius:9px}
+#teamRows li b {color:var(--paint);font:italic 900 1.35em/1 Arial}
+#teamRows li small {margin-left:auto}
+#teamRows li strong {min-width:3em;color:var(--mint);text-align:right;font-variant-numeric:tabular-nums}
+#publicRooms {display:grid;list-style:none;gap:6px}
+#publicRooms:empty {display:none}
+#publicRooms li {display:flex;align-items:center;justify-content:space-between;gap:5px;background:#0d283d;padding:6px 9px;border-radius:9px}
+#onlineRoom #publicRooms li button {color:var(--mint);min-height:37px;font-size:.89em}
+#onlineRoom #roomExplore .roomLine button {font-size:.9em;min-height:34px}
+@media(max-width:520px) {
+  #onlineRoom:has(:is(#roomSetup,#roomScores):not([hidden])) .roomHead small {display:none}
+  #teamRows li {padding:8px;gap:.45em}
+}
+#onlineRoom .roomColumns {display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
 #onlineRoom #roomGrid {grid-template-columns:.9fr 1.1fr}
 #onlineRoom .roomBox {
   display:flex;flex-direction:column;gap:clamp(10px,1.9vmin,19px);
@@ -99,9 +111,17 @@ body.stills #stage #onlinePlay,#onlineRoom [hidden] {display:none!important}
 #onlineRoom .roomLaps output {min-width:4em;text-align:center;font-weight:900}
 #onlineRoom #roomLevels {gap:4px}
 #onlineRoom #roomLevels button {padding-inline:clamp(8px,1.2vw,15px)}
-#onlineRoom .roomJoin {justify-content:center;background:radial-gradient(ellipse at 95% 0%,#24415b85,transparent),#041429ae}
+#onlineRoom :is(.roomJoin,.roomPrivate) {justify-content:center;position:relative;overflow:hidden;text-align:left}
+#onlineRoom .roomPrivate {background:linear-gradient(130deg,#11424b,#071f30 80%)}
+#onlineRoom .roomPrivate:before {
+ content:"";position:absolute;right:12px;top:13px;width:42px;height:20px;transform:skew(-18deg);
+ background:repeating-conic-gradient(var(--mint) 0 25%,transparent 0 50%) 0 0 / 14px 14px;opacity:.5
+}
+#onlineRoom #roomSetup small {color:#8beadf;font-weight:750;font-size:.82em}
+#onlineRoom #roomSetup :is(h3,label) {font-weight:900;font-size:1.45em;line-height:1.15}
+#onlineRoom #roomSetup p {font-size:.86em}
+#onlineRoom #roomCreate {font-size:1.12em;min-height:50px;margin-top:auto}
 #roomJoin {display:grid;gap:12px}
-#roomJoin label {color:var(--mint)}
 #roomCode {
   width:100%;min-width:0;padding:10px .1em 10px .3em;letter-spacing:.22em;
   font:800 clamp(24px,4.2vmin,36px)/1.25 ui-monospace,Consolas,monospace;text-align:center;
@@ -111,14 +131,32 @@ body.stills #stage #onlinePlay,#onlineRoom [hidden] {display:none!important}
 #onlineRoom #roomNote {text-align:center;font-size:.87em;line-height:1.3}
 #onlineRoom #roomNote:empty {display:none}
 #onlineRoom #roomPrompt,#onlineRoom .roomInvite {text-align:center;justify-content:center}
-#roomQR {width:clamp(155px,min(29vw,34dvh),265px);height:auto;max-width:100%;image-rendering:pixelated;border-radius:8px}
+#roomQR {width:clamp(155px,min(26vw,28dvh),248px);height:auto;max-width:100%;image-rendering:pixelated;border-radius:6px}
+#onlineRoom #zoomQR {border:none;background:transparent;padding:0;min-height:0;max-width:100%;cursor:zoom-in}
+#onlineRoom #zoomQR:disabled {visibility:hidden}
+#onlineRoom #roomReady {color:var(--mint);text-align:center;font-size:.9em;flex:1}
+#onlineRoom #roomStart {font-size:1.12em}
+#onlineRoom #manualCopy {width:100%;min-width:0;user-select:all;padding:5px;color:var(--mint);background:#001526;border:1px solid var(--edge);border-radius:7px}
+#onlineRoom #inviteActions button {font-size:.93em;min-height:35px}
+#onlineRoom:has(#roomEnlarged:not([hidden])) {width:fit-content}
+#roomEnlarged {display:grid;justify-items:center;gap:10px;color:white}
+#roomEnlarged #largeCode {font:900 26px/1.1 monospace;color:var(--mint);white-space:pre}
+#roomEnlarged canvas {width:min(78vw,max(132px,96dvh - 245px),490px);max-width:100%;image-rendering:pixelated;border-radius:7px}
+html[data-invited] body>main,html[data-invited] body>header {visibility:hidden}
+html[data-invited] .stage::before,html[data-invited] .stage::after {background:none!important}
+html[data-invited] body {background:radial-gradient(ellipse at 32% 10%,#0a4653,#050d1b 70%)}
+html[data-invited] #onlineRoom::backdrop {background:#04162460}
 #onlineRoom .roomInvite>div {display:grid;justify-items:center;align-items:center;gap:10px}
 #onlineRoom .roomInvite p {font-size:.85em}
-#onlineRoom #inviteTime {font-size:.66em;margin-left:.5em;font-weight:600}
-#hostProof,#roomProof,#mySeat,#inviteCode {color:var(--mint);font:900 clamp(34px,6vmin,62px)/1.2 ui-monospace,Consolas,monospace;letter-spacing:.13em}
+#onlineRoom #roomAdmin {display:flex;flex-wrap:wrap;gap:5px}
+#onlineRoom #promptText {white-space:pre-line}
+#onlineRoom #roomSeats button[data-armed] {font:700 12px/1 system-ui;color:#ffc6b6;border-color:#ff928a}
+#hostProof,#roomProof,#mySeat,#inviteCode {color:var(--mint);font:900 clamp(34px,6vmin,62px)/1.2 ui-monospace,Consolas,monospace;letter-spacing:.1em}
 #mySeat {font-style:italic;letter-spacing:-.045em;font-size:clamp(44px,9vmin,95px)}
-#inviteCode {font-size:1.65em;letter-spacing:.065em;user-select:all}
-#onlineRoom :is(#renewInvite,#retryPeer) {font-size:.86em;min-height:34px;padding:6px 10px;background:#102839}
+#inviteCode {font-size:clamp(23px,3.8vmin,39px);letter-spacing:.045em;user-select:all;white-space:pre}
+#onlineRoom :is(#roomAdmin button,#roomEdit,#retryPeer) {font-size:.86em;min-height:34px;padding:6px 10px}
+#onlineRoom #roomEdit {color:var(--mint)}
+#onlineRoom .roomPin {justify-content:center;gap:10px}
 #onlineRoom #roomSeats {display:grid;gap:6px;list-style:none;flex:1}
 #roomSeats li {display:flex;align-items:center;gap:10px;padding:5px 9px;background:#16324a91;border-radius:8px;border-left:3px solid var(--paint);min-height:44px}
 #roomSeats li.vacant {background:#0b2136;color:#93b4c7}
@@ -146,14 +184,15 @@ body.stills #stage #onlinePlay,#onlineRoom [hidden] {display:none!important}
   #onlineRoom #roomLevels button {padding-inline:9px}
   #onlineRoom #onlineTracks button {padding:7px}
   #onlineTracks svg {height:min(8dvh,78px)}
-  #roomJoin {grid-template-columns:1fr auto;gap:7px}
-  #roomJoin label {grid-column:1/-1}
-  #roomCode {font-size:clamp(19px,5vw,24px);letter-spacing:.16em;padding:6px}
-  #onlineRoom #invitePanel {grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:4px 9px}
-  #roomQR {grid-column:1;grid-row:1/4;width:100%}
-  #onlineRoom #inviteTime {display:block;margin:.32em 0 0}
-  .roomPin {flex-direction:column;gap:1px;font-size:.93em}
-  #onlineRoom #inviteHint {font-size:11px}
+  #roomJoin {gap:8px}
+  #roomCode {font-size:clamp(22px,5vw,28px);letter-spacing:.16em;padding:8px}
+  #onlineRoom #invitePanel {grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:5px 9px}
+  #zoomQR {grid-column:1;grid-row:1/5}
+  #roomQR {width:100%;max-width:172px}
+  #onlineRoom #inviteActions {flex-wrap:wrap;gap:4px}
+  #onlineRoom #inviteActions button {font-size:12px;padding-inline:7px}
+  #onlineRoom .roomPin {flex-direction:column;gap:1px}
+  #onlineRoom #inviteHint {font-size:12px}
   #onlineRoom #seatPanel {display:flex;text-align:left}
   #seatPanel small {display:none}
   #seatPanel #mySeat {font-size:43px}
@@ -172,11 +211,12 @@ body.stills #stage #onlinePlay,#onlineRoom [hidden] {display:none!important}
   #onlineRoom #roomLevels button {padding-inline:8px}
   #onlineRoom .roomLaps button {width:35px}
   #onlineRoom .roomInvite>div {gap:5px}
-  #roomQR {width:min(25vw,42dvh)}
+  #roomQR {width:min(25vw,36dvh)}
   #onlineRoom #invitePanel {grid-template-columns:1fr}
-  #roomQR {grid-row:auto}
+  #zoomQR {grid-row:auto}
+  #onlineRoom #inviteActions button {min-height:28px;padding-block:4px}
   .roomPin {flex-direction:row;gap:8px}
-  #onlineRoom #inviteTime {display:inline;margin-left:.5em}
+  #onlineRoom .roomPin {flex-direction:row}
   #onlineRoom #roomSeats {gap:4px}
   #roomSeats li,#onlineRoom #roomSeats li {min-height:32px;padding:2px 7px}
   #onlineRoom :is(#roomSeats button,#renewInvite,#retryPeer),.roomNetwork {min-height:28px}
@@ -190,6 +230,7 @@ body.stills #stage #onlinePlay,#onlineRoom [hidden] {display:none!important}
   #onlineRoom #onlineTracks small {display:none}
   #onlineRoom #onlineTracks button {grid-template-columns:1fr}
   #onlineRoom .roomHead small {display:none}
+  #onlineRoom #roomAdmin button {padding-inline:5px}
 }
 @media(orientation:landscape) and (max-width:560px){
   #onlineRoom :is(.roomColumns,#roomGrid) {grid-template-columns:1fr}
@@ -199,11 +240,11 @@ body.stills #stage #onlinePlay,#onlineRoom [hidden] {display:none!important}
   #onlineRoom {--gap:5px;padding:6px 10px}
   #onlineRoom .roomBox {gap:4px;padding:7px}
   #onlineRoom #roomOffline {gap:5px}
-  #onlineRoom #roomOffline code {padding:5px 9px;line-height:1.45}
+  #onlineRoom #roomAdmin button {min-height:29px;padding:3px 6px}
   #onlineRoom #roomNote {font-size:11px}
   #onlineRoom #roomSeats {gap:2px}
   #onlineRoom #roomSeats li {min-height:29px}
-  #roomQR {width:38dvh}
+  #roomQR {width:35dvh}
 }
 /* Keep ready and start above the fold on short phones. Preserve the full
    button heights and scroll fallback for enlarged text / onscreen keyboards. */
@@ -223,4 +264,24 @@ body.stills #stage #onlinePlay,#onlineRoom [hidden] {display:none!important}
   #onlineRoom .roomNetwork {min-height:20px}
   #onlineRoom #roomNote {line-height:1.1}
   #onlineRoom #inviteHint {line-height:1.15}
+}
+@media(orientation:portrait) and (max-height:600px){
+  #onlineRoom {--gap:5px}
+  #onlineRoom .roomBox {padding:7px;gap:5px}
+  #onlineRoom #roomSeats li {min-height:31px}
+  #onlineRoom #roomClose {width:34px;min-height:34px}
+  #onlineRoom #inviteActions button {min-height:30px}
+  #onlineRoom #roomAdmin button {min-height:30px}
+}
+@media(orientation:landscape) and (max-height:340px){
+  #onlineRoom .roomRoster {padding-block:4px;gap:2px}
+  #onlineRoom .roomBox {gap:3px}
+  #onlineRoom #roomEdit {min-height:27px;padding:3px 6px}
+  #onlineRoom #invitePanel {gap:3px}
+  #onlineRoom .roomNetwork {min-height:18px}
+  #onlineRoom #roomTitle {font-size:18px}
+  #onlineRoom #roomClose {min-height:30px;width:30px}
+  #onlineRoom #roomSeats li {min-height:28px}
+  #onlineRoom .roomPin {gap:5px}
+  #roomQR {width:33dvh}
 }

@@ -1,4 +1,4 @@
-import {heading} from './traffic.mjs?v=77'
+import {heading} from './traffic.mjs?v=78'
 
 // Four positions and directions in the road's world XZ plane. This also
 // works during replay and for a car just across the timing line.

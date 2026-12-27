@@ -1,7 +1,7 @@
-import {VERSION, REJOIN_MS, isSlot} from './protocol.mjs?v=68'
+import {VERSION, grace, isSlot} from './protocol.mjs?v=69'
 
 // Configuration belongs to the deploying site. An invitation may only
-// supply a one-use token, never a WebSocket target or ICE server.
+// supply an invitation, never a WebSocket target or ICE server.
 export function roomURL(location,configured='') {
   // Pages and other static copies ship with a blank endpoint. Only the
   // bundled server or an explicit site setting opts in to signalling.
@@ -27,7 +27,7 @@ function safeSend(ch,payload) {
 // A host-centred star, one connection per guest. Each new offer supersedes
 // the previous attempt. The peer generation also changes on a WS resume.
 // Reliable race transitions stay on WS even after direct channels open.
-function peer({host,ice,signal,onData}) {
+function peer({host,ice,signal,onData,relayOnly}) {
   let pc,drive,events,id,rtt,lastEcho=-Infinity,relay=false,alive=true
   let pending=[],chain=Promise.resolve()
   function close() {
@@ -93,7 +93,7 @@ function peer({host,ice,signal,onData}) {
     chain=chain.then(()=>{if(alive)return job()}).catch(close)
   }
   function retry() {
-    if(!globalThis.RTCPeerConnection)return
+    if(relayOnly||!globalThis.RTCPeerConnection)return
     if(!host)return signal({retry:true})
     queue(async()=>{
       const conn=connect(crypto.getRandomValues(new Uint32Array(1))[0])
@@ -103,7 +103,7 @@ function peer({host,ice,signal,onData}) {
     })
   }
   function accept(m) {
-    if(!globalThis.RTCPeerConnection)return
+    if(relayOnly||!globalThis.RTCPeerConnection)return
     if(m.retry && host)return retry()
     queue(async()=>{
       if(!host && m.description?.type==='offer') {
@@ -127,7 +127,7 @@ function peer({host,ice,signal,onData}) {
 
 export function connectRoom({url,hello,onMessage,onData,onStatus}) {
   const peers=new Map()
-  let socket,key,slot,ice=[],stopped=false,connected=false,lostAt=null
+  let socket,key,slot,ice=[],stopped=false,connected=false,lostAt=null,phase='lobby'
   let opener,retry,heartbeat,lastBeat=0,lastPoll=0,offset=0,best=Infinity,rtt=0
   const serverNow=()=>stamp()+offset
   function send(m,transient=false) {
@@ -138,7 +138,7 @@ export function connectRoom({url,hello,onMessage,onData,onStatus}) {
     for(const p of peers.values())p.dispose()
     peers.clear()
   }
-  function sync(players) {
+  function sync(players,relayOnly) {
     for(let i=0;i<4;i++) {
       const player=players[i]
       const current=peers.get(i)
@@ -148,7 +148,7 @@ export function connectRoom({url,hello,onMessage,onData,onStatus}) {
       }
       if(player?.connected && !!slot!==!!i && !peers.has(i)) {
         const generation=player.generation
-        const p=peer({ice,host:!slot,signal:signal=>send({type:'signal',to:i,generation,signal}),
+        const p=peer({ice,relayOnly,host:!slot,signal:signal=>send({type:'signal',to:i,generation,signal}),
           onData:m=>onData(i,m)})
         peers.set(i,{...p,generation})
       }
@@ -186,7 +186,7 @@ export function connectRoom({url,hello,onMessage,onData,onStatus}) {
       lostAt=stamp()
       onStatus(false)
     }
-    if(stamp()-lostAt>REJOIN_MS)return fail('timeout')
+    if(stamp()-lostAt>grace(slot,phase))return fail('timeout')
     retry=setTimeout(dial,550)
   }
   function timeout(ws) {
@@ -199,13 +199,13 @@ export function connectRoom({url,hello,onMessage,onData,onStatus}) {
   }
   function dial() {
     if(stopped)return
-    try {socket=new WebSocket(url)}
+    try {socket=new WebSocket(url,VERSION)}
     catch {fail('service');return}
     const ws=socket
     opener=setTimeout(()=>timeout(ws),4500)
     ws.onopen=()=>{
       if(ws!==socket||stopped)return
-      send(key?{type:'resume',v:VERSION,key}:{...hello,v:VERSION})
+      send(key?{type:'resume',v:VERSION,key,hidden:document.hidden}:{...hello,v:VERSION})
       best=Infinity
       lastBeat=lastPoll=stamp()
       ping()
@@ -225,7 +225,7 @@ export function connectRoom({url,hello,onMessage,onData,onStatus}) {
         return
       }
       if(m.type==='closed'||(m.type==='error'&&!connected))return fail(m.reason)
-      if(m.type==='waiting')clearTimeout(opener)
+      if(['waiting','preview','rooms'].includes(m.type))clearTimeout(opener)
       if(m.type==='welcome') {
         clearTimeout(opener)
         key=m.key
@@ -237,7 +237,7 @@ export function connectRoom({url,hello,onMessage,onData,onStatus}) {
         onStatus(true)
         return
       }
-      if(m.type==='room')sync(m.players)
+      if(m.type==='room'){phase=m.phase;sync(m.players,m.public)}
       if(m.type==='relay'||m.type==='signal') {
         const p=peers.get(m.from)
         if(!isSlot(m.from)||!p||p.generation!==m.generation)return
@@ -264,8 +264,10 @@ export function connectRoom({url,hello,onMessage,onData,onStatus}) {
     send,packet,serverNow,
     get connected(){return connected},
     get slot(){return slot},
+    get seatKey(){return key},
     info:i=>peers.get(i)?.info()||{mode:'WS',rtt},
     retry(){for(const p of peers.values())p.retry()},
+    detach:()=>shutdown(),
     leave:()=>shutdown(true)
   }
 }

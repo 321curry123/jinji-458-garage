@@ -17,7 +17,7 @@ try {
   })
   assert.equal(status,200)
   for(const origin of [gameOrigin,service.url]) {
-    const ws=new WebSocket(service.url.replace('https:','wss:')+'/room',{origin,ca:cert})
+    const ws=new WebSocket(service.url.replace('https:','wss:')+'/room',VERSION,{origin,ca:cert})
     await once(ws,'open')
     const received=once(ws,'message')
     ws.send(JSON.stringify({type:'create',v:VERSION,rules:{route:'port',level:'expert',laps:1}}))
@@ -25,7 +25,7 @@ try {
     ws.close()
     await once(ws,'close')
   }
-  const unexpected=new WebSocket(service.url.replace('https:','wss:')+'/room',{origin:'https://untrusted.example',ca:cert})
+  const unexpected=new WebSocket(service.url.replace('https:','wss:')+'/room',VERSION,{origin:'https://untrusted.example',ca:cert})
   assert.match((await once(unexpected,'error'))[0].message,/403/)
   console.log('HTTPS and WSS OK on loopback, with same-origin and configured game origin. Unknown origin refused.')
 } finally {await service.close()}

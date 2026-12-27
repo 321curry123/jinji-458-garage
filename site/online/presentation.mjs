@@ -1,8 +1,8 @@
 import {course} from '../course.mjs?v=73'
 import {Drivetrain} from '../drivetrain.mjs?v=67'
-import {startingGrid} from './match.mjs?v=68'
-import {propose} from './driver.mjs?v=68'
-import {clamp, compare, controls, HZ, STEP, IDS, NAMES, unpack, validFrame} from './protocol.mjs?v=68'
+import {startingGrid} from './match.mjs?v=70'
+import {propose} from './driver.mjs?v=69'
+import {clamp, compare, controls, HZ, STEP, IDS, NAMES, unpack, validFrame} from './protocol.mjs?v=69'
 
 const mix=(a,b,f)=>a+(b-a)*f
 const positions=['d','x','vel','dx','steer','slip']
@@ -92,9 +92,14 @@ export function createPresentation(rules,round,slot,grid) {
         }
       }
       const finished=!!c.finishTime
+      // Both HUD clocks advance by the same fraction between snapshots.
+      // Lap one starts at zero and ends at the unrounded crossing time.
+      const elapsed=finished?c.finishTime:Math.max(0,time)
+      const first=c.completed===(finished?1:0)
+      const currentLapTime=first?elapsed:finished?c.currentLapTime:c.currentLapTime+(elapsed-latest.tick*STEP)
       return {...v,id:IDS[i],slot:i,angle:Math.abs(v.slip)*drivetrain.tune.angle,
         dist:finished?route.L:v.d-c.completed*route.L,lap:Math.min(rules.laps,c.completed+1),
-        elapsed:finished?c.finishTime:Math.max(0,time),bestLap:c.bestLap||null,
+        elapsed,currentLapTime,bestLap:first&&finished?elapsed:c.bestLap||null,
         progress:v.d,finished,braking:!!(c.mask&2),boosting:!!c.boosting}
     })
     return {me:cars[slot],field:cars.filter(c=>c.slot!==slot),order,time,limit:latest.limit}

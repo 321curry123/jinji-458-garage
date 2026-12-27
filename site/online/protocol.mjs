@@ -1,11 +1,15 @@
 // The lobby, simulation worker and room service agree on this wire version.
 // A slot keeps its identity, paint and grid position on every screen.
-export const VERSION = 'neon-68.1'
+export const VERSION = 'neon-69.1'
+export const DEFAULT_RULES = Object.freeze({route:'port',level:'standard',laps:1})
 export const HZ = 90
 export const STEP = 1 / HZ
 export const INPUT_TTL = 24
 export const REJOIN_MS = 15000
+export const SHARE_MS = 120000
+export const grace=(slot,phase)=>slot===0 && (phase==='lobby'||phase==='finished')?SHARE_MS:REJOIN_MS
 export const NAMES = ['01', '17', '23', '31']
+export const CALLSIGNS = ['薄荷', '琥珀', '冰蓝', '霓粉']
 export const IDS = ['player', 'ai1', 'ai2', 'ai3']
 export const LEVELS = {casual:'休闲', standard:'标准', expert:'高手', legend:'车神'}
 export const ACTIONS = ['gas','brake','left','right','slide','boost']
@@ -14,6 +18,17 @@ export const int = (n,lo,hi) => Number.isInteger(n) && n>=lo && n<=hi
 export const isSlot = n => int(n,0,3)
 export const isToken = s => typeof s === 'string' && /^[a-zA-Z0-9_-]{22}$/.test(s)
 export const isCode = s => typeof s === 'string' && /^\d{6}$/.test(s)
+export function digits(value) {
+  const text=String(value).normalize('NFKC').replace(/\s/g,'')
+  return /^\d{0,6}$/.test(text)?text:null
+}
+export function groupCode(value) {
+  return value.length>3?value.slice(0,3)+' '+value.slice(3):value
+}
+export function cleanRules(r) {
+  if(!validRules(r))return null
+  return {route:r.route,laps:r.laps,level:r.level}
+}
 export const validRules = r => r && ['port','lake'].includes(r.route) &&
   int(r.laps,1,9) && typeof r.level==='string' && Object.hasOwn(LEVELS,r.level)
 export const validInput = m => m?.type==='input' && int(m.mask,0,63) &&

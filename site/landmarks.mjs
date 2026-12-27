@@ -1,4 +1,4 @@
-import {pools} from './night-lights.mjs?v=77'
+import {pools} from './night-lights.mjs?v=78'
 
 // Grazing highlights, vertical light spill and panel grain in world space.
 // Leave emissive strips and direction signs readable at night.

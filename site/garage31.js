@@ -3899,6 +3899,7 @@ const [{scene:p},waterfront,eastbank,port,lake,
  carSource('rosso/cabin'),import('./rosso/cabin.mjs?v=49'),panoramaMap('rosso/lake.webp'),
  import('./vehicle-finish.mjs?v=77')
 ]);
+if(window.neonGarage.firstView)await window.neonGarage.firstView
 e.add(p);let g=F=>p.getObjectByProperty("name",F),x=g("LOD_A_FRONTBUMPER_mm_ext_3"),m=g("LOD_A_REARBUMPER_mm_ext_17");if(!x||!m)throw new Error("Model markers unavailable");let f=F=>new At().setFromObject(F).getCenter(_r()),E=f(x).sub(f(m));p.rotation.y=Math.PI+Math.atan2(E.z,E.x),p.updateMatrixWorld(!0);let T=new At().setFromObject(p);p.scale.setScalar(4.53/T.getSize(_r()).x),p.updateMatrixWorld(!0);let v=new At().setFromObject(p),R=v.getCenter(_r());p.position.set(-R.x,-v.min.y+.025,-R.z),p.updateMatrixWorld(!0);let w=new bt;e.add(w);let C=[new bt,new bt,new bt,new bt];for(let F of C)w.add(F);let U=[],S=[];p.traverse(F=>{F.name.startsWith("LOD_A_")&&S.push(F)});for(let F of S){let J=F.name;if(J.includes("TYRE")){let he=new bt;w.add(he),he.attach(F),U.push({group:he,side:Math.sign(f(he).z)||1}),F.userData.part=2}else{let he=/CHASSIS|EXHAUST/.test(J)?3:/INTERIOR|STEERING|SEAT/.test(J)?0:1;C[he].attach(F),F.userData.part=he}}w.updateMatrixWorld(!0),p.removeFromParent();// Turn each complete assembly outward without a negative scale.
 for(const dst of U.filter(item=>item.side<0)){
  const cx=f(dst.group).x;
@@ -5857,21 +5858,25 @@ function frameCar(theta=.09,up=.27){if(opened||returnPose)setDoor(0,true);
  n.update();lastFrame=''
 }
 function defaultAngle(id){if(id===1){frameCar(.686,.54);n.target.set(-.128,.677,-.09);t.position.set(-4.24,1.119,4.56);n.update()}else if(id===4){frameCar(.628,.475);n.target.set(-.29,.687,-.188);t.position.set(-4.18,1.04,4.19);n.update()}else frameCar(.46,id===1?1.54:.68)}
-async function carSource(file){
+async function carSource(file,signal){
  if(!pendingCars.has(file)){
  const version=['spider','urus','rx7'].includes(file)?'?v=77':''
- const job=fetch(file+'.glb'+version).then(response=>{if(!response.ok)throw Error('model');return response.arrayBuffer()}).then(buf=>$_.parseAsync(buf,'')).then(g=>g.scene).finally(()=>pendingCars.delete(file));
+ const job=fetch(file+'.glb'+version,{signal}).then(response=>{if(!response.ok)throw Error('model');return response.arrayBuffer()}).then(buf=>$_.parseAsync(buf,'')).then(g=>g.scene).finally(()=>pendingCars.delete(file));
  pendingCars.set(file,job)
  }
- return pendingCars.get(file)
+ const pending=pendingCars.get(file)
+ // Decoding the optional model may already have begun. Let a new friends
+ // race use the ready 458 without waiting for that decode or fitting a shell.
+ if(signal)return Promise.race([pending,new Promise((_,reject)=>{signal.onabort=()=>reject(signal.reason)})])
+ return pending
 }
-async function changeCar(id){
- const request=++serial;Ot('challenge').disabled=Ot('onlinePlay').disabled=true;window.syncGarage(id);
+async function changeCar(id,signal){
+ const request=++serial;Ot('challenge').disabled=true;window.syncGarage(id);
  const [title,file,len,detail]=collection[id];
  Hu.setAttribute('aria-busy','true');Hu.textContent='载入中…';
  try{
  if(id&&!loaded.has(id)){
- const obj=await carSource(file);
+ const obj=await carSource(file,signal);
  if(request!==serial)return;
  const shell=prepCar(obj,id);loaded.set(id,shell);w.add(shell)
  }
@@ -5896,8 +5901,13 @@ async function changeCar(id){
  switches.forEach((el,idx)=>el.setAttribute('aria-pressed',String(idx===id)));
  restoreAngle();
  lastFrame='';Hu.textContent='3D 就绪';Hu.setAttribute('aria-busy','false')
- }catch(err){if(request!==serial)return;console.error(err);Hu.textContent='加载失败，请重试';Hu.setAttribute('aria-busy','false')}
- finally{if(request===serial){window.syncGarage(activeCar);Ot('challenge').disabled=Ot('onlinePlay').disabled=false}}
+ }catch(err){
+  if(request!==serial)return
+  Hu.setAttribute('aria-busy','false')
+  if(signal?.aborted){Hu.textContent='3D 就绪';return}
+  console.error(err);Hu.textContent='加载失败，请重试'
+ }
+ finally{if(request===serial){window.syncGarage(activeCar);Ot('challenge').disabled=false}}
 }
 let switching
 switches.forEach((el,idx)=>{
@@ -6515,6 +6525,30 @@ function buildDriver(id){
 }
 launch.disabled=false;
 launch.onclick=()=>enterRace(null)
+let preparing
+async function prepareRace(route){
+ // Opening Friends while a showroom model is changing must not advertise
+ // readiness before enterRace() can actually take the renderer.
+ const challenge=Ot('challenge')
+ if(challenge.disabled)await new Promise(resolve=>{
+  const observer=new MutationObserver(()=>{
+   if(challenge.disabled)return
+   observer.disconnect()
+   resolve()
+  })
+  observer.observe(challenge,{attributes:true,attributeFilter:['disabled']})
+ })
+ if(!preparing){
+  preparing=(async()=>{
+   const {createRace}=await import('./race.js?v=79');
+   raceModule=await createRace({s,car:garageCar,harbour:port,waterfront,eastbank,surfaceView,reflectedCoast,shadow:d,phone,quality,target:Mn,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
+    driving458.value=0;surfaceView.value.set(0,0,0);setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;lastFrame='';quality.enter(false);q();launch.disabled=false;Ot('challenge').focus({preventScroll:true})
+   }})
+  })().catch(err=>{preparing=null;throw err})
+ }
+ await preparing
+ await raceModule.loadDistrict(route)
+}
 async function enterRace(link){
  if(racing||launch.disabled||Ot('challenge').disabled){
   if(link)throw Error('Garage busy')
@@ -6531,14 +6565,8 @@ async function enterRace(link){
    if(activeCar!==driver){Ot('rule').textContent='车辆加载失败，请重试';launch.disabled=false;return}
   }
   if(driver&&!raceCars.has(driver))raceCars.set(driver,buildDriver(driver))
-  if(!raceModule){
-   launch.textContent='载入赛道 …';
-   const {createRace}=await import('./race.js?v=77');
-   raceModule=await createRace({s,car:garageCar,harbour:port,waterfront,eastbank,surfaceView,reflectedCoast,shadow:d,phone,quality,target:Mn,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
-    driving458.value=0;surfaceView.value.set(0,0,0);setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;lastFrame='';quality.enter(false);q();launch.disabled=false;Ot('challenge').focus({preventScroll:true})
-   }})
-  }
-  await raceModule.loadDistrict(link?.rules.route||Ot('modes').dataset.route)
+  if(!raceModule)launch.textContent='载入赛道 …'
+  await prepareRace(link?.rules.route||Ot('modes').dataset.route)
   if(link?.stopped){launch.disabled=false;return}
   if(link)lacquer.value.set(...link.paint)
   driving458.value=1;Ot('modes').close();n.enabled=false;racing=raceModule
@@ -6546,28 +6574,6 @@ async function enterRace(link){
  }catch(err){console.error(err);Ot('modes').close();driving458.value=0;surfaceView.value.set(0,0,0);setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;Ot('race').hidden=true;document.body.classList.remove('driving');document.querySelector('main').inert=false;quality.enter(false);q();launch.disabled=false;Ot('hint').textContent='赛道加载失败，请重试';if(link)throw err}
  finally{Ot('modes').classList.remove('entering');launch.textContent='进入赛道　❯❯'}
 }
-// No socket, room code or worker is needed to start a solo game.
-let online
-async function openRoom(){
- if(racing||launch.disabled||Ot('challenge').disabled||Ot('onlineRoom').open)return
- try{
-  online??=import('./online/lobby.mjs?v=68').then(mod=>mod.installRoom(enterRace))
-  const show=await online
-  if(!racing&&!launch.disabled)show()
- }catch{
-  online=null
-  Ot('screenHint').textContent='联机大厅加载失败，请刷新后重试'
-  Ot('screenHint').hidden=false
- }
-}
-for(const key of ['onlinePlay','modeOnline']){
- const button=Ot(key)
- if(button){button.disabled=false;button.onclick=openRoom}
-}
-const invited=location.hash.startsWith('#join=')
-if(invited)openRoom()
-
-
 let k=0,V=0,closeUp=false;
 function inspect(pos,target,focus=true){
  if(run)return;
@@ -6607,9 +6613,9 @@ quality.bind(q);new ResizeObserver(q).observe(Di),q(),a(),Ot("zoom-in").onclick=
 for(let Pe=he?.object;Pe;Pe=Pe.parent)if(Pe.userData.part!==void 0){Xu(Pe.userData.part);break}});
 // Queue the model's hidden liners and lights with its visible materials.
 // The renderer can compile these in parallel without fetching assembly.glb.
-if(s.extensions.has('KHR_parallel_shader_compile'))s.compile(w,t,e);
+if(!window.neonGarage.skipShowroom()&&s.extensions.has('KHR_parallel_shader_compile'))s.compile(w,t,e);
 function renderFrame(){
- if(racing){racing.frame();return}if(Ot('modes').open||Ot('onlineRoom')?.open)return;V=zu||Math.abs(k-V)<.001?k:V+(k-V)*.15;
+ if(racing){racing.frame();return}if(Ot('modes').open||Ot('onlineRoom')?.open||window.neonGarage.skipShowroom())return;V=zu||Math.abs(k-V)<.001?k:V+(k-V)*.15;
  if(document.hidden)return;
  // Keep the rendered car behind the guide without submitting ambient frames.
  // Asset loads and resize invalidate lastFrame and still get a fresh draw.
@@ -6633,7 +6639,13 @@ Di.dataset.ready="true";
 s.setAnimationLoop(renderFrame)
 // A QR guest already has the race's 458 loaded. An asynchronous showroom
 // model switch during admission could otherwise disable the first start.
-if(!invited&&!location.search.includes('manual'))changeCar(4)
+if(!window.neonGarage.skipShowroom()&&!location.search.includes('manual')){
+ const controller=new AbortController(),initial=serial+1
+ window.neonGarage.cancelDefault=()=>{if(serial===initial)controller.abort()}
+ await changeCar(4,controller.signal)
+ delete window.neonGarage.cancelDefault
+}
+window.neonGarage.ready(enterRace,prepareRace)
 }
 const driftSound=new Audio();driftSound.preload='none';driftSound.src='drift0.mp3';const sound=Ot('engine-sound'),playEngine=Ot('engine');
 function audioState(active,msg){
@@ -6688,4 +6700,4 @@ function openLocalGarage(){
  badge.src=url+'ferrari.png?check='+Date.now();
 }
 if(location.protocol==='file:')openLocalGarage();
-else j_().catch(err=>{console.error(err);startStills()});})();
+else j_().catch(err=>{window.neonGarage.failed(err);console.error(err);startStills()});})();

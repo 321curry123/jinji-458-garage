@@ -19,6 +19,26 @@ function run(r,inputs,s=360) {
     r.step()
   }
 }
+test('a host reload after lap one restores full precision, challenges, fuel and contact history',()=>{
+  const rules={...setup,laps:2}
+  const a=createMatch(rules,duo,1)
+  run(a,[1,1],126)
+  run(a,[33,1],1)
+  assert.equal(a.cars[0].clock.completed,1)
+  const saved=JSON.parse(JSON.stringify(a.save()))
+  const b=createMatch(rules,duo,1,()=>{},saved)
+  a.release()
+  assert.deepEqual(a.frame(),b.frame())
+  assert.equal(b.cars[1].mask,0)
+  assert.ok(!press(b,1,1,b.cars[1].ack))
+  run(a,[1,1]);run(b,[1,1])
+  assert.deepEqual(a.frame(),b.frame())
+  assert.deepEqual(a.result,b.result)
+  assert.ok(a.result.every(c=>c.time>0))
+  for(const patch of [{round:2},{route:'lake'},{tick:1e10},{cars:[]},{humans:all}])
+    assert.throws(()=>createMatch(rules,duo,1,()=>{},{...saved,...patch}))
+})
+
 test('fixed 90 Hz launch, same stock power, hold/release, timeout, old and duplicate inputs',()=>{
   const r=createMatch({...setup,power:200,limit:400,manual:true},duo,1)
   for(const c of r.cars)assert.deepEqual(c.drive.tune,settings(0))
@@ -150,6 +170,127 @@ test('first human finishes before the others; a parked car has a finite deadline
   assert.equal(r.result.at(-1).slot,1)
   assert.equal(r.cars[0].finishTime,time)
   assert.ok(r.tick/HZ-time<90.02)
+})
+
+// Unit fixture for sub-tick finish boundaries. Only the unit clock is placed
+// near the line. Browser races use normal keys from the starting grid.
+function lastStraight(grid=duo) {
+  const r=createMatch(setup,grid,1)
+  run(r,[0,0,0,0],83)
+  return r
+}
+function atLine(r,slot,metres=.15) {
+  const car=r.cars[slot]
+  car.d=4200-metres
+  car.clock.advance(car.d-car.clock.dist,0)
+  car.x=slot*3-4.5
+  car.vel=36
+}
+test('only the last human starts the AI grace, preserving progress, checkpoint and finish precision',()=>{
+  const r=lastStraight()
+  atLine(r,1)
+  steps(r,4*HZ)
+  assert.equal(r.result,null)
+  assert.equal(r.frame().limit,r.cars[1].finishTime+90)
+  atLine(r,0)
+  r.step()
+  const last=r.cars[0].finishTime
+  const by=r.frame().limit
+  assert.ok(by-last>=2 && by-last<=3)
+  steps(r,HZ)
+  const resumed=createMatch(setup,duo,1,()=>{},JSON.parse(JSON.stringify(r.save())))
+  assert.equal(resumed.frame().limit,by)
+  for(const race of [r,resumed]) {
+    steps(race,Math.round(by*HZ)-race.tick-1)
+    assert.equal(race.result,null)
+    race.step()
+    assert.deepEqual(race.result.slice(0,2).map(c=>c.slot),[1,0])
+    assert.equal(race.result[1].time,last)
+    const [a,b]=race.result.slice(2)
+    assert.ok(a.time===null && b.time===null && a.metres>=b.metres && a.metres<4200)
+    assert.ok(race.result.every(row=>row.metres===race.cars[row.slot].d))
+  }
+  assert.deepEqual(r.result,resumed.result)
+})
+test('a reserved, temporarily assisted seat still has the full window until it returns or is released',()=>{
+  const r=lastStraight()
+  atLine(r,0)
+  r.setAway(1,true)
+  steps(r,5*HZ)
+  assert.equal(r.result,null)
+  assert.equal(r.frame().limit,r.cars[0].finishTime+90)
+  r.setAway(1,false)
+  assert.ok(press(r,1,33))
+  steps(r,HZ)
+  assert.equal(r.result,null)
+  r.setAway(1,true)
+  r.setAway(1,null)
+  steps(r,3*HZ)
+  assert.equal(r.result.length,4)
+  assert.equal(r.result.find(s=>s.slot===1).time,null)
+})
+test('AI finishing first never shortens a human race, and the last car finishes immediately',()=>{
+  const r=lastStraight()
+  for(const slot of [2,3])atLine(r,slot)
+  steps(r,5*HZ)
+  assert.equal(r.frame().limit,360)
+  atLine(r,0)
+  steps(r,4*HZ)
+  assert.equal(r.result,null)
+  atLine(r,1)
+  r.step()
+  assert.deepEqual(r.result.map(c=>c.slot).slice(-2),[0,1])
+  assert.ok(r.result.every(c=>c.time>0))
+})
+test('finish grace processes a crossing on the cutoff tick and never extends a prior deadline',()=>{
+  const r=lastStraight()
+  for(const i of [0,1])atLine(r,i)
+  r.step()
+  const end=Math.round(r.frame().limit*HZ)
+  assert.ok(end-r.tick<=3*HZ)
+  steps(r,end-r.tick-1)
+  atLine(r,3)
+  r.step()
+  assert.ok(r.result.find(c=>c.slot===3).time>0)
+  assert.equal(r.result.find(c=>c.slot===2).time,null)
+  const a=lastStraight()
+  const saved=a.save()
+  saved.limit=a.tick*STEP+.5
+  const b=createMatch(setup,duo,1,()=>{},saved)
+  for(const i of [0,1])atLine(b,i)
+  steps(b,HZ)
+  assert.equal(b.tick,a.tick+HZ/2)
+  assert.ok(b.result)
+})
+test('four humans wait for the fourth, with no AI delay after that crossing',()=>{
+  const r=lastStraight(all)
+  for(const i of [0,1,2])atLine(r,i)
+  steps(r,5*HZ)
+  assert.equal(r.result,null)
+  atLine(r,3)
+  r.step()
+  assert.ok(r.result.every(row=>row.time>0))
+})
+test('first-lap HUD clocks share one timeline, later laps keep their split, finish time freezes',()=>{
+  const r=createMatch(setup,duo,1)
+  const view=createPresentation(setup,1,1,duo)
+  run(r,[1,1],7)
+  view.accept(r.frame(),100)
+  const now=view.sample(121,3).me
+  assert.equal(now.currentLapTime,now.elapsed)
+  assert.equal(view.sample(135,0,true).me.currentLapTime,now.elapsed)
+  run(r,[1,1],170)
+  view.accept(r.frame(),200)
+  const end=view.sample(230).me
+  assert.equal(end.currentLapTime,end.finishTime)
+  assert.equal(end.bestLap,end.finishTime)
+  const rules={...setup,laps:2}
+  const two=createMatch(rules,duo,1),screen=createPresentation(rules,1,0,duo)
+  run(two,[1,1],137)
+  assert.equal(two.cars[0].clock.completed,1)
+  screen.accept(two.frame(),0)
+  const lap=screen.sample(28).me
+  assert.ok(Math.abs(lap.currentLapTime-(lap.elapsed-two.cars[0].clock.times[0]))<.0001)
 })
 test('two clear lanes finish inside one tick in exact crossing order, even within the same hundredth',()=>{
   const r=createMatch(setup,all,1)

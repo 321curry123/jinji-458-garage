@@ -1,6 +1,6 @@
 {
-  "name": "NEON DRIVE",
-  "short_name": "NEON DRIVE",
+  "name": "OCTANE.exe",
+  "short_name": "OCTANE.exe",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

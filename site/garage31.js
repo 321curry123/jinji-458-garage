@@ -5333,6 +5333,7 @@ const loaded=new Map(),switches=[...document.querySelectorAll('[data-car]')];
 let activeCar=0,serial=0;
 const lacquer={value:_r(-1,0,0)},choices=[0,3,1,3,4],factory=choices.slice();
 function paintRGB(car,id){
+ if(car===3&&id===4)return [.471,.482,.49];
  if(car===3&&id===1)return [1,.424,0];const colors=car===4?[[.741,.137,.188],[.09,.098,.122],[.149,.482,.459],[.96,.98,1],[.318,.235,.345]]:car===2?[[.514,.871,.098],[1,.769,0],[1,.384,0],[0,.651,.871],[.125,.129,.153]]:[[.97,.055,.07],[1,.72,.04],[.1,.47,1],[.96,.98,1],[.155,.18,.22]]
  return colors[id]
 }
@@ -5342,7 +5343,7 @@ function setPaint(id){
    const plate=loaded.get(3)?.userData.plateMaterial
    if(plate)plate.visible=id===3
    const orange=id===1;
-   Ot('car-info').textContent=['经典红','原厂橙','海蓝','珍珠白','石墨灰'][id]+(orange?' · 橙黑座舱':' · 黑紫座舱')+' · 四门独立开合';
+   Ot('car-info').textContent=['经典红','原厂橙','海蓝','珍珠白','原厂灰 · Grigio Telesto'][id]+(orange?' · 橙黑座舱':' · 黑紫座舱')+' · 四门独立开合';
    for(const m of loaded.get(3)?.userData.seAccents||[]){
      m.color.setRGB(...(orange?[1,.162,.003]:[.47,.075,.77]));
      m.emissive.set(orange?0x8d3704:0x54208b);
@@ -5405,6 +5406,10 @@ function seriesCoat(h,id,glass,point){
    vec3 finish=pigment*light+mix(pigment,vec3(1.),.52)*flakes;
    finish+=sky*(.13+.41*edge)+glint+vec3(.044,.07,.105)*edge;
    finish+=min(vec3(.22),reflectedLight.directSpecular*.27);
+   ${id===3?`if(p.x>2.18&&p.y>.70&&p.y<1.19){
+     float hatch=smoothstep(2.18,2.23,p.x)*(1.-smoothstep(.63,.82,p.z))*smoothstep(.72,.78,p.y)*(1.-smoothstep(.96,1.0,p.y));
+     finish=mix(finish,pigment*(.56+.23*smoothstep(.75,.995,p.y))+vec3(.026,.034,.05)+glint*.10,.84*hatch);
+   }`:''}
    float alpha=1.;
    `}
    if(!(${protect})){
@@ -5760,6 +5765,10 @@ function finishCoachwork(obj,id){
     `}
    `}
    ${id===2&&body?`if(P.y<.15||P.y<.22&&P.x>1.5)c*=vec3(.18,.2,.39);`:''}
+   ${suv&&body?`if(P.x>2.18&&coachTrim<.5){
+     float rear=smoothstep(2.18,2.23,P.x)*(1.-smoothstep(.63,.82,P.z))*smoothstep(.72,.78,P.y)*(1.-smoothstep(.96,1.0,P.y));
+     c=mix(c,vec3(.60,.612,.66)+.15*smoothstep(.76,.97,P.y)+.05*reflection,.79*rear);
+   }`:''}
    gl_FragColor.rgb=clamp(c,0.,1.);`);if(body&&fd){
     h.uniforms.lacquer=lacquer
     h.fragmentShader='uniform vec3 lacquer;\n'+h.fragmentShader.replace('c+=vec3(.113,.119,.14)*high',`
@@ -5774,6 +5783,53 @@ function finishCoachwork(obj,id){
  })
 }
 
+// SE: keep the original mesh and its UVs. Work in the unposed vehicle
+// frame, including when the driving camera or exploded view moves it.
+function seRearTrim(mesh){
+ const mat=mesh.material;
+ const layer=({
+  'Body_14':`if(p.y>.97&&p.y<1.12){
+       vec2 tile=vec2(p.z,p.y-1.)*29.;
+       vec2 cell=vec2(1.73205,1.);
+       vec2 a=abs(mod(tile,cell)-.5*cell),b=abs(mod(tile-.5*cell,cell)-.5*cell);
+       vec2 q=dot(a,a)<dot(b,b)?a:b;
+       float edge=max(q.y,dot(q,vec2(.866025,.5)));
+       float web=smoothstep(.396,.476,edge);
+       col=.24*col+vec3(.019,.024,.031)+web*vec3(.055,.06,.067);
+     }else if(p.y<.74&&p.x>2.13){
+       if(p.z<.662||p.y>.465)col=.29*col+vec3(.025,.031,.04);
+       else col=.82*vec3(dot(col,vec3(.27,.58,.15)))+.18*col;
+     }`,
+  'Body_4':`if(p.y>.96&&p.y<1.13)col=col*.16+vec3(.012,.016,.024);
+       if(p.y<.73&&p.z<.62)col=.41*col+vec3(.019,.023,.03);`,
+  'Body_3':`if(p.y>.995&&p.y<1.055&&p.z<.198)
+       col=vec3(.65,.68,.72)+.28*vec3(dot(col,vec3(.29,.58,.13)));`,
+  'glass_004_LightsGlassFront_19':`if(p.x>2.05&&p.y>.55&&p.y<.635&&p.z>.49){
+       col=vec3(.24,.008,.017)+vec3(.51,.048,.039)*dot(col,vec3(.29,.58,.13));
+     }`,
+  'glass_003_21':`if(p.y>1.15&&p.z<.69){
+       float k=smoothstep(1.15,1.51,p.y);
+       col=.20*col+mix(vec3(.016,.029,.046),vec3(.047,.077,.119),k);
+       gl_FragColor.a=max(gl_FragColor.a,.90);
+     }else if(p.y>.98&&p.y<1.12&&p.z>.34){
+       col*=.4;gl_FragColor.a*=.37;
+     }`
+ })[mesh.name];
+ if(!layer)return;
+ const rest=mesh.matrixWorld.clone();
+ mat.customProgramCacheKey=()=>'se-rear-2:'+mesh.name;
+ mat.onBeforeCompile=h=>{
+  h.uniforms.seRest={value:rest}
+  const vary='varying vec3 sePosition;\n'
+  h.vertexShader=vary+'uniform mat4 seRest;\n'+h.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nsePosition=(seRest*vec4(position,1.)).xyz;');
+  h.fragmentShader=vary+h.fragmentShader.replace('#include <colorspace_fragment>',`#include <colorspace_fragment>
+  if(sePosition.x>1.51){
+    vec3 p=vec3(sePosition.xy,abs(sePosition.z)),col=gl_FragColor.rgb;
+    ${layer}
+    gl_FragColor.rgb=col;
+  }`);
+ };
+}
 function prepCar(obj,id){
  obj.rotation.y=(id===1||id===3)?0:-Math.PI/2;
  if(id===4){
@@ -5830,6 +5886,7 @@ function prepCar(obj,id){
  return
  }
  if(id===3){
+  seRearTrim(mesh);
   if(/Interior|VioletTrim/.test(name)){
     const violet=/VioletTrim|Tilling/.test(name);
     mat.emissive.set(violet?0x54208b:0x161621);mat.emissiveIntensity=violet?.42:.19;
@@ -6345,11 +6402,11 @@ function attachTails(root,id){
    float tint=.27;
    float detail=.5+.5*cos(402.*z);`,
   // Urus, wider trunk blade, joint, and swept outer wings.
-  `float line=1.084-.022*(z-.4)-1.10*pow(max(0.,z-.625),2.);
-   float dist=min(length(vec2(max(.407-z,max(0.,z-.776)),y-line)),min(
-    seg(q,vec2(.774,1.051),vec2(.789,1.084)),seg(q,vec2(.774,1.051),vec2(.81,1.009))));
-   float band=.0105;
-   float tint=.34;
+  `float line=1.081+.003*(z-.4)-.89*pow(max(0.,z-.632),2.);
+   float dist=min(length(vec2(max(.420-z,max(0.,z-.737)),y-line)),min(
+     seg(q,vec2(.734,1.072),vec2(.784,1.102)),seg(q,vec2(.734,1.072),vec2(.812,1.014))));
+   float band=.0078;
+   float tint=.151;
    float detail=.5+.5*cos(374.*z);`,
   // FD, paired circular elements behind a smoked lens.
   `float rad=min(length(q-vec2(.477,.728)),length(q-vec2(.574,.714)));
@@ -6388,10 +6445,12 @@ function attachTails(root,id){
    float aa=clamp(fwidth(dist)*.55,.0005,.012);
    float strip=1.-smoothstep(band-aa,band+aa,dist);
    float core=1.-smoothstep(.0005,band+aa,dist);
-   float halo=exp(-dist*55.);
+   float halo=exp(-dist*${id===3?'113.':'55.'});
    vec3 ruby=vec3(tint,.021,.043)+vec3(.085,.021,.024)*detail*halo;
    vec3 c=mix(ruby,vec3(.48,.025,.048),strip*.52);
    c+=min(1.,power)*(vec3(.69,.029,.022)*halo+strip*vec3(.36,.113,.082)+core*vec3(.135,.29,.204))+max(power-1.,0.)*(vec3(.26,.042,.023)*halo+strip*vec3(.16,.099,.067));
+   ${id===3?`c+=vec3(.26,.093,.051)*strip*min(power,1.);
+   c+=vec3(.094,.025,.022)*exp(-180.*abs(y-1.105));`:''}
    gl_FragColor=vec4(c,1.);
    `}
   }`
@@ -6402,7 +6461,7 @@ function attachTails(root,id){
   [[2.075,.831,.773,.39,.34]],
   [[2.208,.806,.564,.31,.163],[2.145,.804,.731,.29,.155]],
   [[2.162,.769,.593,.61,.212],[2.072,.742,.748,.32,.22]],
-  [[2.268,1.06,.538,.62,.202],[2.132,1.043,.753,.34,.228]],
+  [[2.285,1.082,.538,.55,.136],[2.146,1.064,.747,.266,.15]],
   [[2.014,.722,.526,.309,.141]]
  ][id];
  const bloom=new fn({
@@ -6540,7 +6599,7 @@ async function prepareRace(route){
  })
  if(!preparing){
   preparing=(async()=>{
-   const {createRace}=await import('./race.js?v=79');
+   const {createRace}=await import('./race.js?v=83');
    raceModule=await createRace({s,car:garageCar,harbour:port,waterfront,eastbank,surfaceView,reflectedCoast,shadow:d,phone,quality,target:Mn,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
     driving458.value=0;surfaceView.value.set(0,0,0);setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;lastFrame='';quality.enter(false);q();launch.disabled=false;Ot('challenge').focus({preventScroll:true})
    }})
@@ -6593,7 +6652,7 @@ Gu=F=>{if(F)stow458();if(F&&!activeCar&&!Wu)requestKit();Ot('study').hidden=!F;i
  const compact=document.body.classList.contains('compact'),wide=F>680||F>J;
  const portrait=compact && matchMedia('(orientation: portrait)').matches;
  o=F/J<1.27;t.aspect=F/J;
- const fit=portrait ? .346 : compact && F<=535 ? .47 : .418;
+ const fit=portrait ? (F<600 ? .465 : .438) : compact && F<=940 ? .487 : .435;
  t.fov=114.592*Math.atan(Math.max(fit/t.aspect,.178));
  // Frame the car above the mobile dock, leaving space for the landscape rail.
  const dx=compact ? (portrait ? 0 : .038) : (wide ? .107 : 0);

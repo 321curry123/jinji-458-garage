@@ -1,0 +1,247 @@
+/* Showroom: preserve one interaction model on every screen. */
+body.compact .layout {--ice:#d1acff;--mint:#c49bff}
+body.compact .layout :is(#quick,#carList) {background:linear-gradient(134deg,#221931f7,#0c0c1bf7);border-color:#ffffff38}
+body.compact .layout #quick #moreTitle,.compact .layout .carClose{display:flex;justify-content:space-between;align-items:center;color:white;font:750 16px/1 system-ui;padding-left:6px}
+body.compact .layout #quick #moreTitle button,body.compact .layout #carList .carClose button{display:inline-flex;align-items:center;justify-content:center;width:auto;min-width:77px;height:44px;gap:4px;background:#ffffff0d;border:1px solid #ffffff26;border-radius:32px;color:#ecdfff;font:650 14px/1 system-ui;padding:0 12px}
+body.directCars .layout #carList .carClose{display:none}
+body.compact .layout #stage .stage-tools #onlinePlay svg,body.compact .layout #showActions button svg,body.compact .layout #carTools #moreTools,body.compact .layout .brand svg{color:#d0aaff}
+body.compact .layout #quick #style458 button[aria-pressed=true],body.compact .layout #carList button[data-car][aria-pressed=true]{color:#170f25;background:#eee2ff;box-shadow:none;border-color:transparent;text-shadow:none}
+body.compact .layout #view-next{background:#ffffff0a;border:1px solid #ffffff1a}
+body.compact .layout #carTools #moreTools[aria-expanded=true]{background:#c39bff3a;color:white}
+body.compact .layout #quick{width:min(314px,100vw - var(--edge-l) - var(--edge-r) - var(--tile) - 16px)}
+@media(min-width:700px) and (min-height:540px) {
+ body.compact .layout #stage .stage-tools #onlinePlay{width:auto;padding:0 14px;gap:6px;white-space:nowrap;font-size:clamp(13px,1.23vw,19px)}
+ body.compact .layout #stage .stage-tools #onlinePlay span{display:inline}
+ body.compact .layout #showActions{width:clamp(210px,23vw,350px)}
+ body.compact .layout #showActions button span{position:static;clip-path:none;width:auto;height:auto;overflow:visible;font-size:clamp(13px,1.25vw,19px)}
+}
+body.directCars:not(.widePad) .layout #carSwitch{pointer-events:none;justify-content:space-between;left:var(--edge-l);right:calc(var(--edge-r) + var(--start) + 2 * var(--tile) + 3 * var(--gap) + 12px);width:auto;transform:none}
+body.directCars:not(.widePad) #carSwitch button{pointer-events:auto}
+body.directCars #carSwitch #chooseCar{display:none}
+body.directCars:not(.widePad,.inspecting) .layout #carList{
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:0;border:none;box-shadow:none;gap:1px;align-items:center;
+ background:none;inset:auto calc(var(--edge-r) + var(--start) + 3 * var(--tile) + 3 * var(--gap) + 12px) var(--floor) calc(var(--edge-l) + var(--tile));
+ margin:0;width:auto;height:var(--footer);z-index:4;transform:none;overflow:visible}
+body.directCars:not(.widePad) .layout #carList button[data-car]{display:flex;align-items:center;justify-content:center;white-space:nowrap;min-width:0;min-height:0;height:100%;padding:0;gap:3px;box-shadow:none;border:none;border-radius:100px;font:700 clamp(11px,1.6vw,18px)/1 system-ui}
+body.directCars:not(.widePad) .layout #carList button[data-car]:not([aria-pressed=true]){background:none;color:white}
+body.directCars:not(.widePad) .layout #carList button[data-car]::after{display:none}
+body.directCars:not(.widePad) .layout #carList button[data-car]::before{display:none}
+@media(orientation:portrait) and (min-width:600px) {
+ body.directCars:not(.widePad) .layout #carSwitch{right:var(--edge-r)}
+ body.directCars:not(.widePad,.inspecting) .layout #carList{right:calc(var(--edge-r) + var(--tile));bottom:calc(var(--floor) + var(--footer) + var(--tile) + 30px);height:var(--tile)}
+}
+@media(orientation:landscape) and (max-width:959px) {
+ body.directCars .layout #carList button[data-car] span{display:none}
+}
+/* Race selection */
+#modes.grid79:not([open]){display:none}
+#modes.grid79[open]{
+ --hot:#deff35;--pale:#f6ffd6;--tint:#dfff3519;--haze:#63599433;--light:#b5a1ff19;
+ --ui:clamp(12px,min(1.47vw,2.35dvh),25px);--round:clamp(34px,min(4.6vw,6.8dvh),78px);
+ position:fixed;inset:0;display:block;overflow:auto;width:100%;height:100dvh;max-width:none;max-height:none;box-sizing:border-box;margin:0;
+ padding:max(3.2dvh,env(safe-area-inset-top)) max(3vw,env(safe-area-inset-right)) max(4dvh,env(safe-area-inset-bottom)) max(3vw,env(safe-area-inset-left));border:0;border-radius:0;transform:none;
+ font:650 var(--ui)/1.2 system-ui,sans-serif;letter-spacing:0;color:white;
+ background:radial-gradient(ellipse at 24% 8%,var(--haze),transparent 60%),radial-gradient(ellipse at 88% 39%,var(--light),transparent 60%),linear-gradient(#141225,#090912)}
+#modes.grid79[data-region=hk]{--hot:#ff8939;--pale:#ffe9dc;--haze:#b3522538;--light:#eb4d5719}
+#modes.grid79[open]::after,#modes.grid79[open]::before{content:none}
+#modes #gridShell:is(#gridShell){position:relative;display:grid;width:100%;height:100%;margin:auto;grid-template-columns:13fr 39fr 21fr 25fr;grid-template-rows:8% minmax(0,1fr) 9% 10% 9%;gap:2.1% 1%;max-width:178dvh}
+#modes #gridShell:is(#gridShell) :where(div,button,span,i,em,b,strong,small,output){all:unset;box-sizing:border-box;font:inherit;color:inherit;min-width:0;min-height:0}
+#modes #gridShell:is(#gridShell) :where(div,button,span,i,em,b,strong,small,output)::before,#modes #gridShell:is(#gridShell) :where(div,button,span,i,em,b,strong,small,output)::after{all:unset;content:none}
+#modes #gridShell:is(#gridShell) :where(button){display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;white-space:nowrap}
+#modes #gridShell:is(#gridShell) button:disabled{opacity:.45;cursor:default}
+#modes #gridShell:is(#gridShell) button:active{filter:brightness(1.32)}
+#modes #gridShell:is(#gridShell) button:focus-visible{outline:2px solid var(--hot);outline-offset:-3px}
+#modes #gridShell:is(#gridShell) svg{display:block;width:1.3em;height:1.3em;pointer-events:none}
+#modes #gridShell:is(#gridShell) :is(.modeFoot,#raceOptions){display:contents}
+#modes #gridShell:is(#gridShell) .modeTop{grid-area:1/1/2/-1;display:flex;align-items:center;gap:1em;padding-right:calc(2 * var(--round) + 1.2em)}
+#modes #gridShell:is(#gridShell) .modeTop strong{font:italic 950 1.78em/1 system-ui;white-space:nowrap;transform:skew(-8deg)}
+#modes #gridShell:is(#gridShell) .modeTop strong::after{content:"";display:inline-block;width:.9em;height:.67em;margin-left:.35em;background:linear-gradient(90deg,var(--hot) 21%,transparent 21% 32%,color-mix(in srgb,var(--hot) 62%,transparent) 32% 54%,transparent 54% 65%,color-mix(in srgb,var(--hot) 33%,transparent) 65% 87%,transparent 87%);transform:skew(-14deg)}
+#modes #gridShell:is(#gridShell) :is(.modeTop,.guideActions) button,#modes #gridShell:is(#gridShell) #tuneCar{height:var(--round);min-width:var(--round);border-radius:99px;background:#ffffff09;border:1px solid #ffffff38;gap:.6em}
+#modes #gridShell:is(#gridShell) #district{position:absolute;left:50%;transform:translateX(-50%);padding-inline:.9em;width:21%;justify-content:space-between;font-size:1.16em}
+#modes #gridShell:is(#gridShell) #district svg{width:.96em}
+#modes #gridShell:is(#gridShell) #modeOnline{margin-left:auto;padding-inline:1.1em}
+#modes #gridShell:is(#gridShell) #modeOnline svg,#modes #gridShell:is(#gridShell) #tuneCar svg{color:var(--hot)}
+#modes #gridShell:is(#gridShell) .guideActions{grid-area:1/4/2/-1;display:flex;align-items:center;justify-self:end;gap:.6em}
+#modes #gridShell:is(#gridShell) .guideActions button{font-size:0;width:var(--round)}
+#modes #gridShell:is(#gridShell) .guideActions svg{width:1.26rem;height:1.26rem;stroke:currentColor;fill:none;stroke-width:1.7}
+#modes #gridShell:is(#gridShell) .cards{position:relative;grid-area:2/1/3/-1;display:block;isolation:isolate;margin-block:.45em}
+#modes #gridShell:is(#gridShell) .raceTile{--edgeC:#ffffff42;--band:#141625;--ink:white;--bevel:polygon(8% 0,100% 0,85% 93%,77% 100%,0 100%,0 7%);position:absolute;inset:0 auto 0 0;width:34.55%;display:block;clip-path:var(--bevel);background:var(--edgeC);isolation:isolate;overflow:hidden}
+#modes #gridShell:is(#gridShell) [data-mode=free]{--src:url(grid-lake.webp);--pl:6%;--pr:23%}
+#modes #gridShell:is(#gridShell) [data-mode=time]{--bevel:polygon(21% 0,100% 0,86% 93%,79% 100%,0 100%,14% 7%);--src:url(grid-gate.webp);--pl:9%;--pr:20%;left:31.45%;width:37.1%}
+#modes #gridShell:is(#gridShell) [data-mode=drift]{--bevel:polygon(23% 0,100% 0,100% 93%,92% 100%,0 100%,15% 7%);--src:url(grid-458.webp);--pl:10%;--pr:9%;left:65.45%}
+#modes[data-region=hk] #gridShell:is(#gridShell) [data-mode=free]{--src:url(grid-taxi.webp)}
+#modes[data-region=hk] #gridShell:is(#gridShell) [data-mode=time]{--src:url(grid-central.webp)}
+#modes[data-region=hk][data-route=crossing] #gridShell:is(#gridShell) [data-mode=time]{--src:url(grid-tunnel.webp)}
+#modes[data-region=hk] #gridShell:is(#gridShell) [data-mode=drift]{--src:url(grid-sf90.webp)}
+#modes #gridShell:is(#gridShell) .raceTile[aria-pressed=true],#modes[data-choice=race] #gridShell:is(#gridShell) .raceTile[data-mode=time]{--edgeC:var(--hot);--band:var(--hot);--ink:#12101a;--tile-stroke:clamp(2px,.27vw,5px)}
+#modes #gridShell:is(#gridShell) .raceTile i{display:block;position:absolute;inset:var(--tile-stroke,1px);clip-path:var(--bevel);background:linear-gradient(transparent 42%,#07061630 56%,#080914ef 82%),var(--src) center top / 100% 81% no-repeat,#0c0d17}
+#modes #gridShell:is(#gridShell) .raceTile small{position:absolute;bottom:29%;left:calc(var(--pl) + 3%);display:flex;align-items:center;gap:.45em;font-size:.92em;color:white;text-shadow:0 2px 6px #000}
+#modes #gridShell:is(#gridShell) .raceTile small b{font:italic 950 1.75em/1 Arial}
+#modes #gridShell:is(#gridShell) .raceTile>span{clip-path:polygon(0 11%,55% 11%,62% 0,100% 0,100% 100%,0 100%);position:absolute;inset:auto 1px 1px;height:25%;display:flex;align-items:center;gap:1em;padding:2% var(--pr) 0 var(--pl);color:var(--ink);background:linear-gradient(95deg,#ffffff08,transparent),var(--band)}
+#modes #gridShell:is(#gridShell) .raceTile>span::before{content:"";position:absolute;inset:0 0 0 55%;transform:skew(-16deg);background:repeating-conic-gradient(#0002 0 25%,#fff1 25% 50%) 0 0/2.1em 2.1em;mask-image:linear-gradient(90deg,transparent,#0008)}
+#modes #gridShell:is(#gridShell) .raceTile span svg{height:2.4em;width:2.4em}
+#modes #gridShell:is(#gridShell) .raceTile span b{font:italic 950 clamp(17px,min(2.72vw,4.25dvh),54px)/1.16 system-ui;transform:skew(-7deg);letter-spacing:-.04em;text-align:left}
+#modes #gridShell:is(#gridShell) .raceTile span em{display:block;font:italic 900 .4em/1.25 Arial;letter-spacing:.13em;margin-top:.26em}
+#modes #gridShell:is(#gridShell) .raceTile span strong{margin-left:auto;font:italic 900 3.3em/1 Arial;opacity:.16;letter-spacing:-.075em;transform:scaleX(.8)}
+#modes #gridShell:is(#gridShell) [data-mode=race]{position:absolute;z-index:2;left:50%;transform:translateX(-50%);bottom:29%;height:clamp(30px,11%,62px);width:22%;background:#080915ea;border:1px solid #ffffff47;border-radius:.44em;gap:.7em}
+#modes #gridShell:is(#gridShell) [data-mode=race] em{font:italic 800 .8em Arial;color:var(--hot)}
+#modes #gridShell:is(#gridShell) [data-mode=race][aria-pressed=true]{border-color:var(--hot)}
+#modes #gridShell:is(#gridShell) .raceSwitch{width:3.1em;height:1.55em;border-radius:99px;background:#ffffff47;display:flex;align-items:center;padding:.17em;margin-left:.3em}
+#modes #gridShell:is(#gridShell) .raceSwitch::after{content:"";width:1.21em;height:1.21em;background:white;border-radius:50%}
+#modes #gridShell:is(#gridShell) [aria-pressed=true] .raceSwitch{background:var(--hot);justify-content:flex-end}
+#modes #gridShell:is(#gridShell) [aria-pressed=true] .raceSwitch::after{background:#0c0b16}
+#modes #gridShell:is(#gridShell) .modeFoot>svg{grid-area:3/1;width:100%;height:100%;background:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:.8em .8em}
+#modes #gridShell:is(#gridShell) #outline{stroke:var(--hot);stroke-width:20}
+#modes #gridShell:is(#gridShell) #outline+path{fill:white}
+#modes #gridShell:is(#gridShell) .modeFoot>span{grid-area:3/4;display:flex;justify-content:space-evenly;align-items:center;border-left:1px solid #ffffff30}
+#modes #gridShell:is(#gridShell) .modeFoot>span>*{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+#modes #gridShell:is(#gridShell) .modeFoot>span::before{content:attr(data-label);color:#d5d0de;font-size:.94em}
+#modes #gridShell:is(#gridShell) .modeFoot>span::after{content:attr(data-length);font:italic 950 1.62em/1 Arial}
+#modes #gridShell:is(#gridShell) #routePick{grid-area:3/2;display:flex;gap:.5em;align-items:center}
+#modes #gridShell:is(#gridShell) [data-route]{height:90%;flex:1;gap:.5em;font-size:1.12em;border-radius:6px;border-bottom:3px solid transparent}
+#modes #gridShell:is(#gridShell) [data-route] small{font:italic 750 .78em Arial;opacity:.8}
+#modes #gridShell:is(#gridShell) [data-route][aria-pressed=true]{color:var(--hot);background:linear-gradient(transparent,color-mix(in srgb,var(--hot) 12%,transparent));border-color:var(--hot)}
+#modes #gridShell:is(#gridShell) #lapPick,#modes #gridShell:is(#gridShell) #raceOptions::before{grid-area:3/3;display:flex;align-items:center;justify-content:space-evenly;align-self:center;height:80%;border-left:1px solid #ffffff30}
+#modes #gridShell:is(#gridShell) #lapPick button{height:100%;aspect-ratio:1;max-width:32%;border:1px solid #ffffff30;border-radius:10px;background:#ffffff09;font-size:1.55em;color:var(--hot)}
+#modes #gridShell:is(#gridShell) #lapCount{white-space:nowrap}
+#modes #gridShell:is(#gridShell) #raceOptions:not([data-note=""])::before{content:attr(data-note);font-size:.92em;text-align:center}
+#modes:is([data-choice=drift],[data-choice=free],[data-sprint=yes]) #gridShell:is(#gridShell) #lapPick,#modes:not([data-choice=race]) #gridShell:is(#gridShell) #pacePick,#modes[data-choice=race] #gridShell:is(#gridShell) #routeTip{display:none}
+#modes[data-choice=drift] #gridShell:is(#gridShell) #routePick{visibility:hidden}
+#modes[data-choice=drift] #gridShell:is(#gridShell) #raceOptions::before{grid-area:3/2/4/4;justify-content:start;font-size:1.2em;color:var(--hot);border:0}
+#modes #gridShell:is(#gridShell) :is(#pacePick,#routeTip){display:flex;grid-area:4/1/5/4;gap:.3em;align-items:center;border-block:1px solid #ffffff19;font-size:1em}
+#modes #gridShell:is(#gridShell) #routeTip{padding-left:1em;color:#e0dcec}
+#modes #gridShell:is(#gridShell) #pacePick span{color:#cac5d2;font-weight:500;margin-right:1em}
+#modes #gridShell:is(#gridShell) [data-pace]{flex:1;height:min(80%,2.8em);border-radius:90px}
+#modes #gridShell:is(#gridShell) [data-pace=smart]{flex:1.26}
+#modes #gridShell:is(#gridShell) [data-pace][aria-pressed=true]{color:var(--hot);background:color-mix(in srgb,var(--hot) 9%,transparent);border:1px solid color-mix(in srgb,var(--hot) 45%,transparent)}
+#modes #gridShell:is(#gridShell) #tuneCar{grid-area:4/4;align-self:center;justify-self:end;width:86%;height:min(85%,3em)}
+#modes #gridShell:is(#gridShell) #tuneCar small{color:#ffffffb3}
+#modes #gridShell:is(#gridShell) #tuneCar svg{stroke:currentColor;stroke-width:2;fill:none}
+#modes #gridShell:is(#gridShell) #tuneCar::after{content:"›";font-size:1.4em}
+#modes #gridShell:is(#gridShell) #driverPick{grid-area:5/1/6/4;display:flex;align-items:center;border-radius:100px;background:#ffffff09;border:1px solid #ffffff44}
+#modes #gridShell:is(#gridShell) #driverPick button{flex:1;height:100%;border-radius:99px;font-weight:740;gap:.24em;font-size:.97em}
+#modes #gridShell:is(#gridShell) #driverPick button.cycle{font:400 2em/1 system-ui;flex:.4;padding-bottom:.15em}
+#modes #gridShell:is(#gridShell) #driverPick [aria-pressed=true]{background:var(--pale);color:#10101a}
+#modes #gridShell:is(#gridShell) [data-driver]::before{content:"";width:1.2em;height:1.22em;background:url(ferrari.png) center/contain no-repeat;margin-right:.2em}
+#modes #gridShell:is(#gridShell) [data-driver="2"]::before,#modes #gridShell:is(#gridShell) [data-driver="3"]::before{background-image:url(lamborghini.png)}
+#modes #gridShell:is(#gridShell) [data-driver="4"]::before{background-image:url(mazda.png)}
+#modes #gridShell:is(#gridShell) #goRace{grid-area:5/4;background:var(--hot);color:#111117;font:900 1.48em/1 system-ui;letter-spacing:.06em;border-radius:80px}
+#modes #gridShell:is(#gridShell) #goRace:disabled{opacity:.8}
+@media(min-aspect-ratio:17/10){
+ #modes #gridShell:is(#gridShell){max-width:none;grid-template-rows:10% minmax(0,1fr) 11% 11% 12%;row-gap:1.3%}
+ #modes #gridShell:is(#gridShell) .raceTile i{background-size:auto,cover,auto;background-position:center,center 57%,center}
+ #modes #gridShell:is(#gridShell) .raceTile>span{height:29%;padding-top:1%}
+ #modes #gridShell:is(#gridShell) .raceTile span strong{font-size:2.65em}
+ #modes #gridShell:is(#gridShell) .raceTile small,#modes #gridShell:is(#gridShell) [data-mode=race]{bottom:34%}
+}
+@media(max-height:540px) and (orientation:landscape){
+ #modes.grid79[open]{--ui:clamp(11px,3.05dvh,15px);padding-top:max(2dvh,env(safe-area-inset-top));padding-bottom:max(2dvh,env(safe-area-inset-bottom))}
+ #modes #gridShell:is(#gridShell){grid-template-rows:11% minmax(0,1fr) 12% 12% 12%;row-gap:1.15%}
+ #modes #gridShell:is(#gridShell) .cards{margin-block:.15em}
+ #modes #gridShell:is(#gridShell) .modeTop strong{font-size:1.48em}
+ #modes #gridShell:is(#gridShell) [data-route]{font-size:1em;gap:.32em}
+ #modes #gridShell:is(#gridShell) [data-mode=race]{width:23%;gap:.5em}
+ #modes #gridShell:is(#gridShell) #tuneCar{width:100%}
+ #modes #gridShell:is(#gridShell) .raceTile>span{height:31%;padding-top:1%}
+ #modes #gridShell:is(#gridShell) .raceTile span b{font-size:clamp(15px,4.7dvh,22px)}
+ #modes #gridShell:is(#gridShell) .raceTile span strong{font-size:2.5em}
+ #modes #gridShell:is(#gridShell) .raceTile small,#modes #gridShell:is(#gridShell) [data-mode=race]{bottom:34%}
+}
+@media(orientation:portrait){
+ #modes.grid79[open]{--ui:clamp(12px,2.05vw,20px);--round:clamp(36px,6vw,58px);padding-block:max(2.4dvh,env(safe-area-inset-top)) max(2.8dvh,env(safe-area-inset-bottom))}
+ #modes #gridShell:is(#gridShell){grid-template-rows:7% minmax(0,1fr) 8% 7% 7% 7%;row-gap:1.5%}
+ #modes #gridShell:is(#gridShell) .modeTop strong{font-size:1.45em}
+ #modes #gridShell:is(#gridShell) .cards{display:grid;grid-template-rows:repeat(3,1fr);gap:2%;margin:0}
+ #modes.grid79 #gridShell:is(#gridShell) .raceTile{position:relative;inset:auto;width:100%;--bevel:polygon(0 13%,3.5% 0,100% 0,100% 87%,96.5% 100%,0 100%)}
+ #modes.grid79 #gridShell:is(#gridShell) .raceTile i{background:linear-gradient(90deg,transparent 20%,#060711a1 69%),var(--src) 5% 56%/70% auto no-repeat,#10101a}
+ #modes #gridShell:is(#gridShell) .raceTile>span{inset:1px 1px 1px 59%;height:auto;clip-path:polygon(11% 0,100% 0,100% 100%,0 100%);padding:0 2% 0 6%;gap:.7em}
+ #modes #gridShell:is(#gridShell) .raceTile span b{font-size:3.8vw}
+ #modes #gridShell:is(#gridShell) .raceTile span strong{position:absolute;bottom:7%;right:10%;font-size:6vw}
+ #modes #gridShell:is(#gridShell) .raceTile small{left:4%;bottom:11%;text-shadow:0 1px 4px #000,0 1px 8px #000}
+ #modes #gridShell:is(#gridShell) [data-mode=race]{bottom:38%;left:4%;transform:none;height:10%;width:32%}
+ #modes #gridShell:is(#gridShell) #district{width:25%}
+ #modes #gridShell:is(#gridShell) #driverPick{grid-area:5/1/6/-1}
+ #modes #gridShell:is(#gridShell) #goRace{grid-area:6/3/7/-1}
+ #modes #gridShell:is(#gridShell) #tuneCar{grid-area:6/1/7/3;justify-self:start;width:87%;height:100%}
+ #modes #gridShell:is(#gridShell) :is(#pacePick,#routeTip){grid-column:1/-1}
+ #modes #gridShell:is(#gridShell) #routePick{gap:.1em}
+ #modes #gridShell:is(#gridShell) [data-route]{flex-direction:column;gap:.22em}
+ #modes #gridShell:is(#gridShell) .modeFoot>span{flex-direction:column}
+}
+@media(max-width:710px){
+ #modes #gridShell:is(#gridShell) #modeOnline span,#modes #gridShell:is(#gridShell) [data-mode=race] em,#modes #gridShell:is(#gridShell) [data-driver]::before,#modes #gridShell:is(#gridShell) [data-driver] span,#modes #gridShell:is(#gridShell) .modeTop strong::after{display:none}
+ #modes #gridShell:is(#gridShell) #modeOnline{padding:0}
+ #modes #gridShell:is(#gridShell) .modeTop{gap:5px;padding-right:calc(2 * var(--round) + 10px)}
+ #modes #gridShell:is(#gridShell) .guideActions{gap:5px}
+ #modes #gridShell:is(#gridShell) .raceTile>span{gap:.4em}
+ #modes #gridShell:is(#gridShell) #district{width:26%;font-size:1em;padding:0 5px;gap:2px}
+ #modes #gridShell:is(#gridShell) #driverPick button{font-size:1em}
+ #modes #gridShell:is(#gridShell) #goRace{font-size:1.23em}
+ #modes #gridShell:is(#gridShell) #pacePick span{display:none}
+ #modes #gridShell:is(#gridShell) [data-pace=smart]{flex:1.52}
+ #modes #gridShell:is(#gridShell) [data-pace]{height:100%;max-height:44px}
+ #modes #gridShell:is(#gridShell) .modeFoot>span::after{font-size:1.21em}
+ #modes #gridShell:is(#gridShell) #tuneCar small{display:none}
+ #modes #gridShell:is(#gridShell) .raceTile span strong{display:none}
+ #modes #gridShell:is(#gridShell) .raceTile span svg{width:1.8em;height:1.8em}
+}
+@media(max-width:590px) and (orientation:portrait){
+ #modes #gridShell:is(#gridShell) .modeTop strong{display:none}
+ #modes #gridShell:is(#gridShell) #district{position:static;transform:none;width:40%}
+ #modes #gridShell:is(#gridShell) [data-mode=race]{width:42%}
+ #modes #gridShell:is(#gridShell) .raceTile span b{font-size:4.6vw}
+ #modes #gridShell:is(#gridShell) .raceTile span svg{display:none}
+ #modes #gridShell:is(#gridShell) .raceTile span strong{display:block}
+ #modes #gridShell:is(#gridShell) #lapPick{border:0}
+ #modes #gridShell:is(#gridShell) #lapPick button{border:0;background:none}
+ #modes #gridShell:is(#gridShell) #driverPick button{font-size:clamp(10px,2.9vw,15px)}
+ #modes #gridShell:is(#gridShell) .modeFoot>span::after{font-size:1.1em}
+ #modes #gridShell:is(#gridShell) [data-route]{font-size:1em}
+ #modes #gridShell:is(#gridShell) #raceOptions:not([data-note=""])::before{font-size:11px}
+}
+/* Existing touch zones stay in place. */
+body.compact #race #hud{--mint:#deff35}
+body.compact #race #hud .feet button[data-btn],body.compact #race #hud #nitro,body.compact #race #hud .tools button{background:#080910ad;color:white;border:1px solid #ffffff3b;box-shadow:none;border-radius:clamp(8px,1.5vmin,15px)}
+body.compact #race #hud .tools{gap:5px;background:none;border:none;border-radius:0}
+body.compact #race #hud .feet button[data-btn].on,body.compact #race #hud #nitro.active{background:var(--mint);border-color:var(--mint);color:#12131c;filter:none}
+body.compact #race #hud [data-btn].on{filter:drop-shadow(0 0 5px #deff3566)}
+body.compact #race #hud #track{background:#09091398;border:1px solid #ffffff26;border-radius:12px}
+body.compact #race #hud #chain{background:var(--mint)}
+body.compact #race #hud #paceNote:not(.slow){background:var(--mint);color:#090910;border-radius:8px}
+body.compact #race #hud #paceNote:not(.slow) *{color:#10111b;text-shadow:none}
+#modes #gridShell:is(#gridShell) .raceTile{height:100%}
+#modes #gridShell:is(#gridShell) .modeTop #district{top:0;bottom:0;margin-block:auto;bottom:auto;top:calc(4% - var(--round) / 2)}
+#modes #gridShell:is(#gridShell) .guideActions button{height:var(--round);min-width:var(--round)}
+#modes #gridShell:is(#gridShell) .modeTop #modeOnline svg{stroke:currentColor}
+#modes #gridShell:is(#gridShell) #driverPick [data-driver="1"]{flex:1.21}
+#modes #gridShell:is(#gridShell) #driverPick [data-driver]:before{position:static;display:inline-block}
+@media(max-height:540px) and (orientation:landscape){#modes #gridShell:is(#gridShell) .modeTop #district{top:calc(5.5% - var(--round) / 2)}}
+@media(orientation:portrait){#modes #gridShell:is(#gridShell) .modeTop #district{top:calc(3.5% - var(--round) / 2)}}
+@media(max-width:710px){#modes #gridShell:is(#gridShell) #driverPick [data-driver]::before{display:none}}
+body.compact .layout #carList .carClose button:before,body.compact .layout #carList .carClose button:after{content:none}
+body.compact .layout #carList .carClose button{clip-path:none;transform:none}
+body.compact .layout #quick #moreTitle{width:100%;justify-content:space-between}
+body.compact .layout #quick #moreTitle button{flex:0 0 auto}
+body.compact .layout #carList button[data-car][aria-pressed=true]{background-color:#ede0ff}
+body.compact.widePad .layout #carList button[data-car][aria-pressed=true]{background:#ede0ff;color:#180e22}
+body.compact .layout #stage .stage-tools #onlinePlay svg{color:#cfa5ff}
+body.compact .layout #carTools #moreTools{color:#cfa5ff}
+body.compact #race #hud .feet [data-btn=slide].on path{fill:#101019}
+body.compact #race #hud .feet [data-btn=brake].on path{stroke:#101019}
+/* Leave the dock usable while choosing a finish in iPad portrait. */
+@media (min-width:600px) and (orientation:portrait) {
+ body.compact.directCars .layout #quick{inset:auto var(--edge-r) calc(var(--deck) + var(--act) + 14px) auto;transform:none;width:min(336px,100vw - 2 * var(--edge-l));max-height:calc(100dvh - var(--deck) - var(--act) - var(--ceiling) - 2 * var(--tile) - 32px)}
+}
+@media (orientation:portrait) and (max-width:599px) {
+ body.compact .layout #quick{width:min(315px,100vw - var(--edge-l) - var(--edge-r))}
+}
+body.compact .layout #quick #style458{display:flex;border-radius:60px;background:#080813b8;min-height:44px;padding:2px}
+body.compact .layout #quick #style458[hidden]{display:none}
+body.compact .layout #quick #style458 button{border-radius:50px;border:none}
+body.compact .layout #quick #style458 button[aria-pressed=false]{background:transparent;color:white}
+body.compact .layout #quick #colors{display:flex;flex-wrap:wrap;justify-content:space-around}
+body.compact .layout #quick #colors[hidden]{display:none}
+body.compact .layout #quick #colors button[aria-pressed=true]{outline:2px solid #d3adff;outline-offset:2px}
+#modes.grid79 #gridShell .modeFoot>svg,#modes.grid79 #gridShell #tuneCar svg,#modes.grid79 #gridShell .guideActions svg{border:0;padding:0;border-radius:0;max-height:none;transform:none}
+#modes.grid79 #gridShell .guideActions svg,#modes.grid79 #gridShell #tuneCar svg{background:transparent}
+#modes #gridShell:is(#gridShell) #raceOptions:empty::before{content:none}

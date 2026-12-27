@@ -1,0 +1,136 @@
+/* The open route owns the instrument and panel palette. */
+body{--event:#deff35;--wash:#deff3518;--rim:#deff3566;--surface:#1d1c2b;--ink:#101019;--line:#ffffff24;--muted:#bdbccc}
+body:not(.driving):has(#scene-menu[data-scene="1"]):not(:has(#modes[open])),
+body:not(.driving):has(#modes[open][data-region=hk]),
+body.driving[data-course=hk]{--event:#ff8939;--wash:#ff89391c;--rim:#ff89397d}
+body.compact #race #hud,body.compact #race #overlay,body dialog:not(#modes){
+ --yellow:var(--event);--mint:var(--event);--violet:var(--event);--a:var(--event);--ice:#fff;--win:var(--event);--glint:#fff;accent-color:var(--event)
+}
+body dialog:not(#modes)::backdrop,body #race #overlay:not(.finished){background:#05040cb5;backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+body dialog:is(#tuning,#onlineRoom,#leaveRoom,#drivingGuide,#qualityDialog),body #race #overlay .sheet,body #race #victory .finishPanel{
+ background:linear-gradient(115deg,#242135,#141422 50%,#10101c);color:white;border:1px solid #ffffff2e;border-radius:16px;
+ box-shadow:0 16px 54px #03020b99;scrollbar-color:#656374 transparent;scrollbar-width:thin;text-shadow:none
+}
+body dialog:not(#modes) :is(h2,.roomHead h2),body #race #overlay .sheet #rt{color:#fff;font-weight:900;letter-spacing:.02em}
+body dialog:not(#modes) h2:after,body #race #overlay .sheet #rt:after{
+ content:"";display:inline-block;margin-left:.6em;width:.9em;height:.67em;transform:skewX(-19deg);
+ background:linear-gradient(90deg,var(--event) 19%,transparent 19% 34%,var(--rim) 34% 53%,transparent 53% 68%,var(--wash) 68% 87%,transparent 87%)
+}
+body dialog:not(#modes) :is(p,small,dt,.guideStart,.roomNote,.qualityReadout,.setupHead small,.guideHead small,.roomHead small,#roomOffline li,#performance span),body #race #overlay #stats{color:var(--muted)}
+body dialog:not(#modes) :is(h2 em,.guideStart strong,#roomOffline h3,#topSpeed,.roomPin,#roomCode,#roomProof,#roomNetwork,output,#qualitySize),body #race #overlay .sheet>small{color:var(--event)}
+body dialog:not(#modes) :is(.roomBox,.roomActions,.setupHead,#performance,dl,dt,dd,.qualitySwitch,.guideHead,.roomHead){border-color:var(--line)}
+body dialog:not(#modes) :is(.roomBox,#roomOffline code,#roomOffline pre,[role=tablist],.assists label,.roomLine,fieldset label,.roomJoin input){
+ background:#0a091458;border:1px solid var(--line);border-radius:9px;color:#f4f2ff
+}
+body dialog:not(#modes) :is(#roomOffline code,#roomOffline pre){color:var(--event);white-space:pre-wrap;overflow-wrap:anywhere}
+body dialog:not(#modes) :is(button,[role=tab]),body #race #overlay .sheet button,body #race #overlay #victory button{
+ background:#ffffff09;border:1px solid var(--line);color:#f8f8ff;box-shadow:none;border-radius:9px;clip-path:none;transform:none;font-style:normal;text-shadow:none
+}
+body dialog:not(#modes) :is(button,#closeGuide,#roomClose,#cancelSetup,#qualityClose):focus-visible,
+body #race #overlay button:focus-visible,body dialog:not(#modes) :focus-visible{outline:2px solid var(--event);outline-offset:2px}
+body dialog:not(#modes) :is(#closeGuide,#roomClose,#cancelSetup,#qualityClose){background:#ffffff08;color:#fff;border:1px solid var(--line);border-radius:50%;width:42px;height:42px;min-height:42px;display:grid;place-items:center;line-height:1;padding:0}
+body dialog:not(#modes) :is(button[aria-pressed=true],label:has(input:checked),[role=tab][aria-selected=true]),
+body #race #overlay .sheet button[aria-pressed=true]{background:var(--wash);color:var(--event);border-color:var(--rim)}
+body dialog:not(#modes) :is(.roomPrimary,#setupForm button[type=submit],[role=tab][aria-selected=true]),body #race #overlay .sheet #resume,body #race #overlay #victory #again37{background:var(--event);color:var(--ink);border:1px solid transparent;font-weight:900;box-shadow:none;border-radius:99px}
+body dialog:not(#modes) [role=tab][aria-selected=true]{border-radius:7px}
+body dialog:not(#modes) button:disabled{opacity:.45}
+body dialog:not(#modes) button:active,body #race #overlay button:active{scale:.975}
+body #drivingGuide .trackCards article{background:#ffffff07;border:0;border-radius:0;clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);box-shadow:inset 0 -3px var(--event)}
+body #drivingGuide .trackCards article h3{color:white;font-weight:900;font-style:italic}
+body #drivingGuide .trackCards article small{color:var(--event)}
+body #drivingGuide .trackCards article p{color:#d6d4e2}
+body #drivingGuide kbd{color:#fff;border:1px solid #ffffff3d;border-bottom-width:3px;background:#ffffff0e;box-shadow:none}
+body #tuning #sliders input::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--event) var(--progress),#ffffff20 var(--progress))}
+body #tuning #sliders input::-webkit-slider-thumb{background:var(--event);outline:1px solid var(--event);border-color:#171623;box-shadow:none}
+body #tuning #speedPlot{stroke:var(--event)}
+body #tuning #changeDots{fill:white}
+body #tuning #performance b{color:white}
+body #qualityDialog label:has(:checked) b,body #qualityDialog label:has(:checked) span,body #onlineRoom #roomOffline li::marker{color:var(--event)}
+body #race #overlay .sheet{gap:9px;padding:clamp(16px,3vh,30px);border-top:3px solid var(--event);max-height:92dvh}
+body #race #overlay .sheet #rt{font-size:clamp(23px,4vh,34px);font-style:italic}
+body #race #overlay .sheet .guideActions button,body #tuning .setupActions .guideActions button{background:transparent;color:#dbd9e7;border-color:var(--line);border-radius:9px}
+body #race #overlay .sheet button:is(#practice,#guide){color:var(--event)}
+body #race #overlay .sheet #resume{min-height:44px;font-size:17px}
+@media(orientation:landscape) and (max-height:540px){
+ body #race #overlay .sheet{width:min(94vw,680px);max-height:94dvh;padding:10px 16px;gap:5px 9px}
+ body #race #overlay .sheet #stats{font-size:12px;line-height:1.4}
+ body #race #overlay .sheet button{min-height:36px}
+ body #race #overlay .sheet #resume{min-height:39px}
+}
+/* The hit areas and pointer bindings are left intact. */
+body.compact #race #hud :is(.arrows,.feet) button[data-btn],body.compact #race #hud #nitro,body.compact #race #hud .guideActions button{
+ background:#0b0b13b3;color:#fff;border:1px solid #ffffff43;border-radius:clamp(8px,1.5vmin,16px);box-shadow:inset 0 1px #ffffff0d;clip-path:none;overflow:hidden;padding:0;filter:none
+}
+body.compact #race #hud .arrows button[data-btn]{display:grid;place-items:center}
+body.compact #race #hud .arrows button[data-btn] svg{width:66%;height:66%;transform:none}
+body.compact #race #hud .arrows button[data-btn] svg path{fill:none;stroke:currentColor}
+body.compact #race #hud :is(.arrows,.feet) button[data-btn].on,body.compact #race #hud #nitro.active{background:var(--event);border-color:var(--event);color:var(--ink);box-shadow:none;filter:none}
+body.compact #race #hud #nitro{padding-bottom:clamp(6px,1vh,12px)}
+body.compact #race #hud #nitro:after{box-shadow:none}
+body.compact #race #hud #nitro.active:after{background:var(--ink)}
+body.compact #race #hud #rpm{stroke:var(--event)}
+body.compact #race #hud .guideActions svg{color:white}
+body.compact #race #hud #cockpit{position:fixed;inset:0;overflow:hidden;z-index:0;pointer-events:none}
+body.compact #race #hud #cockpit::before,body.compact #race #hud #wheel::before{content:none}
+body.compact #race #hud #cockpit canvas{position:absolute;top:auto;bottom:0;left:50%;width:100%;height:100%;transform:translateX(-50%);pointer-events:none}
+body.compact #race #hud #cockpit.ready~.meter{visibility:hidden}
+body.compact #race #hud #cockpit[hidden]~.meter{visibility:visible}
+body.compact #race #hud :is(.arrows,.feet,#nitro,#shifts,.guideActions,.meter){z-index:3}
+body.compact #race #hud #cockpit.ready:not([hidden])~.meter #shiftHint:not([hidden]){visibility:visible;bottom:32dvh}
+body.compact #race #hud #cockpit{inset:auto auto 0 50%;width:min(160vw,236dvh);height:min(34.667vw,51.133dvh);transform:translateX(-50%);overflow:visible}
+body.compact #race #hud #cockpit.ready::before{content:"";position:absolute;inset:54% -100vw 0;display:block;height:auto;background:#111118;border:0;border-radius:0;box-shadow:none}
+body.compact #race #hud #cockpit .rim{will-change:transform}
+body #qualityDialog fieldset label span{background:#161522;border-color:var(--line);color:white}
+body #qualityDialog fieldset label input:checked+span{border-color:var(--event);background:var(--wash)}
+body #qualityDialog input{accent-color:var(--event)}
+body #qualityDialog fieldset label small{color:var(--muted)}
+body.compact #race #hud .feet button[data-btn=brake]:not(.on) svg path:first-child{stroke:var(--event)}
+body #race #overlay:not(.finished) .sheet #qualityMenu{color:white}
+body #race #overlay:not(.finished) .sheet #resume{background:var(--event);color:#12111d}
+body #drivingGuide .trackScroll:focus-visible{outline:1px solid var(--rim)}
+body.compact .layout #quick.exiting82{display:grid;pointer-events:none}
+body.compact #race #hud #cockpit canvas{max-width:none}
+@media(orientation:portrait) and (max-width:599px){
+ body.compact #race #hud #cockpit{width:208vw;height:45.07vw}
+ body.compact #race #hud #cockpit.ready :is(.cluster,.rim,.trim){clip-path:none}
+}
+body #race #overlay .sheet{--accent:var(--event)}
+body #race #overlay .sheet button:is(#back,#retry,#practice,#mirrorMode,#passToggle,#passVolume,#guide){background:#ffffff09;border-color:var(--line);box-shadow:none}
+body #race #overlay .sheet button:is(#back,#retry,#mirrorMode,#passToggle,#passVolume){color:white}
+body #race #overlay .sheet #practice:not(:hover){color:var(--event);border-color:var(--rim)}
+body #onlineRoom{--edge:var(--line)}
+body #onlineRoom :is(.roomBox,.roomJoin input[type=text],.roomJoin input[type=tel]){background:#0c0b15b0;color:white}
+body #onlineRoom button.roomPrimary{background:var(--event);color:var(--ink);border-color:transparent}
+body #onlineRoom button[aria-pressed=true]{background:var(--wash);color:var(--event)}
+body #drivingGuide .guideHead small,body #qualityDialog h2 small{color:var(--event)}
+body #tuning #performance .grid{stroke:var(--line)}
+body #tuning .assists label:has(input:checked){color:var(--event);border-color:var(--rim);background:var(--wash)}
+body.compact #race #hud #nitro kbd{border-color:#ffffff47;color:inherit}
+body.compact #race #hud .feet button[data-btn=gas].on svg{stroke:var(--ink)}
+body.compact #race #hud .feet button[data-btn=slide].on path:last-child{stroke:var(--ink);fill:none}
+
+/* Keep the original Friends state, role colours and high-contrast QR codes. */
+html[data-invited] body{background:radial-gradient(ellipse at 30% 8%,#34264f,#090914 72%)}
+body :is(#onlineRoom,#leaveRoom){--mint:var(--event);--edge:var(--line)}
+body #onlineRoom .roomHead>div{min-width:0}
+body #onlineRoom .roomHead h2{white-space:nowrap}
+body #onlineRoom .roomHead small{color:var(--muted);letter-spacing:.02em}
+body #onlineRoom :is(#roomSetup small,#roomScores,#moreRaces,#backToFriends){color:var(--event)}
+body #onlineRoom :is(.roomBox,#teamRows li,#publicRooms li,#roomSeats li){background:#ffffff06}
+body #onlineRoom #roomSeats li.vacant{background:#06050c55;color:#aba7bf}
+body #onlineRoom #roomSeats strong{color:var(--muted)}
+body #onlineRoom #roomSeats .ready{color:var(--event)}
+body #onlineRoom #roomSetup .roomPrivate{background:linear-gradient(120deg,var(--wash),transparent 80%),#0e0e1a;border-color:var(--rim)}
+body #onlineRoom :is(#manualCopy,#roomCode){background:#080811;border-color:var(--line);color:var(--event)}
+body #onlineRoom #roomCode:focus-visible{outline:2px solid var(--event);outline-offset:1px}
+body #onlineRoom #roomCode::placeholder{color:#77728c}
+body :is(#onlineRoom,#leaveRoom) button:not(.roomPrimary,[aria-pressed=true],[data-armed],#zoomQR,#leaveNow){background:#ffffff09;border-color:var(--line);color:#f4f0ff}
+body #onlineRoom button.roomPrimary{box-shadow:none}
+body #onlineRoom #zoomQR{padding:0;background:transparent;border:none}
+body #onlineRoom button[aria-pressed=true]{border-color:var(--rim)}
+@media(max-width:600px){body #onlineRoom .roomHead small{display:none}}
+@media(max-width:400px){
+ body #onlineRoom .roomHead h2{font-size:18px}
+ body #onlineRoom .roomHead h2::after{display:none}
+ body #onlineRoom .roomHead :is(#moreRaces,#roomScores){padding:5px 7px}
+}

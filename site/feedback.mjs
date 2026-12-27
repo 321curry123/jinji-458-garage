@@ -65,7 +65,7 @@ const cars = {
   0: {tips:[-.111,0,.111].map(z=>[2.265,.364,z]), rear:1.36, track:1.64},
   1: {tips:[-1,1].map(s=>[2.246,.704,s*.373]), rear:1.419, track:1.63},
   2: {tips:[-1,1].flatMap(s=>[[2.210,.337,s*.649],[2.149,.324,s*.779]]), rear:1.50, track:1.74},
-  3: {tips:[-1,1].flatMap(s=>[[2.429,.403,s*.653],[2.398,.403,s*.78]]), rear:1.46, track:1.64},
+  3: {tips:[-1,1].flatMap(s=>[[2.232,.370,s*.666],[2.145,.369,s*.779]]), rear:1.46, track:1.64},
   4: {rear:1.13, track:1.42}
 }
 export function createJets({quad, shader, group, chassis, geo, mesh, world}) {

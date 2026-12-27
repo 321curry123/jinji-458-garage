@@ -1,9 +1,17 @@
-// Paint a low-resolution, stationary nebula once. Only the stars move at launch.
+// Reuse the same cloud field in each palette. Only the button redraws during launch.
 function nebula(random) {
-  const clouds = document.createElement('canvas')
-  const width = clouds.width = 390, height = clouds.height = 100
-  const ctx = clouds.getContext('2d')
-  const pixels = ctx.createImageData(width,height)
+  const width=390, height=100
+  const palettes=[
+    [21, 6, 46, 100, 49, 149], // garage
+    [ 1,22, 22,   5,125, 64], // Jinji Lake
+    [46,10,  2, 161, 70, 15]  // Victoria Harbour
+  ]
+  const skies=palettes.map(()=>{
+    const sky=document.createElement('canvas')
+    sky.width=width;sky.height=height
+    const ctx=sky.getContext('2d')
+    return {sky,ctx,pixels:ctx.createImageData(width,height)}
+  })
   const grid = Float32Array.from({length:65536},random)
   function noise(x,y) {
     const i=Math.floor(x), j=Math.floor(y), k=i+j*256
@@ -29,13 +37,15 @@ function nebula(random) {
     const energy=Math.exp(-Math.pow((x-.5)*3.55,2)-Math.pow((y-.48)*1.15,2))
     const glow=energy*(.79+cloud*.64)+.57*Math.exp(-curve*curve*10)*wisps*wisps
     const grain=(random()-.5)*5
-    pixels.data[p]=1+glow*5+grain
-    pixels.data[p+1]=22+glow*125+grain
-    pixels.data[p+2]=22+glow*64+grain
-    pixels.data[p+3]=255
+    for(let k=0;k<skies.length;k++){
+      const rgb=palettes[k],data=skies[k].pixels.data
+      data[p]=rgb[0]+glow*rgb[3]+grain
+      data[p+1]=rgb[1]+glow*rgb[4]+grain
+      data[p+2]=rgb[2]+glow*rgb[5]+grain
+      data[p+3]=255
+    }
   }
-  ctx.putImageData(pixels,0,0)
-  return clouds
+  return skies.map(({sky,ctx,pixels})=>{ctx.putImageData(pixels,0,0);return sky})
 }
 
 export function createStart(button){
@@ -45,7 +55,8 @@ export function createStart(button){
   const width=field.width=936, height=field.height=240
   const ctx=field.getContext('2d')
   if(!ctx)return
-  const sky=nebula(random)
+  const [sky,lake,harbour]=nebula(random)
+  let hk=false
   const stars=Array.from({length:211},()=>{
     const x=random(), y=random(), r=.6+2.8*Math.pow(random(),4)
     const behindText=x>.14&&x<.86&&y>.19&&y<.85
@@ -58,7 +69,15 @@ export function createStart(button){
   function draw(t){
     ctx.globalAlpha=1
     ctx.globalCompositeOperation='source-over'
-    ctx.drawImage(sky,0,0,width,height)
+    const u=Math.max(0,Math.min(1,(t-.08)/.44))
+    const mix=u*u*(3-2*u)
+    if(mix<1)ctx.drawImage(sky,0,0,width,height)
+    if(mix>0){
+      ctx.globalAlpha=mix
+      ctx.drawImage(hk?harbour:lake,0,0,width,height)
+    }
+    const beamTint=mix<.45?'#dbb6ff':hk?'#ffae65':'#8effbb'
+    const haloTint=mix<.45?'#dfbaff48':hk?'#ffbb7a48':'#bcffde48'
     ctx.globalCompositeOperation='lighter'
     const pulse=Math.sin(Math.PI*t)
     const zoom=1+1.35*t*t
@@ -70,7 +89,7 @@ export function createStart(button){
         const x0=x-dx*streak,y0=y-dy*streak
         const beam=ctx.createLinearGradient(x0,y0,x,y)
         beam.addColorStop(0,'transparent')
-        beam.addColorStop(.62,r<1.1?'#88eaff':'#a3ffb0')
+        beam.addColorStop(.62,r<1.1?'#fffbf4':beamTint)
         beam.addColorStop(1,'white')
         ctx.globalAlpha=Math.min(1,alpha*2)*pulse
         ctx.strokeStyle=beam
@@ -79,8 +98,8 @@ export function createStart(button){
       }
       const halo=ctx.createRadialGradient(x,y,0,x,y,6*r)
       halo.addColorStop(0,'#e9ffffaa')
-      halo.addColorStop(.22,'#bcffde48')
-      halo.addColorStop(1,'#70ffb600')
+      halo.addColorStop(.22,haloTint)
+      halo.addColorStop(1,'transparent')
       ctx.globalAlpha=alpha
       ctx.fillStyle=halo
       ctx.fillRect(x-6*r,y-6*r,12*r,12*r)
@@ -104,9 +123,12 @@ export function createStart(button){
   const stop=()=>{
     cancelAnimationFrame(frame)
     button.classList.remove('ignition')
+    delete button.dataset.launch
     draw(0)
   }
   return function launch(finish){
+    hk=document.getElementById('scene-menu')?.dataset.scene==='1'
+    button.dataset.launch=hk?'hk':'sz'
     const start=performance.now()
     const tick=now=>{
       const t=Math.min(1,Math.max(0,(now-start)/480))

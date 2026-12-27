@@ -6,6 +6,8 @@ import {resolve, extname} from 'node:path'
 // The service never maps a request to a directory or follows an asset symlink.
 const files=new Set((
   'index.html neon-manifest.json sky30.jpg spider-preview.jpg urus-display.jpg '+
+  'grid.css session82.css cockpit.mjs dash/0.webp dash/1.webp dash/2.webp dash/3.webp dash/4.webp '+
+  'grid-458.webp grid-central.webp grid-gate.webp grid-lake.webp grid-sf90.webp grid-taxi.webp grid-tunnel.webp '+
   'friends.js garage31.js interaction.js lobby.js race.js race-audio.js spider.js tuning.js '+
   'circuit.css compact.css driving-guide.css duel.css interaction.css lobby.css quality.css race.css rival-reactions.css tuning.css '+
   'assembly.glb huracan.glb italia30.glb rx7.glb spider.glb urus.glb '+

@@ -34,6 +34,7 @@ export const panorama={
    gl_Position=vec4(position.xy,1.,1.);
  }`,
  fragmentShader:`
+ uniform float twilight;
  uniform sampler2D lake,marina,grain;
  uniform float cruise,purple,bearing,wind;
  varying vec3 ray;
@@ -68,6 +69,17 @@ export const panorama={
      col+=vec3(.038,.071,.093)*pow(max(0.,wave+.49),6.)*reach;
    }
    col*=mix(vec3(1.),vec3(1.17,1.02,.94),cruise)*mix(vec3(1.),vec3(1.20,.83,1.24),purple);
+   if(twilight>0.){
+     // Use the same view ray as the skyline. Keep luminous windows and dark silhouettes.
+     float h=abs(height);
+     float band=1.-smoothstep(.017,.21,h);
+     float blue=smoothstep(.0,.024,col.b-col.r);
+     float haze=mix(.10,1.,blue)*smoothstep(.0,.043,h);
+     vec3 dusk=mix(vec3(.055,.092,.205),vec3(.27,.14,.29),band*band);
+     float water=step(height,-.004);
+     float mask=mix(haze,.065+.17*blue,water);
+     col+=dusk*mask*twilight*(1.-smoothstep(.16,.42,h))*(.56+.44*twilight);
+   }
    gl_FragColor=vec4(col,1.);
    #include <colorspace_fragment>
  }`
@@ -90,6 +102,7 @@ export const pavement={
  varying vec2 v;
  varying float dep,curve;
  varying vec3 roadPoint;
+ uniform float twilight;
  uniform sampler2D grain,asphalt,wearMap,lake,marina;
  uniform sampler2D streetImage;
  uniform vec2 streetPixel;
@@ -143,6 +156,7 @@ export const pavement={
      *(.54*shine(cool*1.86)+.39*shine((cool+2.)*2.8))*wet*(.22+.78*puddle);
    c+=vec3(.044,.076,.119)*wet*shine((r-3.5+normal)*.7);
    float shade=smoothstep(cover.x-8.,cover.x+6.,y)*(1.-smoothstep(cover.y-6.,cover.y+8.,y));
+   c+=twilight*(1.-shade)*vec3(.04,.024,.068)*(.29+wet*(.42+.48*puddle));
    vec3 neon=mix(mix(vec3(.16,.78,1.),vec3(1.,.23,.86),drift),vec3(1.,.46,.14),cover.z);
    float reflection=shine((r-5.35+normal*1.7)*1.55)+.46*shine((r-5.1+normal)*6.);
    c=c*(1.-shade*.44)+shade*wet*reflection*neon*(.58+.7*puddle);

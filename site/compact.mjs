@@ -66,15 +66,34 @@ function bindFullscreen(doc) {
 
 function bindShowroom(doc) {
   const $ = id => doc.getElementById(id)
+  const ipad = /iPad/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  const tablet = matchMedia('(any-pointer:coarse) and (min-width: 960px) and (min-height: 540px) and (orientation:landscape)')
   const media = matchMedia('(max-width: 960px), (max-height: 540px), (pointer: coarse) and (max-width: 1366px)')
+  const direct = matchMedia('(min-width: 600px) and (orientation:portrait), (min-width: 960px) and (min-height: 540px)')
+  const wide = matchMedia('(orientation:landscape) and (min-width: 960px) and (min-height: 540px)')
+  let lastSmall
   const cars = [...$('carList').querySelectorAll('[data-car]')]
   const choose = $('chooseCar'), more = $('moreTools')
   const panels = new Map([[choose, $('carList')],[more, $('quick')]])
   const dots = cars.map(() => choose.querySelector('span').appendChild(doc.createElement('i')))
   let opened
+  const card=$('quick')
+  let tween
+  function reveal(on) {
+    if(!card.animate || !matchMedia('(orientation:portrait)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    tween?.cancel()
+    const rest={opacity:1,translate:'0 0',scale:1},low={opacity:0,translate:'0 19px',scale:.97}
+    card.classList.toggle('exiting82',!on)
+    card.inert=!on
+    tween=card.animate(on?[low,rest]:[rest,low],{duration:on?320:240,easing:'cubic-bezier(.22,.67,.24,1)'})
+    tween.onfinish=()=>{card.classList.remove('exiting82');card.inert=false;tween=null}
+  }
   function close(focus = false) {
     if (!opened) return
+    if(opened===more)reveal(false)
     opened.setAttribute('aria-expanded','false')
+    if(opened===more)more.title=more.ariaLabel='展开车辆外观'
     if (focus) opened.focus({preventScroll:true})
     opened = undefined
   }
@@ -84,10 +103,13 @@ function bindShowroom(doc) {
     if (visible) return
     opened = button
     button.setAttribute('aria-expanded','true')
+    if(button===more)more.title=more.ariaLabel='收起车辆外观'
+    if(button===more)reveal(true)
     panel.scrollTop = 0
     const item = button === choose ? selected() : $('moreTitle').querySelector('button')
     item?.focus({preventScroll:true})
   }
+  $('carList').querySelector('.carClose button').onclick=()=>close(true)
   $('moreTitle').querySelector('button').onclick = () => close(true)
   doc.addEventListener('keydown', e => {
     if (opened && e.key === 'Escape') { close(true); e.preventDefault() }
@@ -125,29 +147,33 @@ function bindShowroom(doc) {
     homes.set(node, marker)
     place(node)
   }
-  function placeHarbourView() {
-    if (!media.matches) return
-    const button=$('view-next')
-    if (doc.body.classList.contains('pier')) $('carSwitch').before(button)
-    else $('zoom-out').before(button)
-  }
-  new MutationObserver(placeHarbourView).observe($('scene-menu'),{attributes:true,attributeFilter:['data-scene']})
   function layout() {
     close()
-    const small = media.matches
+    const pad = ipad || tablet.matches || wide.matches
+    const small = true
+    doc.body.classList.toggle('tablet', pad)
+    doc.body.classList.toggle('widePad', wide.matches)
+    doc.body.classList.toggle('directCars',direct.matches)
+    choose.disabled = direct.matches
+    $('quick').setAttribute('aria-label','车辆外观')
+    if (lastSmall === small) return
+    lastSmall = small
     doc.body.classList.toggle('compact', small)
-    for (const id of ['carSwitch','carTools','moreTitle']) $(id).hidden = !small
+    for (const id of ['carSwitch','carTools','moreTitle','showActions','viewTools']) $(id).hidden = !small
     if (small) {
       for (const id of ['lamps','cabin','engine']) move(id, el => more.before(el))
-      for (const id of ['style458','view-next','zoom-out','zoom-in']) move(id, el => $('quick').append(el))
-      placeHarbourView()
+      move('style458', el => $('colors').before(el))
+      move('view-next', el => $('carSwitch').before(el))
+      for (const id of ['drift','parts']) move(id, el => $('showActions').append(el))
+      for (const id of ['zoom-out','zoom-in','lids458']) move(id, el => $('viewTools').append(el))
     } else {
       for (const [node,marker] of homes) marker.replaceWith(node)
       homes.clear()
     }
     repaint()
   }
-  media.addEventListener('change', layout)
+  for (const mq of [media, tablet, wide,direct]) mq.addEventListener('change', layout)
+  window.addEventListener('orientationchange',()=>close())
   layout()
 }
 

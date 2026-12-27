@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id),panel=document.querySelector('.panel'),b
 for(const id of ['lamps','cabin'])$('lids458').before($(id))
 for(const id of ['engine','drift'])$('parts').before($(id))
 const regular=[['经典红','#ef2631'],['竞速黄','#ffc513'],['海蓝','#388bea'],['珍珠白','#f4f7fd'],['石墨灰','#49505c']]
-const se=[regular[0],['原厂橙','#ff6c00'],...regular.slice(2)]
+const se=[regular[0],['原厂橙','#ff6c00'],regular[2],regular[3],['原厂灰 · Grigio Telesto','#787b7d']]
 const mazda=[['复古红','#bd2330'],['亮黑','#17191f'],['翡翠青','#267b75'],regular[3],['深梅紫','#513c58']]
 const lambo=[['螳螂绿','#83de19'],['珍珠黄','#ffc400'],['极光橙','#ff6200'],['天琴蓝','#00a6de'],['金属黑','#202127']]
 const dots=regular.map((_,i)=>{
@@ -55,7 +55,7 @@ start.onfocus=explain;start.onblur=hide
 window.addEventListener('resize',hide)
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()})
 let starLaunch, cancelLaunch
-import('./start-drive.mjs?v=49').then(({createStart})=>{starLaunch=createStart(start)})
+import('./start-drive.mjs?v=83').then(({createStart})=>{starLaunch=createStart(start)})
  .catch(()=>{/* Keep the regular drive button on devices without a 2D canvas. */})
 function abortLaunch(){
  if(!cancelLaunch)return
@@ -87,7 +87,7 @@ start.onclick=()=>{
   cancelLaunch=null
   if(!start.disabled&&start.getAttribute('aria-disabled')!=='true')$('modes').showModal()
  }
- if(!starLaunch||matchMedia('(prefers-reduced-motion: reduce)').matches)show()
+ if(!starLaunch||reduced.matches)show()
  else cancelLaunch=starLaunch(show)
 }
 $('cancelModes').onclick=()=>$('modes').close()
@@ -120,8 +120,8 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
  const down=menu.querySelector('#lapDown'),up=menu.querySelector('#lapUp')
  const saved=key=>{try{return localStorage.getItem('jinji.race.'+key)}catch{return null}}
  const save=(key,value)=>{try{localStorage.setItem('jinji.race.'+key,value)}catch{}}
- function setRegion(){
-  const hk=document.querySelector('#scene-menu')?.dataset.scene==='1'
+ function setRegion(hk=document.querySelector('#scene-menu')?.dataset.scene==='1'){
+  menu.querySelector('#district span').textContent=hk?'维多利亚港':'金鸡湖'
   menu.dataset.region=hk?'hk':'sz'
   const choices=hk?[['central','中环夜赛','1.86'],['crossing','维港穿越','7.2']]:[['lake','金鸡湖','8.0'],['port','星港码头','4.2']]
   const pref=saved(hk?'hkRoute':'route')
@@ -177,6 +177,10 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
     : selected&&selected.dataset.pace!=='smart'?selected.textContent+'难度':'赛前匹配性能'
   const rule=sprint?(mode==='race'?pace:'中环 → 西隧 → 尖沙咀'):free?'不限圈数':drift?'连续漂移得分':mode==='race'?pace:'每圈 3 个检查点'
   document.querySelector('#rule').textContent=distance+' km　·　'+rule
+  const details=menu.querySelector('.modeFoot > span')
+  details.dataset.length=distance+' KM'
+  details.dataset.label=drift?'赛道长度':sprint?'单程':free?'单圈':'总里程'
+  menu.querySelector('#raceOptions').dataset.note=drift?title:sprint?'中环 → 西隧 → 尖沙咀':free?'不限圈数':''
   routeHint()
   const {points}=courseMap(drift,800,670,72,route)
   const svg=outline.ownerSVGElement
@@ -213,6 +217,14 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
   picks.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.driver===id)))
  }
  menu.addEventListener('cancel',e=>{if(menu.classList.contains('entering'))e.preventDefault()})
+ menu.querySelector('#district').onclick=()=>{
+  if(menu.classList.contains('entering'))return
+  setRegion(menu.dataset.region!=='hk')
+  preview(menu.dataset.choice)
+ }
+ menu.querySelectorAll('[data-step]').forEach(el=>el.onclick=()=>{
+  if(!menu.classList.contains('entering'))picks[(Number(menu.dataset.driver)+Number(el.dataset.step)+picks.length)%picks.length].click()
+ })
  const start=document.querySelector('#challenge')
  start.addEventListener('click',()=>{
   if(start.disabled||start.getAttribute('aria-disabled')==='true'||menu.open)return

@@ -271,19 +271,20 @@ body .layout #challenge:is([aria-disabled=true],:disabled){background:linear-gra
 body .layout #challenge.cosmic:not(:disabled,[aria-disabled=true]) {
  isolation:isolate;clip-path:none;background:none;box-shadow:none;border:0;padding:0;gap:5%;
  font-size:clamp(18px,min(2.22vw,4.1vh),35px);letter-spacing:-.018em;
- color:#f3fffb;text-shadow:0 1px 5px #00251fbd,0 0 12px #d9fff94f;overflow:visible;
- filter:drop-shadow(0 0 3px #40ffb974) drop-shadow(0 0 14px #00eb9275) drop-shadow(0 0 25px #00dc6e44);
+ --launch-glow:176,105,255;
+ color:white;text-shadow:0 1px 5px #16082cbd,0 0 12px #eee2ff4f;overflow:visible;
+ filter:drop-shadow(0 0 10px rgba(var(--launch-glow),.56));
 }
 #challenge.cosmic:not(:disabled,[aria-disabled=true]) canvas,#challenge.cosmic:not(:disabled,[aria-disabled=true])::before{
  content:"";position:absolute;inset:0;width:100%;height:100%;z-index:-2;transform:none;translate:none;scale:1;animation:none!important;pointer-events:none;
  clip-path:polygon(8% 0,100% 0,92% 100%,0 100%);
- background:#6bffbf;
+ background:#d6adff;
 }
 #challenge.cosmic:not(:disabled,[aria-disabled=true]) canvas{inset:1.25px 1.8px;width:calc(100% - 3.6px);height:calc(100% - 2.5px);z-index:-1}
-#challenge.cosmic:not(:disabled,[aria-disabled=true]) svg{height:50%;width:17%;padding-right:4%;border-right:1.5px solid #b6ffe195;color:#d4ffea;filter:drop-shadow(0 0 5px #72ffc650)}
-#challenge.cosmic:not(:disabled,[aria-disabled=true]) small{font:700 .49em/1.1 system-ui;color:#d8ffef;letter-spacing:.24em;margin-top:.44em}
+#challenge.cosmic:not(:disabled,[aria-disabled=true]) svg{height:50%;width:17%;padding-right:4%;border-right:1.5px solid #e9dcff95;color:white;filter:drop-shadow(0 0 5px #ffffff50)}
+#challenge.cosmic:not(:disabled,[aria-disabled=true]) small{font:700 .49em/1.1 system-ui;color:white;letter-spacing:.24em;margin-top:.44em}
 #challenge.cosmic:not(:disabled,[aria-disabled=true])::after{
- bottom:0;right:6.4%;width:10%;height:18%;background:#8bffcd;
+ bottom:0;right:6.4%;width:10%;height:18%;background:#f2e9ff;
  clip-path:polygon(0 100%,28% 0,43% 0,15% 100%,0 100%,28% 100%,56% 0,71% 0,43% 100%,28% 100%,56% 100%,84% 0,99% 0,71% 100%,56% 100%);
 }
 @media(orientation:portrait) and (max-width:680px){
@@ -293,7 +294,10 @@ body .layout #challenge.cosmic:not(:disabled,[aria-disabled=true]) {
 
 @media(prefers-reduced-motion:no-preference){
  body .layout #challenge.cosmic.ignition:not(:disabled,[aria-disabled=true]){
-  filter:hue-rotate(120deg) saturate(1.25) drop-shadow(0 0 4px #af82ffcf) drop-shadow(0 0 22px #8e46ffdb)
+  --launch-glow:29,255,151;
+ }
+ body .layout #challenge.cosmic.ignition[data-launch="hk"]:not(:disabled,[aria-disabled=true]){
+  --launch-glow:255,135,60;
  }
 }
 

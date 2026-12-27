@@ -32,7 +32,7 @@
     release?.()
     if(configured)window.neonGarage.cancelDefault?.()
     try{
-      room??=import('./online/lobby.mjs?v=70').then(mod=>mod.installRoom({
+      room??=import('./online/lobby.mjs?v=83').then(mod=>mod.installRoom({
         launch:async link=>{
           const game=await boot()
           if(!link.stopped)await game.enterRace(link)
@@ -48,7 +48,7 @@
     }catch{
       room=null
       returnToGarage()
-      $('screenHint').textContent='好友竞速载入失败，请刷新后重试'
+      $('screenHint').textContent='面对面联机载入失败，请刷新后重试'
       $('screenHint').hidden=false
     }
   }

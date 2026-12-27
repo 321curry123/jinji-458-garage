@@ -1,3 +1,4 @@
+import {mountDash} from './cockpit.mjs?v=83'
 import {BodyFeedback, createJets} from './feedback.mjs?v=67'
 import {createBrakeLights} from './brake-lights.mjs?v=73'
 import {cornering} from './handling.mjs?v=67'
@@ -5,9 +6,9 @@ import {createRollingWheels} from './rolling.mjs?v=61'
 import {contactMaterial,fitContact} from './contact-shadow.mjs?v=61'
 import {RaceAudio} from './race-audio.js?v=67'
 import {Drivetrain, isTuned} from './drivetrain.mjs?v=67'
-import {readTune} from './tuning.js?v=67'
+import {readTune} from './tuning.js?v=83'
 import {course, courseMap} from './course.mjs?v=73'
-import {detailTexture, panorama, pavement} from './shores.mjs?v=78'
+import {detailTexture, panorama, pavement} from './shores.mjs?v=83'
 import {createNightLights,markCasters,locateLights} from './night-lights.mjs?v=78'
 import {roadSurfaces} from './road-surface.mjs?v=61'
 import {loadCanopy, plantAvenue, lampHalo, exposureTravel} from './avenue.mjs?v=60'
@@ -53,10 +54,11 @@ export async function createRace({s,car,harbour,waterfront,eastbank,surfaceView,
  let earnedText=''
  let free=false,mazda=false,view=0,zoom=0
  const accent={value:0},cruise={value:0},pulse={value:0},motion=matchMedia('(prefers-reduced-motion: reduce)')
+ const dashboard=mountDash($('cockpit'))
  function setView(next){
   view=next
   racerc.visible=view!==2
-  $('cockpit').hidden=view!==2
+  dashboard.show(view===2?driverId:-1)
   const title='切换视角 C · 当前'+['跟车','远景','第一人称'][view]
   $('pov').title=title
   $('pov').setAttribute('aria-label',title)
@@ -107,7 +109,14 @@ export async function createRace({s,car,harbour,waterfront,eastbank,surfaceView,
   night.cast(quality.config,racerc,surfaceView.value.y)
  }
  // Follow the nearest lamp without a discontinuity as it passes the roof.
- function streetLight(station,heading,offset){
+ // Only scene lighting reads the session clock. No second panorama, timer or render pass.
+ const twilight={value:0}
+ function syncDusk(seconds){
+  const t=Math.max(0,Math.min(1,(seconds-4)/(drifting?75:110)))
+  twilight.value=route.hk?0:1-t*t*(3-2*t)
+ }
+ function streetLight(station,heading,offset,sunTime=elapsed){
+  syncDusk(sunTime)
   const gap=road.material.uniforms.spacing.value
   const phase=tau*station/gap,across=-6.36-offset,along=-gap*.19*Math.sin(phase)
   const c=Math.cos(heading),s=Math.sin(heading)
@@ -126,6 +135,13 @@ export async function createRace({s,car,harbour,waterfront,eastbank,surfaceView,
   moon.intensity=1.91-.86*shade
   fill.intensity=3.14+shade*1.43
   fill.color.set(route.key==='port'?0xffb77d:drifting?0xd59aff:0x83cfff)
+  const warmth=twilight.value*(1-shade)
+  if(warmth>0){
+   fill.color.r+=(1-fill.color.r)*warmth
+   fill.color.g+=(.49-fill.color.g)*warmth
+   fill.color.b+=(.27-fill.color.b)*warmth
+   moon.intensity+=.42*warmth
+  }
  }
  const quad=(w,h,m)=>new mesh(new plane(w,h),m)
  const grain={value:detailTexture(texture,anisotropy)}
@@ -133,7 +149,7 @@ export async function createRace({s,car,harbour,waterfront,eastbank,surfaceView,
  const travel={value:vec()},viewport={value:vec()}
  const wind={value:0},bearing={value:0}
  const sky=quad(2,2,new shader({depthWrite:false,depthTest:false,
-  uniforms:{lake:{value:waterfront},marina:{value:eastbank},purple:accent,cruise,bearing,wind,grain},
+  uniforms:{twilight,lake:{value:waterfront},marina:{value:eastbank},purple:accent,cruise,bearing,wind,grain},
   ...panorama}))
  sky.frustumCulled=false;sky.renderOrder=-100;world.add(sky)
  const Attr=sky.geometry.attributes.position.constructor
@@ -154,7 +170,7 @@ export async function createRace({s,car,harbour,waterfront,eastbank,surfaceView,
  const geometry=geo(pos,uv,idx)
  geometry.setAttribute('corner',new Attr(new Float32Array(corners),1))
  road=new mesh(geometry,new shader({side:2,
-  uniforms:{...night.uniforms,...reflection.uniforms,...surfaces,harbourRoad:{value:route.hk?1:0},wetDetail,bearing,lake:reflectedCoast.waterfront,marina:reflectedCoast.eastbank,
+  uniforms:{twilight,...night.uniforms,...reflection.uniforms,...surfaces,harbourRoad:{value:route.hk?1:0},wetDetail,bearing,lake:reflectedCoast.waterfront,marina:reflectedCoast.eastbank,
      drift:accent,cruise,grain,startSignal,stripeStart:{value:0},span:{value:L/4},spacing:{value:interval*L/N},pace:{value:0},
     cover:{value:vec(...district.tunnel,route.sprint?.62:+(route.key==='port'))}},
   ...pavement}))
@@ -738,7 +754,7 @@ export async function createRace({s,car,harbour,waterfront,eastbank,surfaceView,
   racerc.visible=true
   racerc.position.set(a.x,0,a.z);racerc.rotation.y=-a.h-heading(v)
   suspension.rotation.set(-v.pitch,0,v.roll)
-  streetLight(station,a.h,v.x)
+  streetLight(station,a.h,v.x,t)
   brakes.update(dt,t>0&&v.braking)
   wheels.update(v.d,v.steer,v.slip,false)
   jets.update(t,v.boost,v.vel,0,true)
@@ -868,6 +884,7 @@ export async function createRace({s,car,harbour,waterfront,eastbank,surfaceView,
   reflection.release()
   reactions.reset(false)
   rivals=null;field=[];order=[]
+  dashboard.release()
   root.hidden=true;document.body.classList.remove('driving');document.querySelector('main').inert=false;exit()
  }
  document.addEventListener('visibilitychange',()=>{
@@ -945,8 +962,9 @@ export async function createRace({s,car,harbour,waterfront,eastbank,surfaceView,
   const menu=$('modes')
   drifting=mode==='drift'
   route=course(drifting,online?.rules.route||menu.dataset.route)
+  document.body.dataset.course=route.hk?"hk":"sz"
   laps=route.sprint||route.key==='pier'?1:lapCount(online?.rules.laps||menu.dataset.laps)
-  root.querySelector('.sheet small').textContent=route.banner+'　 /　 '+['458 ITALIA','SF90 SPIDER','HURACÁN','URUS','RX-7 FD'][id]
+  root.querySelector('.sheet small').textContent=route.banner+'　 /　 '+['458 ITALIA','SF90 SPIDER','HURACÁN','URUS SE','RX-7 FD'][id]
   drive=new Drivetrain(id,online?null:readTune(id),drifting)
   tune=drive.tune
   rivals=online||(mode==='race'?createRivals({route,laps,playerId:id,playerTune:tune,difficulty:menu.dataset.difficulty,eventsForLap:()=>layout(route.key,0,tune.nitro)}):null)
@@ -1175,7 +1193,7 @@ export async function createRace({s,car,harbour,waterfront,eastbank,surfaceView,
   const camPos=view===2?sample(dist+.25,suv?1.39:1.12,x-.32):sample(dist-(suv?.86:0)-(drifting?5.81:5.45)-vel*.009-zoom*2.65-rush*.36+kick-pullback,(drifting?1.64:1.5)+(suv?.56:0)+zoom*1.63+gridView*(3.5+gridDepth*.5),x*.87-camSlip*1.24)
   const lead=motion.matches?0:lean*(.42+.52*pace)
   const aim=view===2?sample(dist+12,suv?1.22:.95,x-.32+steer*.85+camSlip*3+lead):sample(dist+8-gridView*(6+gridDepth*.5),suv?.87:.6,x*.82+camSlip*2.6+lead)
-  if(view===2)$('wheel').style.transform='rotate('+steer*68+'deg)'
+
   racerc.position.set(a.x,0,a.z)
   racerc.rotation.y=-a.h-heading({steer,vel,slip,angle})
   const impact=motion.matches?0:body.side*body.kick, swing=Math.sin(body.time*27)*impact
@@ -1226,7 +1244,10 @@ export async function createRace({s,car,harbour,waterfront,eastbank,surfaceView,
     gas:down('gas')||(clock>=0&&tune.nitro&&down('boost')),spacing:road.material.uniforms.spacing.value,tunnel:district.shade(dist),
     brake:clock>=0&&down('brake'),boosting:drive.boosting,slip:clamp((angle-3)/28,0,1),scrape:body.scrape,cut})
   $('speed').textContent=String(Math.round(vel*3.6)).padStart(3,'0');$('gear').textContent=crossed?'N':(tune.manual?'M':'')+gear
-  $('rpm').style.transform='scaleX('+rpm+')'
+  if($('progress71').dataset.step!=cp)$('progress71').dataset.step=String(cp)
+  if(view===2)dashboard.update(vel*3.6,$('gear').textContent,rpm,steer)
+  $('gear').classList.toggle('manual71',tune.manual)
+  $('rpm').style.strokeDashoffset=String(Math.round(100-100*rpm))
   root.classList.toggle('perfect',drive.perfect>0)
   if(free){
    $('notice').classList.remove('count')

@@ -11,7 +11,7 @@ const errors={
   locked:'房主已锁房，解锁后才能加入。',renewed:'已换房号和链接，旧邀请已失效。',
   recovery:'未找回上局进度，原队伍已回到房间。本局不计成绩。',
   replaced:'这个席位已在刷新后的页面恢复。',
-  service:'暂时连不上好友竞速。请检查网络后重试，也可以先玩单机。',
+  service:'暂时连不上面对面联机。请检查网络后重试，也可以先玩单机。',
   version:'游戏版本不同，请双方刷新后重新邀请。',
   rate:'尝试次数过多，请等一分钟再试。',
   invite:'房号或链接已失效，请向房主索取新的邀请。',
@@ -87,7 +87,7 @@ export function installRoom({launch,prepare,returnToGarage}) {
   }
   function panel(id,note='') {
     for(const key of panels)$(key).hidden=key!==id
-    $('roomTitle').textContent=id==='roomExplore'||state?.public?'公开竞速':'好友竞速'
+    $('roomTitle').textContent=id==='roomExplore'||state?.public?'公开竞速':'面对面联机'
     $('moreRaces').hidden=id!=='roomSetup'
     $('roomScores').hidden=!state?.standings || !(id==='roomGrid'||(id==='roomPrompt' && state.phase==='finished'))
     $('roomNote').textContent=note
@@ -440,7 +440,7 @@ export function installRoom({launch,prepare,returnToGarage}) {
   $('shareInvite').hidden=typeof navigator.share!=='function'
   $('shareInvite').onclick=async()=>{
     if(!inviteURL)return
-    try {await navigator.share({title:'NEON DRIVE · 好友竞速',text:'一起跑一场，点链接入座',url:inviteURL})}
+    try {await navigator.share({title:'OCTANE.exe · 面对面联机',text:'一起跑一场，点链接入座',url:inviteURL})}
     catch(e){if(e.name!=='AbortError')await copy()}
   }
   $('roomStart').onclick=()=>{

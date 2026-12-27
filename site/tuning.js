@@ -91,7 +91,7 @@ function fill(values) {
 trigger.onclick = () => {
   if (menu.classList.contains('entering')) return
   driver = Number(menu.dataset.driver)
-  $('setupCar').textContent = cars[driver].name
+  $('setupCar').textContent = driver===3?'Urus SE':cars[driver].name
   fill(readTune(driver))
   dialog.showModal()
   dialog.scrollTop = 0

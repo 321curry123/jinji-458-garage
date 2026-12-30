@@ -31,6 +31,8 @@ jobs:
         run: |
           gzip -dc models/rx7.glb.gz > site/rx7.glb
           sha256sum --check models/rx7.sha256
+      - name: Prepare lossless model downloads and inline styles
+        run: node prepare-pages.mjs
       - uses: actions/upload-pages-artifact@v4
         with:
           path: site

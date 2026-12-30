@@ -6,22 +6,64 @@
 <link rel="apple-touch-icon" href="ctrl-r-180.png">
 <template id="garagePreload">
 <link rel="preload" href="cover30.webp" as="image" fetchpriority="high">
-<link rel="preload" href="garage31.js?v=95" as="script">
+<link rel="preload" href="garage31.js?v=98" as="script">
 <link rel="modulepreload" href="display.mjs?v=67">
 <link rel="preload" href="italia30.glb" as="fetch" crossorigin>
 <link rel="preload" href="rosso/cabin.glb" as="fetch" crossorigin>
 <link rel="preload" href="rosso/lake.webp" as="image">
 <link rel="preload" href="lakeside-30.webp" as="image">
 <link rel="preload" href="eastbank-30.webp" as="image">
-<link rel="preload" href="harbour26.webp" as="image">
+<link rel="preload" href="sky30.jpg" as="image">
+<link rel="modulepreload" href="halo.mjs?v=62">
+<link rel="modulepreload" href="optics.mjs?v=73">
+<link rel="modulepreload" href="rosso/paint.mjs?v=61">
+<link rel="modulepreload" href="rosso/latches.mjs?v=45">
+<link rel="modulepreload" href="rosso/cabin.mjs?v=49">
+<link rel="modulepreload" href="rosso/night.mjs?v=48">
+<link rel="modulepreload" href="shore-view.mjs?v=61">
+<link rel="modulepreload" href="vehicle-finish.mjs?v=77">
+<link rel="modulepreload" href="body-panels.mjs?v=93">
 </template>
 <script>
+// Only the Pages build supplies content-addressed, lossless downloads.
+const packedModels='DecompressionStream' in window ? /*pages-models*/{} : {}
+window.garageModel=async (url,signal)=>{
+ const packed=packedModels[url.split('?')[0]]
+ if(packed){
+  try{
+   const response=await fetch(packed,{signal,cache:'force-cache'})
+   if(!response.ok)throw Error('Packed model unavailable')
+   const decoded=response.body.pipeThrough(new DecompressionStream('gzip'))
+   return await new Response(decoded).arrayBuffer()
+  }catch(error){
+   if(signal?.aborted)throw error
+   // A stale deployment or unsupported stream still has the original GLB.
+  }
+ }
+ const raw=await fetch(url,{signal})
+ if(!raw.ok)throw Error('Model unavailable: '+url)
+ return raw.arrayBuffer()
+}
 // An invitation shows the seat preview before downloading a single model.
 ;(()=>{
  let resume=false
  try {resume=performance.getEntriesByType('navigation')[0]?.type==='reload' && !!sessionStorage.getItem('neon.friends.tab.1')}catch{}
  if(location.hash.startsWith('#join=')||resume)document.documentElement.dataset.invited='true'
- else document.head.append(document.getElementById('garagePreload').content.cloneNode(true))
+ else {
+  const assets=document.getElementById('garagePreload').content.cloneNode(true)
+  for(const link of assets.querySelectorAll('[as=fetch]')){
+   const path=packedModels[link.getAttribute('href')]
+   if(path)link.href=path
+  }
+  document.head.append(assets)
+  window.warmDefaultCar=()=>{
+   if(location.search.includes('manual')||navigator.connection?.saveData)return
+   const rx=document.createElement('link')
+   rx.rel='preload';rx.as='fetch';rx.crossOrigin='anonymous';rx.fetchPriority='low'
+   rx.href=packedModels['rx7.glb']||'rx7.glb?v=77'
+   document.head.append(rx)
+  }
+ }
 })()
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -638,8 +680,22 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
  </div>
 </dialog>
 <div id="screenHint" role="status" hidden></div>
+<button id="retryGarage" hidden style="position:fixed;left:50%;top:62%;transform:translateX(-50%);z-index:9999;background:#111b29ed;color:#fff;border:1px solid #ffffff52;border-radius:20px;padding:10px 18px;white-space:nowrap">载入较慢 · 重新加载</button>
+<script>
+;(()=>{
+ if(document.documentElement.dataset.invited)return
+ const button=document.getElementById('retryGarage'), stage=document.getElementById('stage')
+ button.onclick=()=>location.reload()
+ const timer=setTimeout(()=>{button.hidden=false},15000)
+ const observer=new MutationObserver(()=>{
+  if(stage.dataset.ready!=='true')return
+  clearTimeout(timer);observer.disconnect();button.remove()
+ })
+ observer.observe(stage,{attributes:true,attributeFilter:['data-ready']})
+})()
+</script>
 <script src="lobby.js?v=94"></script>
-<template id="garageScript"><script src="garage31.js?v=95"></script></template>
+<template id="garageScript"><script src="garage31.js?v=98"></script></template>
 <script defer src="friends.js?v=94"></script>
 <script defer src="interaction.js?v=88"></script>
 </body>

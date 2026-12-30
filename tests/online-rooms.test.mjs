@@ -679,7 +679,7 @@ test('allowlist covers shipped game assets, no directories, drafts or repository
   for(const path of ['/README.md','/site/','/..%2froom/server.mjs','/private.js','/secret.json','/online/lobby.mjs.map','/stills/'])assert.equal(publicAsset(path),null)
   const html=readFileSync(new URL('../site/index.html',import.meta.url),'utf8')
   assert.ok(html.includes('<meta name="neon-room" content="">'))
-  assert.equal(html.match(/garage31\.js\?v=95/g)?.length,2)
+  assert.equal(html.match(/garage31\.js\?v=98/g)?.length,2)
   assert.match(html,/friends\.js\?v=94/)
   assert.match(html,/online\/lobby\.css\?v=69/)
   const code=readFileSync(new URL('../site/garage31.js',import.meta.url),'utf8')
@@ -722,7 +722,8 @@ test('Pages imports, the host worker and dynamic districts stay in one versioned
     }
   }
   assert.equal(versions.get('grid.css'),'?v=97')
-  for(const key of ['garage31.js','showroom.css'])assert.equal(versions.get(key),'?v=95',key)
+  assert.equal(versions.get('garage31.js'),'?v=98')
+  assert.equal(versions.get('showroom.css'),'?v=95')
   for(const key of ['friends.js','online/lobby.mjs','lobby.js','session82.css','lobby.css',
     'start-drive.mjs','course.mjs','course-props.mjs','challenges.mjs','gantry.mjs','guide.mjs','legend.mjs',
     'race.js','rivals.mjs','landmarks.mjs','sh-routes.mjs','shanghai-sky.mjs','north-bund.mjs'])

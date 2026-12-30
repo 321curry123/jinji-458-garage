@@ -103,7 +103,7 @@ function bindShowroom(doc) {
     if (visible) return
     opened = button
     button.setAttribute('aria-expanded','true')
-    if(button===more)more.title=more.ariaLabel='收起车辆外观'
+    if(button===more)more.title=more.ariaLabel='关闭车辆外观'
     if(button===more)reveal(true)
     panel.scrollTop = 0
     const item = button === choose ? selected() : $('moreTitle').querySelector('button')
@@ -162,7 +162,6 @@ function bindShowroom(doc) {
     for (const id of ['carSwitch','carTools','moreTitle','showActions','viewTools']) $(id).hidden = !small
     if (small) {
       for (const id of ['lamps','cabin','engine']) move(id, el => more.before(el))
-      move('style458', el => $('colors').before(el))
       move('view-next', el => $('carSwitch').before(el))
       for (const id of ['drift','parts']) move(id, el => $('showActions').append(el))
       for (const id of ['zoom-out','zoom-in','lids458']) move(id, el => $('viewTools').append(el))

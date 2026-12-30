@@ -3845,42 +3845,6 @@ void main() {
  ['Mazda <span>RX-7</span> FD','rx7',4.29,'深梅紫 · 双转子 · FD3S']
 ];
 const sceneLocations=[['金鸡湖全景','SUZHOU'],['维多利亚港','HONG KONG'],['上海白玉兰','SHANGHAI']];
-function bindFinish458(apply,locked=()=>false){
- const group=Ot('style458'),real=Ot('real458'),classic=Ot('classic458')
- let vehicle=0
- const keys=['458','sf90','huracan','urus','rx7'].map(name=>'jinji.'+name+'.finish')
- const savedLooks=[]
- let selected=true
- try{
-  // Respect the previous showroom choice until a new finish is saved.
-  const saved=localStorage.getItem(keys[0])??localStorage.getItem('jinji.458.look')
-  selected=saved!=='classic'
- }catch{}
- function show(on){
-  selected=on
-  real.setAttribute('aria-pressed',String(on))
-  classic.setAttribute('aria-pressed',String(!on))
-  savedLooks[vehicle]=on;apply(on,vehicle)
- }
- function choose(on){
-  if(on===selected||locked())return
-  show(on)
-  try{localStorage.setItem(keys[vehicle],on?'real':'classic')}catch{}
- }
- real.onclick=()=>choose(true)
- classic.onclick=()=>choose(false)
- show(selected)
- group.hidden=false
- return id=>{
-  vehicle=id
-  let on=savedLooks[id]
-  if(on===undefined){
-   on=false
-   try{on=(localStorage.getItem(keys[id])??(id===1?'real':'classic'))==='real'}catch{}
-  }
-  show(on)
- }
-}
 async function j_(){let s=new ca({antialias:!0,alpha:!0});s.outputColorSpace=dt,s.toneMapping=yo,s.toneMappingExposure=1.15;
 const {createDisplay}=await import('./display.mjs?v=67');
 const quality=createDisplay(s,{Scene:Hs,Mesh:_t,Plane:yi,Shader:fn,Texture:gt,Target:Mn});
@@ -3893,11 +3857,11 @@ s.setPixelRatio(fullDpr),Di.prepend(s.domElement);let e=new Hs,t=new pt(33,1,.05
 const pendingCars=new Map();
 // The Rosso lighting reference belongs to the 458 material, never the panorama.
 const [{scene:p},waterfront,eastbank,port,lake,
- {cover458,housing458},{coat458},{latchSound},cabin458,{fitCabin},reflectionMap,{clearLayer,sportsRubber,machinedWheel,reflectionAtlas}]=await Promise.all([
+ {cover458,housing458},{coat458},{latchSound},cabin458,{fitCabin},reflectionMap,{clearLayer,sportsRubber,machinedWheel,reflectionAtlas},{fitPanels}]=await Promise.all([
  ku(),...['lakeside-30.webp','eastbank-30.webp','harbour26.webp','sky30.jpg'].map(panoramaMap),
  import('./optics.mjs?v=73'),import('./rosso/paint.mjs?v=61'),import('./rosso/latches.mjs?v=45'),
  carSource('rosso/cabin'),import('./rosso/cabin.mjs?v=49'),panoramaMap('rosso/lake.webp'),
- import('./vehicle-finish.mjs?v=77')
+ import('./vehicle-finish.mjs?v=77'),import('./body-panels.mjs?v=93')
 ]);
 if(window.neonGarage.firstView)await window.neonGarage.firstView
 e.add(p);let g=F=>p.getObjectByProperty("name",F),x=g("LOD_A_FRONTBUMPER_mm_ext_3"),m=g("LOD_A_REARBUMPER_mm_ext_17");if(!x||!m)throw new Error("Model markers unavailable");let f=F=>new At().setFromObject(F).getCenter(_r()),E=f(x).sub(f(m));p.rotation.y=Math.PI+Math.atan2(E.z,E.x),p.updateMatrixWorld(!0);let T=new At().setFromObject(p);p.scale.setScalar(4.53/T.getSize(_r()).x),p.updateMatrixWorld(!0);let v=new At().setFromObject(p),R=v.getCenter(_r());p.position.set(-R.x,-v.min.y+.025,-R.z),p.updateMatrixWorld(!0);let w=new bt;e.add(w);let C=[new bt,new bt,new bt,new bt];for(let F of C)w.add(F);let U=[],S=[];p.traverse(F=>{F.name.startsWith("LOD_A_")&&S.push(F)});for(let F of S){let J=F.name;if(J.includes("TYRE")){let he=new bt;w.add(he),he.attach(F),U.push({group:he,side:Math.sign(f(he).z)||1}),F.userData.part=2}else{let he=/CHASSIS|EXHAUST/.test(J)?3:/INTERIOR|STEERING|SEAT/.test(J)?0:1;C[he].attach(F),F.userData.part=he}}w.updateMatrixWorld(!0),p.removeFromParent();// Turn each complete assembly outward without a negative scale.
@@ -3923,7 +3887,6 @@ const doors=[1,-1].map(side=>{
 });
 const surfaceView={value:_r(0,0,0)}
 const reflectedCoast={waterfront:reflectionAtlas(Js,waterfront),eastbank:reflectionAtlas(Js,eastbank)}
-const finishes=Array.from({length:5},()=>({value:0}));
 const realFinish={value:1},driving458={value:0},reflection458={value:reflectionMap}
 // Give glazing a separate program from lamp lenses sharing the same material.
 for(const part of S)if(/^LOD_A_GLASS_/.test(part.name))part.traverse(o=>{
@@ -4066,7 +4029,7 @@ for(let o of S)if(/(BODY|BUMPER|DOOR_LEFT|DOOR_RIGHT|HOOD|BOOT)_mm_ext/.test(o.n
 const lidButtons=[Ot('front458'),Ot('rear458')];
 const lids458=[lid,deck].map((node,j)=>{
  const p=j?_r(.78,1.154,0):_r(-.878,.831,0);
- const axis=new bt;axis.position.copy(p);C[1].add(axis);
+ const axis=new bt;axis.userData.lidIndex=j;axis.position.copy(p);C[1].add(axis);
  axis.attach(node);
  return {node,axis,p,u:0,on:false,goal:0,start:0,at:0,length:0}
 });
@@ -4085,22 +4048,28 @@ for(const side of [-1,1]){
 for(let j=-5;j<=5;j++)lining(-1.47,.396,j*.069,.71,.01,.018)
 function lidLabel(j,on){
  const btn=lidButtons[j];btn.setAttribute('aria-pressed',String(on));
- btn.textContent=(on?'关闭':'打开')+(j?'后盖':'前盖')
+ const action=(on?'关闭':'打开')+(j?'后盖':'前盖');
+ btn.setAttribute('aria-label',action);btn.title=action;
+ btn.textContent=j?'后盖':'前盖'
 }
-function stow458(){
+lidButtons.forEach((_,j)=>lidLabel(j,false));
+function stowLids(){
+ if(activeCar)loaded.get(activeCar)?.userData.poseLids(0,0);
+ for(const {axis} of lids458)axis.rotation.z=0;
+ lastFrame='';
  lids458.forEach((panel,j)=>{panel.u=panel.goal=panel.length=0;panel.on=false;lidLabel(j,false)});
 }
 lidButtons.forEach((btn,j)=>btn.onclick=()=>{
- if(activeCar||run)return;
- if(!Wu)requestKit();
+ if(run)return;
+ if(!activeCar&&!Wu)requestKit();
  Ni();
- if(k||V>.008){xr.value=0;yl();cancelFlight();V=k=0;a()}
+ if(k||V>.008){xr.value=0;yl();cancelFlight();V=k=0;restoreAngle()}
  const panel=lids458[j];
  panel.on=!panel.on;panel.start=panel.u;panel.goal=+panel.on;panel.at=performance.now();
  panel.length=zu?1:Math.max(140,Math.abs(panel.goal-panel.u)*(panel.on?960:680));
  lidLabel(j,panel.on);latchSound(panel.on,j);lastFrame='';
 });
-function hinge458(show,body){
+function tickLids(){
  lids458.forEach((panel,j)=>{
   if(panel.length){
    const k=Math.min(1,(performance.now()-panel.at)/panel.length);
@@ -4108,6 +4077,10 @@ function hinge458(show,body){
    if(k>=1){panel.length=0;latchSound(panel.on,j,true)}
    lastFrame=''
   }
+ });
+}
+function hinge458(show,body){
+ lids458.forEach((panel,j)=>{
   panel.axis.rotation.z=panel.u*(j?1.03:-1.08);
   panel.node.position.copy(panel.p).multiplyScalar(-1);
   panel.node.position.x+=body*(j?.37:-.41);panel.node.position.y+=body*.34
@@ -4122,7 +4095,9 @@ hinge458(false,0);
 function separate(v){
  const body=bs(0,.34,v),rims=bs(.34,.68,v),base=bs(.68,1,v);
  study.value=body;
+ tickLids();
  if(activeCar){
+  loaded.get(activeCar).userData.poseLids(lids458[0].u,lids458[1].u);
   loaded.get(activeCar).userData.explode(v,body,rims,base);
   w.position.y=.32*base;t.zoom=1/(1+.24*body+.23*rims+.15*base);return
  }
@@ -4276,8 +4251,7 @@ function updateLocation(){
  Ot('loc-index').textContent='0'+(sceneIndex+1);Ot('loc-city').textContent=city;Ot('loc-name').textContent=name;
  sceneMenu.dataset.scene=String(sceneIndex);
  document.querySelector('.placename').textContent=(sceneIndex===2?'上海白玉兰广场观景台':name)+(sceneIndex===2?' · 日暮':' · 夜间展厅');
- document.title=document.querySelector('h1').textContent+' · '+name;
- Di.setAttribute('aria-label',document.title);
+ Di.setAttribute('aria-label',document.querySelector('h1').textContent+' · '+name);
  const labels=['金鸡湖全景','维多利亚港','上海白玉兰广场观景台'];
  for(const [key,delta] of [['prev',2],['next',1]]){
   const el=Ot('scene-'+key);el.title='切换至'+labels[(sceneIndex+delta)%3];el.setAttribute('aria-label',el.title)
@@ -5140,6 +5114,45 @@ function rigCar(shell,obj,id,pad){
   }
   g.computeVertexNormals();const part=new _t(g,metal.get(color));parent.add(part);part.position.copy(A);part.quaternion.setFromUnitVectors(_r(0,0,1),d.normalize());return part
  }
+ // Bind the lens shader once per material, before indices split across hinges.
+ frontGuide(body,id)
+ const panels=fitPanels(body,obj,id,{Group:bt,Mesh:_t,vec:_r})
+ const bays=[new bt,new bt]
+ for(const bay of bays){bay.visible=false;body.add(bay)}
+ // Dark liners sit below the shut lines. The two mid-engine models already
+ // include their rear power units. The Spider also has its original frunk.
+ function tub(bay,x,y,len,width,height,slope){
+  const inset=new bt;bay.add(inset);inset.position.set(x,y,0);inset.rotation.z=slope
+  pad(inset,0,0,0,len,.045,width,black,0,.018)
+  for(const side of [-1,1]){
+   pad(inset,0,height/2,side*width/2,len,height,.058,black)
+   pad(inset,side*len/2,height/2,0,.052,height,width,black)
+   pad(inset,0,height,side*width/2,len,.018,.048,iron)
+  }
+  for(let j=-4;j<=4;j++)pad(inset,0,.025,j*width*.094,len*.8,.012,.019,iron)
+ }
+ if(id===2)tub(bays[0],-1.68,.32,.77,.90,.19,.26)
+ if(!mid){
+  tub(bays[0],suv?-1.60:-1.04,suv?.47:.29,suv?1.34:1.21,suv?1.26:1.06,suv?.415:.285,suv?.11:.14)
+  // Intake hoses, strut towers and a brace framing the front engine.
+  const bay=bays[0],x=suv?-1.48:-.94,y=suv?.82:.60,z=suv?.53:.449
+  for(const side of [-1,1]){
+   const edge=z*side
+   tube(bay,[x,y-.13,edge],[x,y,edge],.094,iron,.076)
+   tube(bay,[x,y,edge],[x,y+.014,edge],.044,steel)
+   tube(bay,[x-.52,y-.16,edge*.74],[x-.17,y-.045,edge*.86],.055,black)
+   tube(bay,[x-.17,y-.045,edge*.86],[x+.05,y-.09,edge*.45],.053,iron)
+   pad(bay,x-.50,y-.17,edge*.7,.20,.14,.18,iron)
+   pad(bay,x+.22,y-.05,edge*.79,.17,.104,.17,black)
+  }
+  if(suv)tube(bay,[x,y+.03,-z],[x,y+.03,z],.018,steel)
+  tub(bays[1],suv?1.86:1.54,suv?.665:.542,suv?.93:.69,suv?1.24:1.08,.225,0)
+ }
+ shell.userData.poseLids=(front,rear)=>{
+  panels[0].hinge.rotation.z=front*panels[0].angle
+  panels[1].hinge.rotation.z=rear*panels[1].angle
+  bays[0].visible=front>.001;bays[1].visible=rear>.001
+ }
  // The rear view sees -Z on the right. Retain the single jet anchor for the close twin tips.
  if(rx){
   const lip=0x838b94,bore=0x08090b
@@ -5230,10 +5243,11 @@ function rigCar(shell,obj,id,pad){
    hardware[i].visible=r>.01
   }
   hiddenDiscs.forEach(o=>o.visible=r<=.01);
-  power.position.set(px+(mid?1:-1)*1.18*f,.52*f,0);power.visible=f>.005;
+  power.position.set(px+(mid?1:-1)*1.18*f,.52*f,0);power.visible=f>.005||(!mid&&bays[0].visible);
   floor.visible=b>.01;floor.position.y=-.32*f;
  };
- shell.userData.explode(0,0,0,0);frontGuide(body,id);attachTails(body,id);if(suv)fitUrusPlate(body,shell)
+ shell.userData.explode(0,0,0,0);attachTails(body,id)
+ if(suv){attachTails(body,id,panels[1].hinge);fitUrusPlate(body,shell)}
 }
 
 const driveLamp={get value(){return driving458.value||lightLevel.value}};
@@ -5363,21 +5377,20 @@ document.querySelectorAll('[data-paint]').forEach((b,j)=>b.onclick=()=>setPaint(
 // unposed model, but compute reflection and gloss from the current camera.
 // These base shaders serve the 458, Huracán and FD. The SF90 and Urus keep
 // their own paint and lighting paths.
-// One uniform per car. No second GLB, reflection pass or material swap.
+// Use a single coat for all vehicle views.
 // Preserve the native material for lamps, painted-in trim and turn signals.
 function seriesCoat(h,id,glass,point){
  const atlas=point==='driverPoint'
- Object.assign(h.uniforms,{seriesReal:finishes[id],seriesTint:lacquer,driving458})
+ Object.assign(h.uniforms,{seriesTint:lacquer,driving458})
  if(!atlas)Object.assign(h.uniforms,reflectedCoast,{surfaceView})
  const protect=id===1&&glass?'p.x < -1.46 || p.x > 1.7':
    id===3&&!glass?'(p.y>1.47 && p.z<.51 && p.x>-.35 && p.x<.96)||coachTrim>.5||(p.z>.93&&p.y>1.105)':
-   id===4&&glass?'p.x < -1.35':id===4?'p.x< -1.72&&p.y<.49&&p.y>.415&&p.z>.36&&p.z<.62':
    id===2&&!glass?'p.y<.15||(p.y<.22&&p.x>1.5)':'false'
- const color=id===2?'vec3(1.,.68,.012)':id===4?'vec3(.318,.235,.345)':'vec3(.96,.975,1.)'
- // The uniform branch runs before the legacy paint path. Use the same
+ const color=id===2?'vec3(1.,.68,.012)':'vec3(.96,.975,1.)'
+ // The realistic coat runs before the legacy paint path. Use the same
  // low-res race atlases as the 458, retaining the selected garage sky.
  const block=`
- if(seriesReal>.5){
+ {
    vec3 p=vec3(${point}.xy,abs(${point}.z));
    vec3 n=normalize(normal),eye=normalize(vViewPosition);
    vec3 w=inverseTransformDirection(n,viewMatrix);
@@ -5424,7 +5437,7 @@ function seriesCoat(h,id,glass,point){
  const at=h.fragmentShader.lastIndexOf(marker)
  if(at<0)throw Error('Missing finish hook')
  const split=at+(atlas?0:marker.length)
- h.fragmentShader='uniform float seriesReal,driving458;uniform vec3 seriesTint;\n'+
+ h.fragmentShader='uniform float driving458;uniform vec3 seriesTint;\n'+
    h.fragmentShader.slice(0,split) +
    block+h.fragmentShader.slice(split)
  if(!atlas)h.fragmentShader=h.fragmentShader.replace(/void main\s*\(\s*\)\s*\{/,clearLayer+'\n$&')
@@ -5460,7 +5473,9 @@ function driverFinish(m,id,kind,rest=null){
     ${coated?clearFinish(id,glass):wheelFinish(id,kind,original458)}
    }
    #include <opaque_fragment>`);
-  if(id&&coated)seriesCoat(h,id,glass,'driverPoint')
+  // Keep the FD's clearFinish for paint and glass. The series coat would
+  // bypass its tone-mapped skyline reflections and specular highlights.
+  if(id!==0&&id!==4&&coated)seriesCoat(h,id,glass,'driverPoint')
   if(id===0&&coated){
    Object.assign(h.uniforms,{reflection458,realFinish,driving458})
    coat458(h,glass)
@@ -5505,6 +5520,27 @@ function clearFinish(id,glass){
     color+=sqrt(base)*(.19*env+.061*flakeLight);
     color+=min(reflectedLight.directSpecular,vec3(1.5))*.19;
     color=coat+color*(1.-gloss);
+    ${id===4?`
+    // Give the FD's white pearl room for reflected colour. Keep the other
+    // lacquers on their original curve, and use the existing panorama sample.
+    if(driverColor.r>.9 && driverColor.g>.9 && driverColor.b>.9){
+      float dusk=step(1.5,environmentId)*(1.-step(.5,surfaceView.z));
+      float harbourLight=step(.5,environmentId)*(1.-dusk);
+      float shoulder=smoothstep(-.2,.55,skyY);
+      // Blue-violet skylight in the flanks, neutral pearl on upward faces.
+      // At sunset the roof catches the warm sky above the cooler street.
+      vec3 fill=mix(vec3(.43,.47,.97),vec3(.74,.81,1.),upward);
+      fill=mix(fill,vec3(.98,.77,.69),dusk*(.32+.53*upward));
+      vec3 cool=mix(vec3(.15,.4,1.),vec3(.37,.19,1.),harbourLight);
+      vec3 warm=mix(vec3(1.,.52,.17),vec3(1.,.18,.51),harbourLight);
+      float line=1.-smoothstep(.008,.068+blur,abs(skyY+.12));
+      float edgeGlow=1.-smoothstep(.02,.24+blur,abs(skyY-.25));
+      vec3 bounce=mix(cool,warm,smoothstep(-.5,.6,R.x-.3*R.z));
+      vec3 city=sqrt(max(skyColor,vec3(0.)))*(.20+.17*rimLight)*(.32+.68*skyDetail);
+      vec3 pigment=base*fill*(shade*.75+.14*flakeLight+flakes*.045);
+      color=pigment*(1.-gloss)+coat+(.96-.72*study)*(city+bounce*(line*.18+edgeGlow*.096)+cool*.084*(1.-shoulder));
+    }
+    ` : ''}
     ${id===0?`
       // The 458 atlas also contains unpainted grilles, seams and trim.
       float paintMask=smoothstep(.022,.076,diffuseColor.r-1.48*diffuseColor.g);
@@ -5938,7 +5974,7 @@ async function changeCar(id,signal){
  const shell=prepCar(obj,id);loaded.set(id,shell);w.add(shell)
  }
  if(request!==serial)return;
- finishDrift();stopAudio();cancelFlight();setDoor(0,true);xr.value=0;yl();cancelFlight();V=k=0;separate(0);activeCar=id;showFinish(id);stow458();setPaint(choices[id]);separate(0);setLights(false);sound.src=['458-italia','sf90','huracan-evo','urus','rx7'][id]+'.mp3';driftSound.src=id===2?'drift-huracan-evo.mp3':'drift'+id+'.mp3';
+ finishDrift();stopAudio();cancelFlight();setDoor(0,true);xr.value=0;yl();cancelFlight();V=k=0;stowLids();separate(0);activeCar=id;setPaint(choices[id]);separate(0);setLights(false);sound.src=['458-italia','sf90','huracan-evo','urus','rx7'][id]+'.mp3';driftSound.src=id===2?'drift-huracan-evo.mp3':'drift'+id+'.mp3';
  for(const group of [...C,...U.map(item=>item.group)])group.visible=!id;
  for(const [key,model] of loaded)model.visible=key===id;
  for(const [,spot] of contacts)spot.visible=!id;
@@ -5954,7 +5990,7 @@ async function changeCar(id,signal){
  Xu(0);
  if(id!==4&&id!==2&&id!==3)Ot('car-info').textContent=(detail||'经典红 · 中置 V8')+' · 拆解为结构示意';
 
- hint.textContent='点击车门或车灯 · 拖动旋转';
+ hint.textContent='点击车盖、车门或车灯 · 拖动旋转';
  switches.forEach((el,idx)=>el.setAttribute('aria-pressed',String(idx===id)));
  restoreAngle();
  lastFrame='';Hu.textContent='3D 就绪';Hu.setAttribute('aria-busy','false')
@@ -6129,7 +6165,7 @@ function setDoor(side,instant=false){
  for(const name of ['seat458','dashboard458','trim458'])Ot(name).hidden=!side||!!activeCar;
  cabinButton.setAttribute('aria-pressed',String(!!side));
  cabinButton.lastElementChild.textContent=side?'关闭车门':'打开车门';
- hint.textContent=side&&activeCar===3?'四门独立开合 · 轻点门板或车窗':side&&activeCar===1?'左右车门可独立开合 · 拖动旋转':side?'拖动查看内饰 · 点击车门关闭':'点击车门或车灯 · 拖动旋转';
+ hint.textContent=side&&activeCar===3?'四门独立开合 · 轻点门板或车窗':side&&activeCar===1?'左右车门可独立开合 · 拖动旋转':side?'拖动查看内饰 · 点击车门关闭':'点击车盖、车门或车灯 · 拖动旋转';
  if(side&&!activeCar){Xu(0);Ot('part-title').textContent=side>0?'驾驶席':'副驾驶席';Ot('part-detail').textContent='拖动旋转视角，滚轮或双指缩放查看座舱。'}
  else if(!instant&&!activeCar)Xu(0);
  if(instant)cabinZoom=1;
@@ -6234,7 +6270,7 @@ driftButton.onclick=()=>{
  if(!activeCar||k||V){xr.value=0;yl();cancelFlight();k=V=0;separate(0);restoreAngle()}
  if(!fx)fx=makeFX();
  fx.ctx.clearRect(0,0,768,768);fx.marks.visible=true;
- stow458();const locked=[...document.querySelectorAll('#style458 button,.detail458 button,#lids458 button,nav button,.location button,.angles button,.step,#cabin,#engine,#lamps,#explode,#view-next,.stage-tools button')].filter(el=>!el.disabled);
+ stowLids();const locked=[...document.querySelectorAll('.detail458 button,#lids458 button,nav button,.location button,.angles button,.step,#cabin,#engine,#lamps,#explode,#view-next,.stage-tools button')].filter(el=>!el.disabled);
  locked.forEach(el=>el.disabled=true);
  const aim=n.target.clone(),eye=t.position.clone(),offset=eye.clone().sub(aim);
  offset.y=0;if(offset.length()<.01)offset.z=1;offset.setLength(11.25);offset.y=2.12;
@@ -6331,8 +6367,8 @@ function wetRender(){
  const key=Math.floor(phase);
  const mixAmount=Math.round(48*bs(.36,1,phase-key))/48;
  const lightTick=sceneIndex===0&&!zu&&(visible||(!activeCar&&V<.34))?key+mixAmount:0;
-const pose=[activeCar,rxLift,V,...doors.map(d=>d.amount)].join(',');
- const stamp=[pose,activeCar?finishes[activeCar].value:realFinish.value,sceneIndex,t.zoom,run?1:0,t.position.x,t.position.y,t.position.z,t.aspect,n.target.x,n.target.y,n.target.z].join(",");
+const pose=[activeCar,rxLift,V,...doors.map(d=>d.amount),...lids458.map(l=>l.u)].join(',');
+ const stamp=[pose,sceneIndex,t.zoom,run?1:0,t.position.x,t.position.y,t.position.z,t.aspect,n.target.x,n.target.y,n.target.z].join(",");
  const moved=lastFrame!==stamp;
  const resized=adapt(now,moved);
  const idle=!moved&&!resized&&!mirrorPending;
@@ -6356,13 +6392,14 @@ const pose=[activeCar,rxLift,V,...doors.map(d=>d.amount)].join(',');
 
 // Light guides follow the outer lens triangles in body-local coordinates.
 // The rear housings ride with their parent during door, drift and exploded views.
-function attachTails(root,id){
- if(root.getObjectByName('rear-optics'))return;
+function attachTails(root,id,hatch=null){
+ if((hatch||root).children.some(n=>n.name==='rear-optics'))return;
  const matches=[/_mm_lights$/, /RED_GLASS$/, /^r_light0$/, /^glass_004_LightsGlassFront/, /^Vitre_phare_ar/][id];
  const verts=[],v0=_r(),v1=_r(),v2=_r();
  root.updateWorldMatrix(true,true);
  const inverse=root.matrixWorld.clone().invert();
  root.traverseVisible(o=>{
+  if(id===3&&(hatch?o.parent!==hatch:o.parent.userData.lidIndex===1))return;
   if(!o.isMesh||!matches.test(id===3?o.name:o.material?.name||''))return;
   const g=o.geometry,p=g.attributes.position,idx=g.index,m=inverse.clone().multiply(o.matrixWorld);
   const point=(v,i)=>v.fromBufferAttribute(p,idx?idx.getX(i):i).applyMatrix4(m);
@@ -6375,7 +6412,7 @@ function attachTails(root,id){
   }
  });
  if(!verts.length)return;
- const optics=new bt;optics.name='rear-optics';root.add(optics);
+ const optics=new bt;optics.name='rear-optics';root.add(optics);if(hatch)hatch.attach(optics);
  const geom=new yi(1,1),Attr=geom.attributes.position.constructor;
  geom.setIndex(null);geom.deleteAttribute('uv');geom.deleteAttribute('normal');
  geom.setAttribute('position',new Attr(new Float32Array(verts),3));
@@ -6480,6 +6517,7 @@ function attachTails(root,id){
  });
  const plane=new yi(1,1);
  for(const side of [-1,1])for(const [x,y,z,width,height] of sources){
+  if(id===3&&!!hatch!==(z<.63))continue;
   const halo=new _t(plane,bloom);
   halo.position.set(x,y,side*z);halo.scale.set(width,height,1);
   halo.frustumCulled=false;halo.renderOrder=7;halo.raycast=()=>{};optics.add(halo)
@@ -6500,16 +6538,14 @@ w.traverseVisible(m=>{
 // both hinges at rest, so paint and panorama changes never swap interior parts.
 fitCabin(cabin458,{C,doors,parts:S,redraw(){lastFrame=''}})
 
-// Only the 458 paint and glazing change. The scene, pose and trim stay live.
-const glassMaterials=[...M].filter(m=>m.name==='458_glazing')
-const showFinish=bindFinish458((on,id)=>{
- if(id){finishes[id].value=+on;lastFrame='';return}
- realFinish.value=+on
- for(const m of glassMaterials){
-  if(m.transparent!==on){m.transparent=on;m.depthWrite=!on;m.needsUpdate=true}
+// The showroom always uses the realistic finish, regardless of old saved preferences.
+for(const m of M){
+ if(m.name==='458_glazing'&&!m.transparent){
+  m.transparent=true
+  m.depthWrite=false
+  m.needsUpdate=true
  }
- lastFrame=''
-},()=>run||racing)
+}
 function restoreAngle(){
  if(dockMode)harbourView()
  else if(sceneIndex===2)rooftopView()
@@ -6599,8 +6635,8 @@ async function prepareRace(route){
  })
  if(!preparing){
   preparing=(async()=>{
-   const {createRace}=await import('./race.js?v=83');
-   raceModule=await createRace({s,car:garageCar,harbour:port,waterfront,eastbank,surfaceView,reflectedCoast,shadow:d,phone,quality,target:Mn,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
+   const {createRace}=await import('./race.js?v=94');
+   raceModule=await createRace({s,car:garageCar,shanghaiViews:async()=>{await loadShanghai();return [eastSky.value.image,westSky.value.image]},harbour:port,waterfront,eastbank,surfaceView,reflectedCoast,shadow:d,phone,quality,target:Mn,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
     driving458.value=0;surfaceView.value.set(0,0,0);setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;lastFrame='';quality.enter(false);q();launch.disabled=false;Ot('challenge').focus({preventScroll:true})
    }})
   })().catch(err=>{preparing=null;throw err})
@@ -6616,7 +6652,7 @@ async function enterRace(link){
  if(!link&&(![0,1,2,3,4].includes(activeCar)||!['0','1','2','3','4'].includes(Ot('modes').dataset.driver)))return
  launch.disabled=true;Ot('modes').classList.add('entering');
  try{
-  if(run)finishDrift();stopAudio();
+  if(run)finishDrift();stowLids();separate(0);stopAudio();
   const driver=link?0:Number(Ot('modes').dataset.driver)
   if(!link&&driver!==activeCar){
    launch.textContent='载入车辆 …'
@@ -6645,7 +6681,7 @@ Ot('motor').onclick=()=>{
  const x=[0,2.42,2.5,-2.39,-1.94][activeCar];inspect(_r(x+Math.sign(x)*1.84,2.24,1.52),_r(x,1.31,0))
 };
 Ot('rotor').onclick=()=>inspect(_r(-3.75,1.94,2.48),_r([-1.16,-1.126,-1.18,-1.414,-.96][activeCar],.68,activeCar?1.44:1.08));
-Gu=F=>{if(F)stow458();if(F&&!activeCar&&!Wu)requestKit();Ot('study').hidden=!F;if(closeUp&&F){Ot('overview').onclick()}closeUp=false;if(opened||returnPose)setDoor(0,true);if(cabinMove){n.target.copy(cabinMove.end.target);t.position.copy(cabinMove.end.position);cabinMove=null}if(!run&&!!F!==!!k){cancelFlight();if(!F&&dockMode)harbourView();else if(!F&&sceneIndex===2)rooftopView();else if(!F&&activeCar)defaultAngle(activeCar);else moveCabin(F?{target:_r(0,activeCar?1.49:1.24,0),position:_r(-3.24,activeCar?4.15:3.84,6.1)}:{target:r,position:i})}k=F;hint.textContent=F?'拖动旋转 · 点击部件查看':'点击车门或车灯 · 拖动旋转'},a();function q(){
+Gu=F=>{if(F)stowLids();if(F&&!activeCar&&!Wu)requestKit();Ot('study').hidden=!F;if(closeUp&&F){Ot('overview').onclick()}closeUp=false;if(opened||returnPose)setDoor(0,true);if(cabinMove){n.target.copy(cabinMove.end.target);t.position.copy(cabinMove.end.position);cabinMove=null}if(!run&&!!F!==!!k){cancelFlight();if(!F&&dockMode)harbourView();else if(!F&&sceneIndex===2)rooftopView();else if(!F&&activeCar)defaultAngle(activeCar);else moveCabin(F?{target:_r(0,activeCar?1.49:1.24,0),position:_r(-3.24,activeCar?4.15:3.84,6.1)}:{target:r,position:i})}k=F;hint.textContent=F?'拖动旋转 · 点击部件查看':'点击车盖、车门或车灯 · 拖动旋转'},a();function q(){
  if(racing)return;
  const F=Di.clientWidth,J=Di.clientHeight;
  if(!F||!J)return;
@@ -6661,7 +6697,10 @@ Gu=F=>{if(F)stow458();if(F&&!activeCar&&!Wu)requestKit();Ot('study').hidden=!F;i
  t.updateProjectionMatrix();fullDpr=quality.ratio(F,J);currentDpr=fullDpr;
  s.setDrawingBufferSize(F,J,fullDpr);lastFrame=""
 }
-quality.bind(q);new ResizeObserver(q).observe(Di),q(),a(),Ot("zoom-in").onclick=()=>Z(.86),Ot("zoom-out").onclick=()=>Z(1.17);function Z(F){cancelFlight();Ni();let J=t.position.clone().sub(n.target);J.setLength(Xn.clamp(J.length()*F,n.minDistance,n.maxDistance)),t.position.copy(n.target).add(J),n.update()}Ot("reset").onclick=()=>{stow458();finishDrift();setLights(false);if(dockMode){xr.value=0;yl();harbourView();return}if(sceneIndex===2){xr.value=0;yl();rooftopView();return}if(activeCar){xr.value=0;yl();defaultAngle(activeCar);return}cancelFlight();Ni(),xr.value=0,yl(),cancelFlight(),a()},Ot("enter").onclick=()=>{Ni(),s.domElement.focus()},n.addEventListener("start",Ni),s.domElement.tabIndex=0,s.domElement.setAttribute("aria-label","3D \u8F66\u8F86\u89C6\u7A97\u3002\u65B9\u5411\u952E\u65CB\u8F6C\uFF0C\u52A0\u51CF\u53F7\u7F29\u653E\u3002"),s.domElement.addEventListener("keydown",F=>{if(run)return;if(F.key==="+"||F.key==="=")Z(.86);else if(F.key==="-")Z(1.17);else if(F.key.startsWith("Arrow")){let J=new ni().setFromVector3(t.position.clone().sub(n.target));F.key==="ArrowLeft"&&(J.theta-=.14),F.key==="ArrowRight"&&(J.theta+=.14),F.key==="ArrowUp"&&(J.phi-=.1),F.key==="ArrowDown"&&(J.phi+=.1),J.phi=Xn.clamp(J.phi,.26,Math.PI*.491),t.position.setFromSpherical(J).add(n.target),n.update(),Ni()}else return;F.preventDefault()});let X=new ar,ie=new Ee,H;s.domElement.addEventListener("pointerdown",F=>{H=[F.clientX,F.clientY]}),s.domElement.addEventListener("pointerup",F=>{if(run)return;if(!H||Math.hypot(F.clientX-H[0],F.clientY-H[1])>5)return;let J=Di.getBoundingClientRect();ie.set((F.clientX-J.left)/J.width*2-1,1-(F.clientY-J.top)/J.height*2),X.setFromCamera(ie,t);let he=X.intersectObjects(activeCar?[loaded.get(activeCar)]:[w],true).find(h=>{for(let o=h.object;o;o=o.parent)if(!o.visible)return false;return true});if(he&&V<.01&&k===0){
+quality.bind(q);new ResizeObserver(q).observe(Di),q(),a(),Ot("zoom-in").onclick=()=>Z(.86),Ot("zoom-out").onclick=()=>Z(1.17);function Z(F){cancelFlight();Ni();let J=t.position.clone().sub(n.target);J.setLength(Xn.clamp(J.length()*F,n.minDistance,n.maxDistance)),t.position.copy(n.target).add(J),n.update()}Ot("reset").onclick=()=>{stowLids();finishDrift();setLights(false);if(dockMode){xr.value=0;yl();harbourView();return}if(sceneIndex===2){xr.value=0;yl();rooftopView();return}if(activeCar){xr.value=0;yl();defaultAngle(activeCar);return}cancelFlight();Ni(),xr.value=0,yl(),cancelFlight(),a()},Ot("enter").onclick=()=>{Ni(),s.domElement.focus()},n.addEventListener("start",Ni),s.domElement.tabIndex=0,s.domElement.setAttribute("aria-label","3D \u8F66\u8F86\u89C6\u7A97\u3002\u65B9\u5411\u952E\u65CB\u8F6C\uFF0C\u52A0\u51CF\u53F7\u7F29\u653E\u3002"),s.domElement.addEventListener("keydown",F=>{if(run)return;if(F.key==="+"||F.key==="=")Z(.86);else if(F.key==="-")Z(1.17);else if(F.key.startsWith("Arrow")){let J=new ni().setFromVector3(t.position.clone().sub(n.target));F.key==="ArrowLeft"&&(J.theta-=.14),F.key==="ArrowRight"&&(J.theta+=.14),F.key==="ArrowUp"&&(J.phi-=.1),F.key==="ArrowDown"&&(J.phi+=.1),J.phi=Xn.clamp(J.phi,.26,Math.PI*.491),t.position.setFromSpherical(J).add(n.target),n.update(),Ni()}else return;F.preventDefault()});let X=new ar,ie=new Ee,H;s.domElement.addEventListener("pointerdown",F=>{H=[F.clientX,F.clientY]}),s.domElement.addEventListener("pointerup",F=>{if(run)return;if(!H||Math.hypot(F.clientX-H[0],F.clientY-H[1])>5)return;let J=Di.getBoundingClientRect();ie.set((F.clientX-J.left)/J.width*2-1,1-(F.clientY-J.top)/J.height*2),X.setFromCamera(ie,t);let he=X.intersectObjects(activeCar?[loaded.get(activeCar)]:[w],true).find(h=>{for(let o=h.object;o;o=o.parent)if(!o.visible)return false;return true});if(he&&V<.01&&k===0){
+ for(let node=he.object;node;node=node.parent){
+  if(node.userData.lidIndex!==undefined){lidButtons[node.userData.lidIndex].click();return}
+ }
  if(he.object.name==='rear-light-guide'||X.intersectObjects(activeCar?[loaded.get(activeCar)]:[C[1]],true).some(h=>h.object.name==='rear-light-guide'&&Math.abs(h.distance-he.distance)<.008)){Ni();setLights(!lights);return}
  let [px,py,pz]=lensData[activeCar],hit=he.point;
  if(Math.abs(hit.x-px)<.38&&Math.abs(hit.y-py)<.213&&Math.abs(Math.abs(hit.z)-pz)<.251){Ni();setLights(!lights);return}
@@ -6701,7 +6740,9 @@ s.setAnimationLoop(renderFrame)
 if(!window.neonGarage.skipShowroom()&&!location.search.includes('manual')){
  const controller=new AbortController(),initial=serial+1
  window.neonGarage.cancelDefault=()=>{if(serial===initial)controller.abort()}
- await changeCar(4,controller.signal)
+ const previewScene=new URLSearchParams(location.search).get("scene")
+ if(previewScene==="sh"&&plannedScene===0)await cycleScene(2)
+ if(!controller.signal.aborted)await changeCar(4,controller.signal)
  delete window.neonGarage.cancelDefault
 }
 window.neonGarage.ready(enterRace,prepareRace)

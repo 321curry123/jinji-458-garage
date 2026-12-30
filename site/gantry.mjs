@@ -13,6 +13,7 @@ export function stripeStart(progress) {
 }
 
 const palettes = {
+  bund: {rail:0xff91bb, glow:'#ff91bb', base:'#7c3058'},
   lake: {rail:0x35f7e4, glow:'#46ffec', base:'#075452'},
   port: {rail:0xffab3c, glow:'#ffbd59', base:'#873617'},
   central: {rail:0x62caff, glow:'#8fdcff', base:'#153971'},

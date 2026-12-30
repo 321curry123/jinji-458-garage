@@ -8,7 +8,7 @@ const host={slot:0,seatKey:'H'.repeat(22)}
 const race={phase:'race',round:2},lobby={phase:'lobby',round:0}
 function tab(t) {
   let record,now=1_700_000_000_000
-  const page={type:'reload',pathname:'/jinji-458-garage/'}
+  const page={type:'reload',pathname:'/ctrl-r/'}
   const storage={
     getItem:()=>record,
     setItem:(_,data)=>{record=data},

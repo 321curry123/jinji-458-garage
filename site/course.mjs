@@ -1,6 +1,7 @@
 // Distances are metres. Keep the start on the tangent so the whole runway is
 // available on a standing start. Both the preview and the race use these points.
 import {hkRoute} from './hk-routes.mjs?v=73'
+import {shRoute} from './sh-routes.mjs?v=94'
 export const STRAIGHT = 3200
 export const LAP = 8000
 export const PORT_LAP = 4200
@@ -80,16 +81,16 @@ function centreline(nodes, L, lake, sprint=false) {
 const wrapAngle = a => Math.atan2(Math.sin(a),Math.cos(a))
 const courses = new Map()
 export function course(drift=false,route='lake') {
-  const hk=hkRoute(drift,route),sprint=hk?.sprint
-  const port=!drift&&route==='port',lake=!hk&&!drift&&!port
-  const key=hk?hk.key:drift?'drift':port?'port':'lake'
+  const city=hkRoute(drift,route)??shRoute(drift,route),sprint=city?.sprint
+  const port=!drift&&route==='port',lake=!city&&!drift&&!port
+  const key=city?city.key:drift?'drift':port?'port':'lake'
   if (courses.has(key)) return courses.get(key)
-  const L=hk?hk.L:drift?DRIFT_LAP:port?PORT_LAP:LAP
-  const path=hk?centreline(hk.nodes,L,false,sprint):centreline(lake?lakeReturn:port?portNodes:driftNodes,L,lake)
-  // Extra physics samples on the lake keep heading steps below 0.02 rad
+  const L=city?city.L:drift?DRIFT_LAP:port?PORT_LAP:LAP
+  const path=city?centreline(city.nodes,L,false,sprint):centreline(lake?lakeReturn:port?portNodes:driftNodes,L,lake)
+  // Extra physics samples on the lake and Bund keep heading steps below 0.02 rad
   // without doubling the road mesh, lamp count or scenery batches.
-  const segments=hk?hk.segments:drift?768:port?3360:4800
-  const count=lake?segments*2:segments,p=[]
+  const segments=city?city.segments:drift?768:port?3360:4800
+  const count=lake||key==='bund'?segments*2:segments,p=[]
   let j=1
   for(let i=0;i<count;i++){
     const target=i*L/count
@@ -120,9 +121,10 @@ export function course(drift=false,route='lake') {
   const bends=[]
   if(!drift)for(const [i,v] of p.entries()){
     const turn=Math.sign(v.k)
-    if(Math.abs(v.k)<(hk?.0015:.00045))continue
+    if(Math.abs(v.k)<(city?.0015:.00045))continue
     let bend=bends.at(-1)
-    if(!bend || bend.turn!==turn){
+    // A full straight separates two left turns at Waibaidu Bridge.
+    if(!bend || bend.turn!==turn || (city?.sh && i*L/count-bend.end>180)){
       bend={start:i*L/count,turn,k:0}
       bends.push(bend)
     }
@@ -145,8 +147,8 @@ export function course(drift=false,route='lake') {
   const practice=lake?3900:port?1185:undefined
   const result={p,L,segments,sample,finalBend,practice,bends,check:[.25,.5,.75,1].map(f=>f*L),key,
     title:drift?'滨水赛道':port?'星港码头':'金鸡湖',banner:drift?'WATERFRONT':port?'STAR HARBOR':'JINJI LAKE'}
-  if(hk){
-    const {nodes,...meta}=hk
+  if(city){
+    const {nodes,...meta}=city
     Object.assign(result,meta)
   }
   courses.set(key,result)

@@ -3,6 +3,9 @@ body{--event:#deff35;--wash:#deff3518;--rim:#deff3566;--surface:#1d1c2b;--ink:#1
 body:not(.driving):has(#scene-menu[data-scene="1"]):not(:has(#modes[open])),
 body:not(.driving):has(#modes[open][data-region=hk]),
 body.driving[data-course=hk]{--event:#ff8939;--wash:#ff89391c;--rim:#ff89397d}
+body:not(.driving):has(#scene-menu[data-scene="2"]):not(:has(#modes[open])),
+body:not(.driving):has(#modes[open][data-region=sh]),
+body.driving[data-course=sh]{--event:#ff91bb;--wash:#ff91bb1c;--rim:#ff91bb7d}
 body.compact #race #hud,body.compact #race #overlay,body dialog:not(#modes){
  --yellow:var(--event);--mint:var(--event);--violet:var(--event);--a:var(--event);--ice:#fff;--win:var(--event);--glint:#fff;accent-color:var(--event)
 }

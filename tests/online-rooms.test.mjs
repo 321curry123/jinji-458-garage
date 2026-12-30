@@ -679,17 +679,33 @@ test('allowlist covers shipped game assets, no directories, drafts or repository
   for(const path of ['/README.md','/site/','/..%2froom/server.mjs','/private.js','/secret.json','/online/lobby.mjs.map','/stills/'])assert.equal(publicAsset(path),null)
   const html=readFileSync(new URL('../site/index.html',import.meta.url),'utf8')
   assert.ok(html.includes('<meta name="neon-room" content="">'))
-  assert.equal(html.match(/garage31\.js\?v=83/g)?.length,2)
-  assert.match(html,/friends\.js\?v=83/)
+  assert.equal(html.match(/garage31\.js\?v=95/g)?.length,2)
+  assert.match(html,/friends\.js\?v=94/)
   assert.match(html,/online\/lobby\.css\?v=69/)
   const code=readFileSync(new URL('../site/garage31.js',import.meta.url),'utf8')
-  assert.match(code,/race\.js\?v=83/)
+  assert.match(code,/race\.js\?v=94/)
   const entry=readFileSync(join(root,'friends.js'),'utf8')
-  assert.match(entry,/online\/lobby\.mjs\?v=83/)
+  assert.match(entry,/online\/lobby\.mjs\?v=94/)
+})
+
+test('Shanghai mode cards serve three local images, including a dedicated drift cover',()=>{
+  const css=readFileSync(join(root,'grid.css'),'utf8')
+  const sources=new Set()
+  for(const mode of ['free','time','drift']){
+    const rule=css.split('}').find(block=>block.includes('[data-region=sh]') &&
+      block.includes('[data-mode='+mode+']') && block.includes('--src:'))
+    const image=rule?.match(/--src:\s*url\(([^)]+)\)/)?.[1].split('?')[0]
+    assert.equal(image,'grid-sh-'+mode+'.webp')
+    assert.equal(publicAsset('/'+image),image)
+    const cover=readFileSync(join(root,image))
+    assert.equal(cover.toString('ascii',8,12),'WEBP')
+    sources.add(createHash('sha256').update(cover).digest('hex'))
+  }
+  assert.equal(sources.size,3)
 })
 
 test('Pages imports, the host worker and dynamic districts stay in one versioned project subtree',()=>{
-  const base=new URL('https://owner.github.io/jinji-458-garage/')
+  const base=new URL('https://owner.github.io/ctrl-r/')
   const versions=new Map([['index.html','']])
   for(const [path] of versions) {
     const source=readFileSync(join(root,path),'utf8')
@@ -705,17 +721,23 @@ test('Pages imports, the host worker and dynamic districts stay in one versioned
       versions.set(target,url.search)
     }
   }
-  for(const key of ['garage31.js','race.js','compact.mjs','shores.mjs','online/lobby.mjs','friends.js','lobby.js','tuning.js','cockpit.mjs','grid.css','session82.css','compact.css','lobby.css'])
-    assert.equal(versions.get(key),'?v=83',key)
-  for(const key of ['hk-city.mjs','vehicle-finish.mjs'])
-    assert.equal(versions.get(key),'?v=77',key)
-  for(const key of ['opponents.mjs'])assert.equal(versions.get(key),'?v=79',key)
-  for(const key of ['traffic.mjs','night-lights.mjs','landmarks.mjs','rivals.mjs'])
-    assert.equal(versions.get(key),'?v=78',key)
-  for(const key of ['gantry.mjs','street-reflection.mjs'])assert.equal(versions.get(key),'?v=67',key)
-  for(const key of ['worker','link','match','presentation'])
-    assert.equal(versions.get('online/'+key+'.mjs'),'?v=70',key)
-  for(const key of ['protocol','transport','recovery','driver'])
+  assert.equal(versions.get('grid.css'),'?v=97')
+  for(const key of ['garage31.js','showroom.css'])assert.equal(versions.get(key),'?v=95',key)
+  for(const key of ['friends.js','online/lobby.mjs','lobby.js','session82.css','lobby.css',
+    'start-drive.mjs','course.mjs','course-props.mjs','challenges.mjs','gantry.mjs','guide.mjs','legend.mjs',
+    'race.js','rivals.mjs','landmarks.mjs','sh-routes.mjs','shanghai-sky.mjs','north-bund.mjs'])
+    assert.equal(versions.get(key),'?v=94',key)
+  for(const key of ['compact.css','body-panels.mjs'])assert.equal(versions.get(key),'?v=93',key)
+  assert.equal(versions.get('compact.mjs'),'?v=91')
+  assert.equal(versions.get('interaction.js'),'?v=88')
+  for(const key of ['shores.mjs','tuning.js','cockpit.mjs'])assert.equal(versions.get(key),'?v=83',key)
+  for(const key of ['hk-city.mjs','vehicle-finish.mjs'])assert.equal(versions.get(key),'?v=77',key)
+  assert.equal(versions.get('opponents.mjs'),'?v=79')
+  for(const key of ['traffic.mjs','night-lights.mjs'])assert.equal(versions.get(key),'?v=78',key)
+  assert.equal(versions.get('street-reflection.mjs'),'?v=67')
+  for(const key of ['worker','link','match','presentation','driver'])
+    assert.equal(versions.get('online/'+key+'.mjs'),'?v=94',key)
+  for(const key of ['protocol','transport','recovery'])
     assert.equal(versions.get('online/'+key+'.mjs'),'?v=69',key)
 })
 

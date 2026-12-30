@@ -6,6 +6,21 @@ const gate=(d,x,target=0)=>({d,x,kind:target?'speed':'charge',target,half:2.3})
 const slide=(d,x)=>({d,x,kind:'slide',half:2.7})
 const block=(d,x,half=2.7)=>({d,x,kind:'block',half})
 const plans={
+  bund:[
+    gate(145,2.6),block(305,-4.45,2.2),gate(495,2.9,175),
+    gate(735,-3.1),gate(946,2.8,205),gate(1110,-2.2),
+    // Keep the steel bridge and its braking zone clear.
+    gate(1290,2.8),gate(1900,-2.5),block(2050,4.4,2.1),
+    gate(2180,2.8),gate(2340,-2.1,155),gate(2520,2.6),
+    block(2650,-4.5,2.2),gate(2820,2.9),slide(3050,-1.1),
+    gate(3230,2.4),block(3370,-4.5,2.1),gate(3510,2.6),
+    slide(3770,-1.2),gate(3920,2.1),block(4050,4.3,2.1),
+    gate(4190,-2.2),slide(4315,1.1),gate(4520,-2.2),gate(4680,2.3)
+  ],
+  bundDrift:[
+    gate(75,1.9),slide(268,-1.2),slide(399,1.2),slide(526,-1.2),
+    slide(669,.8),slide(830,-.85),slide(935,.6),gate(1110,-1.9)
+  ],
   central:[
     gate(91,2.3),gate(320,-2.6),block(398,4.2,2.05),gate(532,-3,145),
     block(670,-4.3,1.95),gate(762,3),gate(988,2),slide(1115,-1.2),

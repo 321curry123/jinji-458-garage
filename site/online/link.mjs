@@ -1,5 +1,5 @@
 import {buttons, HZ, IDS, NAMES, isSlot, validInput, validCue} from './protocol.mjs?v=69'
-import {createPresentation} from './presentation.mjs?v=70'
+import {createPresentation} from './presentation.mjs?v=94'
 import {liveries} from '../opponents.mjs?v=79'
 import {formatTime} from '../session.mjs?v=67'
 
@@ -35,7 +35,7 @@ export function createLink(wire,initial,leave,failed,saved=null) {
     if(!away && !hold && cues.length<12)cues.push(event)
   }
   if(host) {
-    worker=new Worker(new URL('./worker.mjs?v=70',import.meta.url),{type:'module',name:'neon-referee'})
+    worker=new Worker(new URL('./worker.mjs?v=94',import.meta.url),{type:'module',name:'neon-referee'})
     worker.onerror=()=>{if(!stopped)failed()}
     worker.onmessage=({data:m})=>{
       if(stopped)return

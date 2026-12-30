@@ -1,4 +1,4 @@
-import {course,courseMap} from '../course.mjs?v=73'
+import {course,courseMap} from '../course.mjs?v=94'
 import {liveries} from '../opponents.mjs?v=79'
 import {LEVELS,IDS,NAMES,CALLSIGNS,isCode,isToken,clamp,DEFAULT_RULES,digits,groupCode,cleanRules} from './protocol.mjs?v=69'
 import {roomURL,connectRoom} from './transport.mjs?v=69'
@@ -55,7 +55,7 @@ export function installRoom({launch,prepare,returnToGarage}) {
     }
     if(loading?.revision===revision)return
     const task=loading={revision}
-    Promise.all([prepare(rules),import('./link.mjs?v=70')]).then(([,mod])=>{
+    Promise.all([prepare(rules),import('./link.mjs?v=94')]).then(([,mod])=>{
       if(loading!==task)return
       createLink=mod.createLink
       prepared=revision
@@ -440,7 +440,7 @@ export function installRoom({launch,prepare,returnToGarage}) {
   $('shareInvite').hidden=typeof navigator.share!=='function'
   $('shareInvite').onclick=async()=>{
     if(!inviteURL)return
-    try {await navigator.share({title:'OCTANE.exe · 面对面联机',text:'一起跑一场，点链接入座',url:inviteURL})}
+    try {await navigator.share({title:'CTRL//R · 失控键 · 面对面联机',text:'一起跑一场，点链接入座',url:inviteURL})}
     catch(e){if(e.name!=='AbortError')await copy()}
   }
   $('roomStart').onclick=()=>{
@@ -517,7 +517,7 @@ export function installRoom({launch,prepare,returnToGarage}) {
       if(restoring)return
       const task=restoring={round:m.round}
       prompt('正在回到比赛','正在恢复你的赛车和赛道…')
-      Promise.all([prepare(m.rules),import('./link.mjs?v=70')]).then(([,mod])=>{
+      Promise.all([prepare(m.rules),import('./link.mjs?v=94')]).then(([,mod])=>{
         if(task!==restoring || state.round!==task.round)return
         createLink=mod.createLink
         prepared=m.revision

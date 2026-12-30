@@ -299,6 +299,9 @@ body .layout #challenge.cosmic:not(:disabled,[aria-disabled=true]) {
  body .layout #challenge.cosmic.ignition[data-launch="hk"]:not(:disabled,[aria-disabled=true]){
   --launch-glow:255,135,60;
  }
+ body .layout #challenge.cosmic.ignition[data-launch="sh"]:not(:disabled,[aria-disabled=true]){
+  --launch-glow:255,145,187;
+ }
 }
 
 #driverPick button{white-space:nowrap}

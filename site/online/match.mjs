@@ -1,12 +1,12 @@
-import {course} from '../course.mjs?v=73'
-import {RIVALS} from '../rivals.mjs?v=78'
+import {course} from '../course.mjs?v=94'
+import {RIVALS} from '../rivals.mjs?v=94'
 import {Drivetrain} from '../drivetrain.mjs?v=67'
 import {RaceClock} from '../session.mjs?v=67'
-import {ChallengeRun} from '../challenges.mjs?v=73'
+import {ChallengeRun} from '../challenges.mjs?v=94'
 import {BodyFeedback} from '../feedback.mjs?v=67'
 import {createContacts} from '../traffic.mjs?v=78'
 import {STEP, HZ, INPUT_TTL, controls, pack, validInput, validRules, validFrame, compare, isSlot, int} from './protocol.mjs?v=69'
-import {pilots,propose} from './driver.mjs?v=69'
+import {pilots,propose} from './driver.mjs?v=94'
 
 const grid=[{id:'player',x:0,back:0},...RIVALS]
 const AI_GRACE_TICKS=2.5*HZ

@@ -349,8 +349,15 @@ body.compact .layout :is(#showActions,#viewTools) button:is(:active,[aria-presse
 }
 body.compact .layout #viewTools > button {flex:none;width:var(--act);font:500 22px/1 system-ui}
 #viewTools #lids458 > div {display:flex;gap:var(--gap)}
-#viewTools #lids458 svg,.tour #viewTools #lids458,#viewTools #lids458[hidden]{display:none}
-body.compact .layout #viewTools #lids458 button {font-size:13px;padding-inline:11px}
+#viewTools #lids458 svg,#viewTools #lids458[hidden]{display:none}
+body.compact .layout #viewTools #lids458 button {font-size:13px;font-weight:600;padding-inline:12px;min-width:var(--act)}
+body.compact .layout #viewTools #lids458 button[aria-pressed=true] {color:#170f25;background:#eee2ff;border-color:transparent}
+body.compact .layout #viewTools #lids458 button:disabled {opacity:.42}
+@media (orientation:portrait),(max-width:960px) {
+ body.compact .layout #viewTools #lids458 button {padding:0;width:var(--act);flex:none;font-size:12px}
+ body.compact #viewTools #lids458 > div {gap:inherit}
+ body.compact #viewTools #lids458 {gap:inherit}
+}
 body.compact .layout:has(#stage.drifting) :is(#viewTools,#parts,#carSwitch,#carList,#carTools){visibility:hidden}
 body.compact .layout:has(#stage.drifting) #showActions {width:clamp(110px,14vw,145px)}
 body.compact .layout:has(#chooseCar[aria-expanded=true]) #viewTools {visibility:hidden}
@@ -370,7 +377,7 @@ body.compact .layout #stage #scene-menu .loc-type {display:flex;align-items:cent
  body.compact .layout #stage .stage-tools #onlinePlay{width:var(--tile);padding:0}
  body.compact .layout #viewTools #lids458 button{padding:0 6px;font-size:12px}
  body.compact #viewTools {flex-wrap:wrap;max-width:150px}
- body.compact:not(.tour) #viewTools #lids458 {order:-1;flex-basis:100%}
+ body.compact #viewTools #lids458 {order:-1;flex-basis:100%}
 }
 @media(orientation:landscape) and (max-height:440px){
  body.compact {--deck:calc(var(--floor) + var(--footer) + 7px);--act:42px}
@@ -505,8 +512,8 @@ body.widePad.compact{
 body.compact .layout:before {background:linear-gradient(#0110233d,transparent 26%,transparent 64%,#0609174a 76%,#050a16ec)}
 body.compact .layout .brand {font:800 clamp(14px,1.6vw,26px)/1 system-ui;letter-spacing:.07em;gap:.55em;align-items:center;color:#fff}
 body.compact .layout .brand:after {display:none}
-body .layout .brand svg.octane{display:block;flex:none;width:clamp(136px,16.5vw,302px);height:auto;max-width:30vw}
-@media(orientation:portrait){body .layout .brand svg.octane{width:clamp(110px,24vw,215px);max-width:36vw}}
+body .layout .brand .ctrl-mark{display:block;flex:none;filter:drop-shadow(0 1px 3px #0c002f80);width:clamp(136px,16.5vw,302px);height:auto;max-width:30vw}
+@media(orientation:portrait){body .layout .brand .ctrl-mark{width:clamp(110px,24vw,215px);max-width:36vw}}
 body.compact .layout #stage .scenery .loc-shell,
 body.compact .layout #stage .stage-tools button,body.compact #carTools,
 body.compact .layout > .guideActions button,body.compact #carSwitch,

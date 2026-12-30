@@ -1,0 +1,76 @@
+/* Showroom controls. The race selector retains its city-specific accent. */
+body.compact .layout {
+  --popup:linear-gradient(134deg,#221931fa,#0c0c1bfa);
+  --popup-edge:1px solid #ffffff38;
+  --selected:#eee2ff;
+  --ink:#170f25;
+  --tool-glass:linear-gradient(155deg,#34405980,#0b1425aa 55%,#111424bf);
+  --label-size:clamp(13px,2.1vmin,17px);
+}
+body.compact .layout #stage #scene-menu #loc-name {font-size:var(--label-size)}
+body.compact .layout > #view-next {
+  font:400 calc(var(--label-size) - 2px)/1.3 system-ui;
+  letter-spacing:.02em;color:rgb(255 255 255 / 60%);
+  text-shadow:none;text-overflow:ellipsis;overflow:hidden;
+}
+body.compact .layout #stage .stage-tools :is(#onlinePlay,#qualityGarage,[data-screen]) {
+  background:var(--tool-glass);color:white;border-color:#ffffff45;
+  box-shadow:inset 0 1px 1px #fff1;
+}
+body.compact .layout #stage .stage-tools :is(#onlinePlay,#qualityGarage,[data-screen]) svg,
+body.compact .layout #showActions :is(#drift,#parts) svg,
+body.compact .layout #viewTools :is(#zoom-out,#zoom-in) svg {
+  stroke:currentColor;color:white;fill:none;
+}
+body.compact .layout #viewTools :is(#zoom-out,#zoom-in) {padding:0;display:grid;place-items:center}
+body.compact .layout #viewTools :is(#zoom-out,#zoom-in) svg {
+  width:20px;height:20px;stroke-width:2.3;padding:0;transform:none;display:block;
+}
+body.compact .layout #carList button[data-car]::after,
+body.compact .layout .panel::before,body.compact .layout .panel::after,
+body.compact .layout .panel :is(h2,button)::before,
+body.compact .layout .panel :is(h2,button)::after {content:none}
+body.compact .layout #challenge.cosmic {justify-content:center;text-align:center}
+body.compact .layout .panel,body.compact:not(.directCars) .layout #carList {
+  background:var(--popup);border:var(--popup-edge);border-radius:16px;
+  box-shadow:0 12px 32px #03051555;clip-path:none;
+}
+@media not (prefers-reduced-transparency: reduce) {
+  body.compact .layout .panel {
+    --popup:linear-gradient(134deg,#221931c7,#0c0c1bd9);
+    -webkit-backdrop-filter:blur(13px);
+  }
+}
+body.compact .layout :is(#quick #moreTitle button,#carList .carClose button,.panel #shut) {
+  display:grid;place-items:center;width:44px;min-width:44px;height:44px;min-height:44px;
+  padding:0;background:none;border:none;box-shadow:none;color:var(--selected);border-radius:50%;
+}
+body.compact .layout :is(#quick #moreTitle button,#carList .carClose button,.panel #shut) svg {
+  width:21px;height:21px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-width:2;padding:0;
+}
+body.compact .layout .panel #shut {top:6px;right:8px}
+body.compact .layout .panel h2 {font:750 16px/1.3 system-ui;min-height:24px;color:white}
+body.compact .layout .panel :is(.step,#reset) {
+  border-radius:10px;border:1px solid #b9bcff40;background:#9896ff12;
+  color:#f2eeff;font:600 14px/1.3 system-ui;text-shadow:none;clip-path:none;
+  box-shadow:none;transform:none;text-align:center;padding-inline:4px;
+}
+body.compact .layout .panel :is(.step[aria-pressed=true],#reset) {
+  color:var(--ink);background:var(--selected);border-color:transparent;
+}
+body.compact .layout .panel :is(#part-title,#percent) {color:var(--ice);font:700 16px/1.3 system-ui}
+body.compact .layout .panel :is(#part-detail,#car-info) {color:#e7e2f5bd;font:400 13px/1.5 system-ui}
+body.compact .layout .panel .slider-label {font:600 14px/1.4 system-ui}
+body.compact .layout :is(.panel,#carList,#moreTitle) button:focus-visible {
+  outline:2px solid var(--ice);outline-offset:2px;
+}
+@media(hover:hover){
+  body.compact .layout :is(#quick #moreTitle button,#carList .carClose button,.panel #shut,.panel .step:not([aria-pressed=true])):hover {background:#d1acff29}
+}
+@media(orientation:portrait) {
+  #modes.grid79 #gridShell:is(#gridShell) .cards {margin-inline:clamp(8px,2.5vw,32px)}
+}
+/* On phones the paint swatches overlap the two side control groups. */
+@media (orientation:portrait) and (max-width:599px) {
+  body.compact .layout:has(#moreTools[aria-expanded=true]) :is(#showActions,#viewTools) {visibility:hidden}
+}

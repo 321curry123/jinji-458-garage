@@ -14,7 +14,7 @@ port = 8464
 
 def launch(port):
     url = f'http://{host}:{port}/'
-    print('NEON DRIVE  ·  完整展厅', url, flush=True)
+    print('CTRL//R · 失控键  ·  完整展厅', url, flush=True)
     if subprocess.call(['open', '-a', 'Google Chrome', url]) != 0:
         webbrowser.open(url)
 

@@ -1,4 +1,4 @@
-import {bypass} from './challenges.mjs?v=73'
+import {bypass} from './challenges.mjs?v=94'
 
 // A visual aid only. This module has no access to gas, brake or steering.
 // At each station, walk backward from the next corner to solve the maximum

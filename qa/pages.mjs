@@ -9,7 +9,7 @@ import {prepareRx7} from '../room/model.mjs'
 // No WebSocket handler, service injection or same-origin room fallback.
 export async function startPages(tls) {
   prepareRx7()
-  const mount='/jinji-458-garage'
+  const mount='/ctrl-r'
   const html=readFileSync(new URL('../site/index.html',import.meta.url),'utf8')
   let document=html
   const server=tls?https(tls):http()

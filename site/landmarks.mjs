@@ -53,7 +53,11 @@ export const finishStructures=`
    // The wet-road camera looks from below. Suppress the underside of
    // the banks and fade bright stays before its shorter far plane.
    if(cameraPosition.y<0.)col*=smoothstep(0.,.21,h)*(1.-smoothstep(70.,114.,depth));
+   #ifdef NORTH_BUND
+   gl_FragColor=vec4(mix(col,vec3(.37,.29,.44),.74*smoothstep(70.,345.,depth)),1.);
+   #else
    gl_FragColor=vec4(mix(col,vec3(.12,.21,.31),smoothstep(48.,240.,depth)),1.);
+   #endif
  }`
 
 // Station ranges are shared by the road highlights, the scenery and the
@@ -66,6 +70,11 @@ export function districts(key){
   const festival=hk?[]:lake?[[1500,1820],[4670,4930],[6770,7110]]:port?[[2200,2450],[3020,3360]]:[[12,185],[748,985]]
   const dock=port?[[0,390],[790,1200],[2500,2850],[3480,3810]]:[]
   const within=(d,range,pad=0)=>range&&d>=range[0]-pad&&d<=range[1]+pad
+  if(key==='bund'||key==='bundDrift'){
+    const drift=key==='bundDrift'
+    return {tunnel:[-200,-150],bridge:drift?null:[1450,1640],festival:[],dock:[],within,
+      open:d=>drift||d<2980||d>4620,shade:()=>0}
+  }
   const open=d=>hk?(key==='central'?(d<315||d>800):key==='pier'||within(d,tunnel,16)||d>5830||d<260):within(d,tunnel,8)||within(d,bridge,6)||dock.some(r=>within(d,r,6))
   const shade=d=>Math.min(1,Math.max(0,(d-tunnel[0]+10)/16),Math.max(0,(tunnel[1]-d+10)/16))
   return {tunnel,bridge,festival,dock,open,shade,within}

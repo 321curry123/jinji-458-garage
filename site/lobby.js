@@ -15,7 +15,7 @@ const start=$('challenge'),tip=document.createElement('div')
 const garage=document.querySelector('main.layout')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)')
 const pulses=new WeakMap()
-const toggles='#parts,#info,#challenge,#cabin,#engine,#drift,[data-car],#real458,#classic458,#front458,#rear458'
+const toggles='#parts,#info,#challenge,#cabin,#engine,#drift,[data-car],#front458,#rear458'
 let lastToggle,lastClick=0
 garage.addEventListener('keydown',e=>{
  if(e.repeat&&(e.key==='Enter'||e.key===' ')&&e.target.closest(toggles))e.preventDefault()
@@ -55,7 +55,7 @@ start.onfocus=explain;start.onblur=hide
 window.addEventListener('resize',hide)
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()})
 let starLaunch, cancelLaunch
-import('./start-drive.mjs?v=83').then(({createStart})=>{starLaunch=createStart(start)})
+import('./start-drive.mjs?v=94').then(({createStart})=>{starLaunch=createStart(start)})
  .catch(()=>{/* Keep the regular drive button on devices without a 2D canvas. */})
 function abortLaunch(){
  if(!cancelLaunch)return
@@ -112,7 +112,7 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
  }
  function isMuted(){return document.body.dataset.mute==='1'}
  const outline=document.querySelector('#outline')
- const routes=import('./course.mjs?v=73')
+ const routes=import('./course.mjs?v=94')
  const preferences=import('./session.mjs?v=67')
  const routeButtons=menu.querySelectorAll('button[data-route]')
  const levels=[...menu.querySelectorAll('[data-pace]')]
@@ -120,15 +120,32 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
  const down=menu.querySelector('#lapDown'),up=menu.querySelector('#lapUp')
  const saved=key=>{try{return localStorage.getItem('jinji.race.'+key)}catch{return null}}
  const save=(key,value)=>{try{localStorage.setItem('jinji.race.'+key,value)}catch{}}
- function setRegion(hk=document.querySelector('#scene-menu')?.dataset.scene==='1'){
-  menu.querySelector('#district span').textContent=hk?'维多利亚港':'金鸡湖'
-  menu.dataset.region=hk?'hk':'sz'
-  const choices=hk?[['central','中环夜赛','1.86'],['crossing','维港穿越','7.2']]:[['lake','金鸡湖','8.0'],['port','星港码头','4.2']]
-  const pref=saved(hk?'hkRoute':'route')
-  menu.dataset.route=pref===choices[1][0]?pref:choices[0][0]
+ // The order follows the three showroom scenes. Keep the existing route preferences.
+ const regions=[
+  {id:'sz',name:'金鸡湖',pref:'route',choices:[['lake','金鸡湖','8.0'],['port','星港码头','4.2']]},
+  {id:'hk',name:'维多利亚港',pref:'hkRoute',choices:[['central','中环夜赛','1.86'],['crossing','维港穿越','7.2']]},
+  {id:'sh',name:'上海北外滩',pref:'shRoute',choices:[['bund','浦江暮色','4.8']]}
+ ]
+ const district=menu.querySelector('#district')
+ let region
+ function setRegion(next=regions[document.querySelector('#scene-menu')?.dataset.scene]){
+  region=next||regions[0]
+  const {id,name,choices,pref}=region
+  district.querySelector('span').textContent=name
+  district.setAttribute('aria-label','切换赛区，当前为'+name)
+  menu.dataset.region=id
+  const previous=saved(pref)
+  menu.dataset.route=choices.some(([key])=>key===previous)?previous:choices[0][0]
   routeButtons.forEach((btn,i)=>{
-   const [id,title,km]=choices[i]
-   btn.dataset.route=id
+   btn.hidden=btn.disabled=!choices[i]
+   if(btn.hidden){
+    delete btn.dataset.route
+    btn.textContent=''
+    btn.setAttribute('aria-pressed','false')
+    return
+   }
+   const [key,title,km]=choices[i]
+   btn.dataset.route=key
    btn.innerHTML=title+' <small>'+km+' km</small>'
   })
  }
@@ -150,15 +167,17 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
   }
  })
  routeButtons.forEach(btn=>btn.onclick=()=>{
-  if(menu.classList.contains('entering'))return
+  if(btn.disabled||menu.classList.contains('entering'))return
   menu.dataset.route=btn.dataset.route
-  save(menu.dataset.region==='hk'?'hkRoute':'route',menu.dataset.route)
+  save(region.pref,menu.dataset.route)
   preview(menu.dataset.choice);chime([554,831])
  })
  function routeHint(){
   const drift=menu.dataset.choice==='drift',port=menu.dataset.route==='port'
   const hk=menu.dataset.region==='hk'
-  const tip=hk?(drift?'中环码头 · 连续换向穿紫门':menu.dataset.route==='crossing'?'中环 → 西隧 → 尖沙咀':'龙和道直路 · 码头发夹弯前减速'):drift?'连续换向 · 侧滑穿紫门补氮':port?'发卡弯接隧道 S 弯 · 提前减速':'3.2 km 直道 · 回程连弯逐渐收紧'
+  const tip=menu.dataset.region==='sh'?(drift?'北外滩 · 沿江连续漂移穿紫门':'浦江暮色 · 沿江直道加速，入弯前减速')
+   :hk?(drift?'中环码头 · 连续换向穿紫门':menu.dataset.route==='crossing'?'中环 → 西隧 → 尖沙咀':'龙和道直路 · 码头发夹弯前减速')
+   :drift?'连续换向 · 侧滑穿紫门补氮':port?'发卡弯接隧道 S 弯 · 提前减速':'3.2 km 直道 · 回程连弯逐渐收紧'
   const noBoost=drift?'氮气已关闭 · 连续漂移得分':'氮气已关闭 · 避开橙色路障'
   document.querySelector('#routeTip').textContent=menu.dataset.nitro==='off'?noBoost:tip
  }
@@ -217,10 +236,20 @@ new MutationObserver(()=>{if(!$('study').hidden)inspect(true)}).observe($('study
   picks.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.driver===id)))
  }
  menu.addEventListener('cancel',e=>{if(menu.classList.contains('entering'))e.preventDefault()})
- menu.querySelector('#district').onclick=()=>{
+ function stepRegion(delta){
   if(menu.classList.contains('entering'))return
-  setRegion(menu.dataset.region!=='hk')
+  setRegion(regions[(regions.indexOf(region)+delta+regions.length)%regions.length])
   preview(menu.dataset.choice)
+ }
+ district.onclick=e=>{
+  const box=district.getBoundingClientRect()
+  stepRegion(e.detail&&e.clientX<box.left+box.width*.25?-1:1)
+ }
+ district.onkeydown=e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+   e.preventDefault()
+   stepRegion(e.key==='ArrowLeft'?-1:1)
+  }
  }
  menu.querySelectorAll('[data-step]').forEach(el=>el.onclick=()=>{
   if(!menu.classList.contains('entering'))picks[(Number(menu.dataset.driver)+Number(el.dataset.step)+picks.length)%picks.length].click()

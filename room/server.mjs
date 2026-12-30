@@ -186,7 +186,7 @@ if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url) {
   try {
     const config=options(process.argv.slice(2))
     const service=await startServer(config)
-    console.log('OCTANE.exe  /  面对面联机  '+service.url+(config.hosted?'/healthz':'/'))
+    console.log('CTRL//R · 失控键  /  面对面联机  '+service.url+(config.hosted?'/healthz':'/'))
     if(!config.hosted)console.log(config.host==='127.0.0.1'?'仅本机测试。手机扫码请显式指定 --lan 及本机局域网 IPv4。':'同一可信局域网内打开上方地址。')
     console.log('Ctrl+C 关闭房间服务')
     process.once('SIGINT',service.close)

@@ -558,6 +558,13 @@ export class RaceAudio {
       cue.burst(1300, 4100, .088, .25, 0, .15, .045)
     }
   }
+  slipstream(side,amount) {
+    if(!this.mix || this.ctx.state!=='running')return
+    const pan=this.mix.pan(.76*side)
+    const wind=new Mix(this.ctx,pan,this.noise)
+    wind.burst(2800,210,.34*amount,.41,.92,0,.067)
+    wind.burst(610,82,.19*amount,.33,.64,.015,.046)
+  }
   nitro(kind) {
     const mix = this.mix
     if (!mix || this.ctx.state !== 'running') return

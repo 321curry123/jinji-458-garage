@@ -18,7 +18,7 @@ export function locateLights(lights, player, braking, boost, field, route, dista
     const gap=car.d-distance
     if(car.finished || Math.abs(gap-Math.round(gap/route.L)*route.L)>105)continue
     const p=route.sample(car.d,0,car.x)
-    put(n++,p,p.h+heading(car),car.braking,+car.boosting)
+    put(n++,p,p.h+(car.dir ? car.turn+(car.dir<0?Math.PI:0) : heading(car)),car.braking,+car.boosting)
     if(n===4)break
   }
   lights.beamCount.value=n

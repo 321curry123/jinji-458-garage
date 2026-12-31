@@ -74,3 +74,378 @@ body.compact .layout :is(.panel,#carList,#moreTitle) button:focus-visible {
 @media (orientation:portrait) and (max-width:599px) {
   body.compact .layout:has(#moreTools[aria-expanded=true]) :is(#showActions,#viewTools) {visibility:hidden}
 }
+
+/* In the horizontal selector the shared rail is the only backdrop layer.
+   Keep the menu version on narrow phones independent. */
+body.compact.directCars .layout #carList button[data-car] {
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+body.compact.directCars .layout #carList button[data-car]:not([aria-pressed=true]) {
+  background:transparent;
+  box-shadow:none;
+}
+
+/* Light violet glass, shared by the showroom dock and city controls. */
+@media not (prefers-reduced-transparency: reduce) {
+ body.compact .layout, #modes.grid79 {
+   --lens-rim:linear-gradient(139deg,#fff 0%,#d9efffdf 9%,#b9ceff2b 26%,#fafdff77 39%,#c3ddff47 53%,#aec6f722 73%,#b39cffcf 93%,#ffffffed 100%);
+   --lens-tint:
+     radial-gradient(ellipse 64% 120% at 14% -48%,#cce8ff38,transparent 78%),
+     radial-gradient(ellipse 60% 85% at 90% 128%,#c1abff4d,transparent 75%),
+     linear-gradient(120deg,#89baff15 12%,#f7fdff16 19%,transparent 31%,transparent 62%,#fff1 71%,transparent 79%),
+     linear-gradient(176deg,#55678944,#2d385448 58%,#54617d44);
+   --lens-shadow: inset 0 1px 1px #fcffff32,inset 0 4px 8px -3px #d4e2ff47,
+      inset 0 -1px 1.5px #c2d5ff30,inset 0 -4px 9px -3px #9795ff3c,
+      inset 0 -6px 8px -1px #09112585,0 5px 13px -2px #01041082;
+ }
+ body.compact .layout > .guideActions button {position:relative}
+ body.compact .layout #carSwitch, body.compact .layout > .guideActions button {
+   border-color:#d3e4ff24;
+   background:var(--lens-tint);box-shadow:var(--lens-shadow);
+   backdrop-filter:blur(8px) saturate(1.35) brightness(1.43);
+   -webkit-backdrop-filter:blur(8px) saturate(1.35) brightness(1.43);
+ }
+ body.compact .layout #carSwitch::after, body.compact .layout > .guideActions button::after {
+   display:block;content:"";position:absolute;inset:-1px;pointer-events:none;
+   border-radius:inherit;padding:1px;background:var(--lens-rim);clip-path:none;
+   -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+   mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+   -webkit-mask-composite:xor;mask-composite:exclude;
+ }
+ body.compact .layout > .guideActions button {
+   --lens-rim:linear-gradient(138deg,#fff 7%,#e0f4ffcf 15%,#f0f7ff38 38%,#dbe9ff28 60%,#c3abffbd 81%,#fff 94%);
+   background:radial-gradient(circle closest-side at 50% 50%,transparent 83%,#d0f7ff26 89%,#b2a5ff05 98%),radial-gradient(ellipse 80% 70% at 33% -11%,#e7fcff47,transparent 89%),
+     radial-gradient(ellipse 68% 58% at 83% 110%,#b1a1ff70,transparent 98%),
+     linear-gradient(168deg,#7387b34a,#a6c5ff17 65%,#a4a6fb30);
+   box-shadow:var(--lens-shadow), inset 2px 0 3px #e4f6ff23,inset -2px -1px 3px #9d88ff23;
+ }
+ body.compact .layout > .guideActions button svg {filter:drop-shadow(0 1px 2px #030e2980)}
+ body.compact.directCars .layout #carList button[data-car][aria-pressed=true] {
+   color:#160f29;background:none;text-shadow:0 .5px 0 #ffeefe70;isolation:isolate;
+ }
+ body.compact.directCars .layout #carList button[data-car][aria-pressed=true]::after {
+   display:block;z-index:-1;content:"";position:absolute;inset:3px 1.5px;
+   width:auto;height:auto;border-radius:inherit;border:1px solid #f4efff9e;
+   background:
+    radial-gradient(ellipse 39% 11% at 33% 4%,#fffffffa,#fff0),
+    radial-gradient(ellipse 47% 17% at 68% 101%,#fff,#fff0),
+    radial-gradient(ellipse 48% 80% at 18% 120%,#77e0ffb5,transparent 90%),
+    linear-gradient(126deg,#cee0ffc2,#e3ddffc9 21%,#faf1ffdf 39%,#eedaffc2 63%,#aba0f4cf 99%);
+   box-shadow:inset 0 1px 2px #fffe,inset 0 -1px 1px #ffffff89,inset -1px -4px 4px #af89ff9c,
+     0 2px 5px #0005,0 0 12px #a68bff4d;
+   pointer-events:none;
+ }
+ body.compact .layout #challenge.cosmic:not(:disabled,[aria-disabled=true]) {
+   border-color:#decfffb8;background:linear-gradient(130deg,#886ee986,#6039a2aa);
+   box-shadow:0 2px 12px #663ced48,0 0 23px #9559ff33;
+ }
+ body.compact .layout #challenge.cosmic:not(:disabled,[aria-disabled=true]) canvas {
+   opacity:.88;filter:saturate(1) contrast(1.11);
+ }
+ body.compact .layout #challenge.cosmic:not(:disabled,[aria-disabled=true])::after {
+   content:""!important;inset:0;width:auto;height:auto;border-radius:inherit;
+   pointer-events:none;display:block;position:absolute;clip-path:none;transform:none;
+   background:
+      radial-gradient(ellipse 36% 9% at 24% 2%,#ffffffd4,#fff0),
+      radial-gradient(ellipse 34% 11% at 78% 98%,#faecffcd,#fff0),
+      radial-gradient(ellipse 44% 57% at 12% 0%,#e9faff47,transparent 90%),
+      radial-gradient(ellipse 44% 48% at 94% 98%,#938bff78,transparent 99%),
+      linear-gradient(150deg,#94bcff23,transparent 53%,#f8caff19);
+   box-shadow:inset 0 1px 1.5px #fff7,inset 0 -1px 2px #e2ccff95,
+     inset 0 0 5px #ccb2ff79,inset 0 4px 8px #847aff45,inset 0 -5px 9px #b197ff39;
+ }
+ body.compact .layout #challenge.cosmic:not(:disabled,[aria-disabled=true]) span {
+   position:relative;z-index:1;text-shadow:0 2px 5px #230644a8;
+ }
+
+ body.compact .layout #carSwitch::before,
+ body.compact .layout > .guideActions button::before,
+ body.compact .layout #challenge.cosmic:not(:disabled,[aria-disabled=true])::before {
+   display:block;content:""!important;position:absolute;inset:2px;border-radius:inherit;pointer-events:none;
+   opacity:.95;transform:none;width:auto;height:auto;clip-path:none;
+   background:
+    radial-gradient(circle calc(var(--tile)*.43) at calc(var(--tile)*.43) 50%,transparent calc(100% - 1.5px),#fff 99%,transparent 100%),
+    radial-gradient(circle calc(var(--tile)*.43) at calc(100% - var(--tile)*.43) 50%,transparent calc(100% - 1.5px),#d1ceff 99%,transparent 100%);
+   mask:radial-gradient(circle 13px at 6px 7px, #000c,transparent),radial-gradient(circle 13px at calc(100% - 6px) calc(100% - 7px),#000a,transparent);
+   z-index:1;
+ }
+}
+
+/* City accent is selected by the existing region rules. Keep each button's
+   hit area and reserve backdrop sampling for controls above actual photos. */
+@media not (prefers-reduced-transparency: reduce) {
+ #modes.grid79 #gridShell {
+    --ice-glint:radial-gradient(ellipse 54% 18% at 28% 0%,#fff9,transparent 78%),
+      radial-gradient(ellipse 42% 14% at 76% 100%,#f5eaff85,transparent 90%);
+    --ice-fill:linear-gradient(160deg,#dcebff12,transparent 48%,#b69cff16),var(--lens-tint);
+    --ice-glow:inset 0 1px 1.5px #ffffffe6,inset 0 -1px 2px #fff9,
+      inset 0 -4px 6px -2px #28234d63,0 2px 6px #05041950;
+ }
+ #modes.grid79 #gridShell:is(#gridShell) :is(.modeTop button,.guideActions button,#lapPick button,#tuneCar,#driverPick) {
+    background:var(--ice-fill);
+    border-color:#d3e4ff28;box-shadow:var(--lens-shadow);
+ }
+ #modes.grid79 #gridShell:is(#gridShell) :is(.guideActions button,#modeOnline,#cancelModes,#tuneCar,#driverPick,#lapPick button,#goRace,[data-driver]) {
+    position:relative;
+ }
+ /* The district selector keeps its own absolute / flow positioning.
+    Mask the edge using the element's own border so it works in both. */
+ #modes.grid79 #gridShell:is(#gridShell) #district {
+    background:var(--ice-glint),var(--ice-fill);
+    box-shadow:var(--lens-shadow),inset 1px 1px 1px #e2f7ff69,inset -1px -1px 1px #d2bfff57;
+ }
+ #modes.grid79 #gridShell:is(#gridShell) :is(.guideActions button,#modeOnline,#cancelModes,#tuneCar,#driverPick,#lapPick button,#goRace)::before {
+    content:"";display:block;position:absolute;inset:-1px;pointer-events:none;
+    border-radius:inherit;padding:1px;background:var(--lens-rim);
+    -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+    mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+    -webkit-mask-composite:xor;mask-composite:exclude;
+ }
+ #modes.grid79 #gridShell:is(#gridShell) #driverPick [data-driver][aria-pressed=true] {
+    isolation:isolate;background:none;color:#140f24;
+ }
+ #modes.grid79 #gridShell:is(#gridShell) #driverPick [data-driver][aria-pressed=true]::after {
+    content:"";display:block;position:absolute;inset:2px 1px;z-index:-1;pointer-events:none;
+    border-radius:inherit;border:1px solid #fff9;
+    background:var(--ice-glint),radial-gradient(ellipse 48% 80% at 18% 120%,#77e0ff94,transparent 90%),
+      linear-gradient(126deg,#cfdfffde,var(--pale) 36%,#e8ddff 67%,#aba0f4);
+    box-shadow:var(--ice-glow),0 0 12px #a68bff44;
+ }
+ #modes.grid79 #gridShell:is(#gridShell) #goRace {
+    background:var(--ice-glint),radial-gradient(ellipse 75% 75% at 22% -20%,#fffa,transparent),
+      linear-gradient(154deg,#ffffff32,transparent 55%,#4b337333),var(--hot);
+    box-shadow:var(--ice-glow),0 0 16px color-mix(in srgb,var(--hot) 17%, transparent);
+ }
+ #modes.grid79 #gridShell:is(#gridShell) :is([data-route],[data-pace]) {
+    border-radius:99px;border-color:transparent;
+ }
+ #modes.grid79 #gridShell:is(#gridShell) :is([data-route],[data-pace])[aria-pressed=true] {
+    background:var(--ice-glint),linear-gradient(165deg,#fff1,transparent 54%,#fff1),
+      color-mix(in srgb,var(--hot) 13%,#131323);
+    border-color:transparent;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--hot) 56%,transparent),
+      inset 0 2px 5px #fff2,inset 0 -2px 4px #c7abff24;
+ }
+ #modes.grid79 #gridShell:is(#gridShell) [data-route] {border-bottom:none}
+ #modes.grid79 #gridShell:is(#gridShell) [data-mode=race] {
+    background:linear-gradient(145deg,#292e49cb,#0d0e1ec9 60%,#291e42ca);
+    box-shadow:var(--lens-shadow);border-radius:99px;
+    -webkit-backdrop-filter:blur(8px) saturate(1.25);
+    backdrop-filter:blur(8px) saturate(1.25);
+ }
+ #modes.grid79 #gridShell:is(#gridShell) .raceSwitch {
+    box-shadow:inset 0 1px 2px #fffb,inset 0 -2px 3px #20142e4d;
+ }
+ #modes.grid79 #gridShell:is(#gridShell) .raceTile>span {
+    background:linear-gradient(148deg,#e0edff22,transparent 50%,#b6a1ff17),
+      linear-gradient(175deg,#ffffff14,transparent 52%,#08052924),var(--band);
+    box-shadow:inset 0 -1px 1px #ede2ff36;
+ }
+ @media(hover:hover){
+    #modes.grid79 #gridShell:is(#gridShell) button:enabled:hover:not(:active,.raceTile) {filter:brightness(1.15)}
+    #modes.grid79 #gridShell:is(#gridShell) :is([data-driver],[data-pace],[data-route])[aria-pressed=false]:hover {
+      background:var(--ice-fill)
+    }
+ }
+}
+
+/* Two adjacent native buttons form one continuous steering surface.
+   All decorative layers pass touches through to the captured pointer. */
+body.compact #race #hud .arrows {
+  --rail-width:min(calc(3 * var(--pad)), 29vw, calc(50vw - var(--edge-l) - 72px));
+  --rail-height:clamp(44px,calc(.34 * var(--rail-width)),var(--pad));
+  --turn:0;
+  display:flex;align-items:stretch;gap:0;isolation:isolate;
+  width:var(--rail-width);height:var(--rail-height);
+  border-radius:999px;background:
+    radial-gradient(ellipse at 15% -5%,#bce8ff38,transparent 54%),
+    radial-gradient(ellipse at 90% 110%,#a48aff48,transparent 62%),
+    linear-gradient(153deg,#b6d8ff12 8%,#ffffff1c 19%,#ffffff03 37%,transparent 58%,#eff5ff14 71%,#fff0 85%),
+    linear-gradient(167deg,#3946699c,#161a32a3 74%,#38345ca1);
+  box-shadow:inset 0 1px 1px #e3edff9e,inset 0 -1px 1px #cdb9ff98,
+    inset 0 4px 7px #cddeff30,inset 0 -5px 7px #6559a644,0 4px 16px #02061180;
+  touch-action:none;
+}
+@media(orientation:portrait){
+  body.compact #race #hud .arrows {--rail-width:min(calc(3 * var(--pad)),min(42vw, 44%))}
+}
+@media not (prefers-reduced-transparency:reduce) {
+  body.compact #race #hud .arrows {
+    -webkit-backdrop-filter:blur(9px) saturate(1.23);
+    backdrop-filter:blur(9px) saturate(1.23);
+  }
+}
+body.compact #race #hud .arrows::before {
+  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  padding:1px;background:linear-gradient(138deg,#ebffff 7%,#d1e9ffa1 20%,#9baffc42 33%,#e4eaff77 49%,#c9ddff2f 71%,#d7b8ffec 88%,#f2faff 98%);
+  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
+  -webkit-mask-composite:xor;mask-composite:exclude;
+}
+body.compact #race #hud .arrows button[data-btn]:is([data-btn],.on) {
+  display:flex;align-items:center;justify-content:flex-start;
+  width:50%;height:100%;padding:0 0 0 6%;
+  color:#fff;box-shadow:none;border:none;filter:none;
+  background:none;border-radius:inherit;transform:none;scale:none;
+  cursor:ew-resize;touch-action:none;user-select:none;
+}
+body.compact #race #hud .arrows button[data-btn=right]:last-child {
+  justify-content:flex-end;padding:0 6% 0 0;
+}
+body.compact #race #hud .arrows button[data-btn] svg {
+  height:44%;width:auto;pointer-events:none;opacity:.95;
+}
+body.compact #race #hud .arrows button[data-btn].on svg {color:#ddcaff;opacity:1}
+body.compact #race #hud .arrows .steerRail {
+  position:absolute;inset:27% 21%;pointer-events:none;
+  background:repeating-linear-gradient(90deg,#e1e3ff88 0 1px,transparent 1px 8.33%) center / 96% 100% no-repeat;
+  mask:linear-gradient(#000 14%,transparent 14% 86%,#000 86%);
+}
+body.compact #race #hud .arrows::after {
+  content:"";position:absolute;left:20%;right:20%;top:calc(50% - 1px);height:2px;
+  pointer-events:none;border-radius:10px;background:linear-gradient(90deg,#c3ccfb4f,#e0d7ffd6,#c3ccfb4f);
+}
+body.compact #race #hud .arrows .steerKnob {
+  display:grid;place-items:center;pointer-events:none;
+  position:absolute;z-index:1;top:8%;height:84%;aspect-ratio:1;
+  left:calc(50% + var(--turn) * 17%);transform:translateX(-50%);
+  border-radius:50%;background:
+    radial-gradient(ellipse 56% 18% at 30% 3%,white,transparent),
+    radial-gradient(ellipse 62% 40% at 72% 94%,#a491ec,transparent),
+    linear-gradient(146deg,#b8e4ff,#efe3ff 48%,#b39aea);
+  box-shadow:0 2px 7px #0507169c,inset 0 1px 2px white,inset 0 -1px 2px white,0 0 6px #bd99ff50;
+}
+body.compact #race #hud .arrows .steerKnob i {
+  width:6%;height:38%;border-radius:99px;background:#41365ac2;
+}
+body.compact #race #hud .arrows .steerKnob i::before,
+body.compact #race #hud .arrows .steerKnob i::after {
+  position:absolute;content:"";top:38%;left:36%;height:24%;width:5%;
+  border-radius:99px;background:inherit;
+}
+body.compact #race #hud .arrows .steerKnob i::after {left:auto;right:36%}
+@media(prefers-reduced-motion:no-preference) {
+  body.compact #race #hud .arrows:not(.tracking) .steerKnob {transition:left .14s cubic-bezier(.15,.72,.24,1)}
+}
+
+/* B · skew the optical faces and their glyphs together. Hit boxes stay rectangular. */
+body.compact #race #hud {
+ --pedal-face:radial-gradient(ellipse at 15% -5%,#bce8ff2e,transparent 53%),
+   radial-gradient(ellipse at 90% 110%,#a48aff3d,transparent 62%),
+   linear-gradient(153deg,#b6d8ff12 8%,#ffffff1c 19%,#ffffff03 37%,transparent 58%,#eff5ff14 71%,#fff0 85%),
+   linear-gradient(167deg,#394669a1,#1b1f38ab 75%,#38345c9e);
+ --pedal-glint:inset 0 1.5px 1.5px #deedff65,inset 0 -1px 1px #b3beff73,
+   inset 1px 3px 6px #b7c6ff24,inset 0 -4px 6px #6559a633,
+   inset 0 -6px 9px #15163042,0 4px 14px #05051154;
+}
+body.compact #race #hud .feet button:is([data-btn=brake],[data-btn=gas]),
+body.compact #race #hud .feet button:is([data-btn=brake],[data-btn=gas]).on {
+ position:relative;isolation:isolate;display:grid;place-items:center;
+ overflow:visible;background:none;border:0;box-shadow:none;
+ padding:0;scale:1;translate:none;transform:none;filter:none;
+ color:#fff;border-radius:0;
+}
+body.compact #race #hud .feet button:is([data-btn=brake],[data-btn=gas])::before,
+body.compact #race #hud .feet button:is([data-btn=brake],[data-btn=gas])::after {
+ content:"";display:block;position:absolute;pointer-events:none;
+ transform:skewX(-10deg);filter:none;
+}
+body.compact #race #hud .feet button:is([data-btn=brake],[data-btn=gas])::before {
+ inset:0 2%;z-index:-1;box-sizing:border-box;border:1px solid #cedcff87;
+ border-top-color:#ebffffc2;border-bottom-color:#d7b8ffb3;
+ border-radius:clamp(13px,calc(var(--pad)*.235),21px);
+ background:var(--pedal-face);box-shadow:var(--pedal-glint);
+}
+body.compact #race #hud .feet button[data-btn=gas]::before {
+ inset-inline:6%;
+ background:
+   linear-gradient(to bottom,transparent 74%,#daff7085 74% calc(74% + 1px),#c4ef491c calc(74% + 1px),#d5fe614d),
+   linear-gradient(170deg,#46536a9c,#25253cb3);
+ box-shadow:inset 0 2px 3px #f1fff84d,inset 0 -3px 5px #d0ff6336,0 5px 11px #05051182;
+}
+body.compact #race #hud .feet button[data-btn=gas].on::before {
+ background:
+   linear-gradient(to bottom,transparent 26%,#e5ff89 26% calc(26% + 1px),#d9ff532b calc(26% + 1px),#c4ef494a 65%,#d5fe6199),
+   radial-gradient(ellipse 100% 120% at 50% 112%,#ceeaff20,transparent),
+   linear-gradient(170deg,#46536aa6,#25253cbf);
+ box-shadow:inset 0 2px 2px #f1fff84d,inset 0 -5px 10px #d0ff6385,0 4px 10px #05051182;
+ border-bottom-color:#e8ff96;
+}
+body.compact #race #hud .feet button[data-btn=gas] svg,
+body.compact #race #hud .feet button[data-btn=gas].on svg {
+ width:46%;height:50%;display:block;stroke:#ecffc3;transform:skewX(-10deg) translateY(-12%);
+ filter:drop-shadow(0 1px 2px #0006);
+}
+body.compact #race #hud .feet button[data-btn=gas]::after {
+ inset:auto 33% 11% 23%;height:9%;border-radius:1px;
+ background:repeating-linear-gradient(90deg,#efffb3 0 6.25%,transparent 6.25% 15.625%);
+}
+body.compact #race #hud .feet button[data-btn=brake] svg {
+ width:75%;height:75%;transform:skewX(-10deg) translateY(-6%);
+ filter:drop-shadow(0 1px 2px #0006);
+}
+body.compact #race #hud .feet button[data-btn=brake] svg path:first-child {display:none}
+body.compact #race #hud .feet button[data-btn=brake]::after {
+ inset:auto 28% 13% 17%;height:clamp(2px,4%,3px);border-radius:5px;
+ background:#ff887e;box-shadow:0 0 5px #ff95817a;
+}
+body.compact #race #hud .feet button[data-btn=brake].on::before {
+ background:linear-gradient(165deg,#ffd5cbec,#ff7869ef 55%,#eb414aed);
+ border-color:#ffd7cd;box-shadow:var(--pedal-glint),0 0 11px #ff62516b;
+}
+body.compact #race #hud .feet button[data-btn=brake].on svg path {stroke:#371522}
+body.compact #race #hud .feet button[data-btn=brake].on::after {background:#fff0df}
+body.compact #race #hud .feet button[data-btn=slide],body.compact #race #hud #nitro {
+ background:var(--pedal-face);box-shadow:var(--pedal-glint);
+ border:1px solid #c9dbff82;border-top-color:#ebffffba;border-bottom-color:#d7b8ffb0;
+ border-radius:99px;transform:none;color:white;
+}
+body.compact #race #hud .feet button[data-btn=slide] svg {height:55%;width:auto}
+body.compact #race #hud #nitro {
+ font:italic 800 clamp(15px,calc(var(--aux)*.38),21px)/1 Arial;
+ padding-bottom:calc(var(--aux)*.18);
+}
+body.compact #race #hud #nitro::before,body.compact #race #hud #nitro::after {
+ content:"";position:absolute;inset:auto auto 20% 21%;height:3px;border-radius:4px;
+ width:58%;background:#ffffff40;pointer-events:none;
+}
+body.compact #race #hud #nitro::after {
+ width:calc(.58 * var(--fuel,0%));background:#e0ff42;
+}
+body.compact #race #hud #nitro.active,body.compact #race #hud .feet button[data-btn=slide].on {
+ background:linear-gradient(150deg,#bce9ff,#eaddff 50%,#b49aec);
+ color:#231731;box-shadow:var(--pedal-glint);
+}
+body.compact #race #hud #nitro.active::after {background:#241c36}
+@media not (prefers-reduced-transparency:reduce) {
+ body.compact #race #hud .feet button:is([data-btn=brake],[data-btn=gas])::before,
+ body.compact #race #hud .feet button[data-btn=slide],body.compact #race #hud #nitro {
+  -webkit-backdrop-filter:blur(7px) saturate(1.23);
+  backdrop-filter:blur(7px) saturate(1.23);
+ }
+}
+
+/* The road is rendered by WebGL. Only interior surfaces cover it. */
+body.compact #race #hud {isolation:isolate}
+body.compact #race #hud #cockpit {
+  z-index:-1;width:clamp(100vw,150dvh,165vw);height:auto;aspect-ratio:820/364;
+  pointer-events:none;inset:auto auto 0 50%;overflow:visible;
+}
+body.compact #race #hud #cockpit .column {
+  position:absolute;inset:0;pointer-events:none;will-change:transform;
+}
+body.compact #race #hud #cockpit .rim {will-change:auto}
+body.compact #race #hud #cockpit.ready::before {content:none}
+@media (min-aspect-ratio: 19/10){
+  body.compact #race #hud #cockpit {
+    width:min(100vw,244dvh);bottom:-3dvh;
+  }
+  body.compact #race #hud #cockpit.ready::before {
+    content:'';position:absolute;display:block;inset:55% 100% 0 auto;
+    width:60vw;background:linear-gradient(#17151e,#050609);
+  }
+  body.compact #race #hud #cockpit.ready::after {
+    content:'';position:absolute;display:block;inset:55% auto 0 100%;
+    width:60vw;background:linear-gradient(#18171e,#050609);
+  }
+}

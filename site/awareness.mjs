@@ -9,7 +9,7 @@ export function nearby(cars, d, x, speed, length) {
     const lateral = car.x - x
     const closing = Math.max(0, car.vel - speed)
     const blind = gap >= -Math.min(22, 9 + closing*.6) && Math.abs(lateral) > 1.15
-    result.push({id:car.id, lane:car.x, speed:car.vel, gap, lateral, closing, blind})
+    result.push({id:car.id, lane:car.x, speed:car.vel, color:car.dir ? (car.dir>0?"#ffa55b":"#a5deff") : null, gap, lateral, closing, blind})
   }
   return result.sort((a,b)=>Math.abs(a.gap)-Math.abs(b.gap))
 }
@@ -25,7 +25,7 @@ function drawRadar(ctx, cars, x, colors) {
   for (const y of [38,65]) {ctx.moveTo(18,y); ctx.lineTo(382,y)}
   ctx.stroke()
   for (const c of cars) {
-    ctx.fillStyle=colors[c.id]
+    ctx.fillStyle=c.color||colors[c.id]
     const y=14+Math.max(0,-c.gap/90)**.58*60
     ctx.fillRect(200+c.lane*26-7,y-7,14,14)
   }
@@ -94,7 +94,7 @@ export function awareness({$, s, scene, cam, target, shader, quad, world, racerc
     for(const el of [left,right]){
       const car=near.find(c=>c.blind && (c.lateral<0)===(el===left))
       el.hidden=!car
-      if(car)el.style.setProperty('--warning',colors[car.id])
+      if(car)el.style.setProperty('--warning',car.color||colors[car.id])
     }
     if(mode===1)drawRadar(ctx,near,x,colors)
     if(mode===0&&(dirty||time>=next)){

@@ -94,3 +94,38 @@ test('rotation, blur and pause release controls and ignore stale drag events',()
   b.gas.onpointerdown(touch(3))
   check()
 })
+
+test('smooth steering preserves independent buttons, keyboard and network edges',()=>{
+  const win=new EventTarget(),orientation=new EventTarget()
+  win.matchMedia=()=>orientation
+  const rail={getBoundingClientRect:()=>({left:50,width:200}),
+    classList:{toggle(_,v){rail.dragging=v}},style:{setProperty(_,v){rail.position=Number(v)}}}
+  const buttons=['left','right','gas'].map(btn=>({dataset:{btn},setPointerCapture(){},classList:{toggle(){}}}))
+  const hud={querySelector:()=>rail,querySelectorAll:()=>buttons,ownerDocument:{defaultView:win}}
+  const {axis,input,down,clear}=bindControls(hud,()=>true)
+  const event=(clientX,pointerId=1)=>({pointerId,clientX,button:0,pointerType:'touch',preventDefault(){}})
+  const [left,right,gas]=buttons
+  gas.onpointerdown(event(300,2))
+  left.onpointerdown(event(150))
+  assert.equal(axis(),0)
+  assert.equal(rail.dragging,true)
+  for(const v of [-1,-.5,0,.5,1]){
+    const pos=150+64*(v*.91+Math.sign(v)*.09)
+    left.onpointermove(event(pos))
+    assert(Math.abs(axis()-v)<.001)
+    assert.equal(axis(),rail.position)
+    assert.equal(down('right'),v>0)
+    assert.equal(down('left'),v<0)
+    assert(down('gas'))
+  }
+  left.onpointercancel(event(256))
+  assert.equal(axis(),0);assert(!rail.dragging&&down('gas'))
+  input('ArrowLeft','left')
+  assert.equal(axis(),-1)
+  input('ArrowLeft')
+  right.onpointerdown(event(245))
+  assert.equal(axis(),1)
+  clear()
+  right.onpointermove(event(51))
+  assert.equal(axis(),0);assert(!rail.dragging&&!down('gas'))
+})

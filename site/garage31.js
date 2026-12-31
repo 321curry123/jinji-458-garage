@@ -3857,11 +3857,11 @@ s.setPixelRatio(fullDpr),Di.prepend(s.domElement);let e=new Hs,t=new pt(33,1,.05
 const pendingCars=new Map();
 // The Rosso lighting reference belongs to the 458 material, never the panorama.
 const [{scene:p},waterfront,eastbank,lake,
- {cover458,housing458},{coat458},{latchSound},cabin458,{fitCabin},reflectionMap,{clearLayer,sportsRubber,machinedWheel,reflectionAtlas},{fitPanels}]=await Promise.all([
+ {cover458,housing458},{coat458},{latchSound},cabin458,{fitCabin},reflectionMap,{clearLayer,sportsRubber,machinedWheel,reflectionAtlas},{fitPanels,engineLiner,dressRotary}]=await Promise.all([
  ku(),...['lakeside-30.webp','eastbank-30.webp','sky30.jpg'].map(panoramaMap),
  import('./optics.mjs?v=73'),import('./rosso/paint.mjs?v=61'),import('./rosso/latches.mjs?v=45'),
  carSource('rosso/cabin'),import('./rosso/cabin.mjs?v=49'),panoramaMap('rosso/lake.webp'),
- import('./vehicle-finish.mjs?v=77'),import('./body-panels.mjs?v=93')
+ import('./vehicle-finish.mjs?v=77'),import('./body-panels.mjs?v=99')
 ]);
 if(window.neonGarage.firstView)await window.neonGarage.firstView
 if(!window.neonGarage.skipShowroom())window.warmDefaultCar?.()
@@ -4814,9 +4814,9 @@ function addThickness(obj,shell,id){
   skin(group,[[deck-.02,w],[h-.07,w],[h,w-.07]].map(([y,a])=>[[x-.021,y,-a],[x-.021,y,a],[x+.021,y,a],[x+.021,y,-a]]),trim)
 }
 
-function fitInterior(obj,id){
+function fitInterior(obj,id,seatKit){
  const shell=new bt;shell.add(obj);shell.updateMatrixWorld(true);
- const suv=id===3,accent=[0,0xee263c,0xffae00,0xb961ee,0x53586b][id],dark=0x10141c,hide=0x232533,metal=0x657080;
+ const suv=id===3,accent=[0,0xee263c,0xd58c05,0x442090,0x2a303a][id],dark=0x10141c,hide=0x232533,metal=0x657080;
  const mats=new Map;
  function pad(parent,x,y,z,a,b,c,color,tilt=0,r=.018){
  if(!mats.has(color))mats.set(color,new vi({color,roughness:.53,metalness:.14,emissive:color,emissiveIntensity:color===accent?(suv?.68:.36):color===0x53f6ff?.86:.66}));
@@ -4848,68 +4848,34 @@ function fitInterior(obj,id){
  }
  for(let node of nodes)if(node.name.startsWith('D'+(sign>0?'L':'R')+Math.abs(side)+'_'))hinge.attach(node)
  doors.push({side,hinge,amount:0,id})
- let len=rear?.79:suv?1:id===4?1.323:1.17;
- if(id!==1&&!suv){
- pad(hinge,len*.51,.005,-sign*.083,len,suv?.56:.425,.125,dark,0,.05);
+ const len=id===4?1.323:1.17;
+ if(seatKit){
+ pad(hinge,len*.51,.005,-sign*.083,len,.425,.125,dark,0,.05);
  pad(hinge,len*.51,.056,-sign*.142,len*.88,.212,.05,hide,.045,.024);
  pad(hinge,len*.5,.127,-sign*.17,len*.82,.018,.013,accent,.06,0);
- pad(hinge,len*.48,-.029,-sign*.176,len*.59,.058,.08,suv?dark:accent);if(!suv)pad(hinge,len*.8,.027,-sign*.177,.235,.058,.078,accent,.62);
+ pad(hinge,len*.48,-.029,-sign*.176,len*.59,.058,.08,accent);
+ pad(hinge,len*.8,.027,-sign*.177,.235,.058,.078,accent,.62);
  pad(hinge,len*.34,.081,-sign*.18,.15,.024,.034,metal,-.16)
  }
 
  }
- if(id!==1&&!suv){
- const deck=suv?.401:.187,base=deck+.134,top=suv?1.08:.747;
- pad(shell,suv?-.9:-.66,deck+.237,0,.10,.533,1.415,dark,-.12);pad(shell,suv?.19:0,deck,0,suv?2.15:1.48,.091,id===4?1.26:1.56,dark);
- pad(shell,suv?1.17:.56,base+.126,0,.12,.553,1.43,dark);
+ if(seatKit){
+ const deck=.187,base=deck+.134,top=.747;
+ pad(shell,-.66,deck+.237,0,.10,.533,1.415,dark,-.12);pad(shell,0,deck,0,1.48,.091,id===4?1.26:1.56,dark);
+ pad(shell,.56,base+.126,0,.12,.553,1.43,dark);
  function decal(parent,img,x,y,z,w,h,ry,rz){
  const tex=new Js(img);tex.colorSpace=dt;tex.needsUpdate=true;
  const face=new _t(new yi(w,h),new Zt({map:tex,transparent:true,toneMapped:false}));
  face.rotation.set(0,ry,rz,'ZYX');face.position.set(x,y,z);parent.add(face);return face
  }
- const leather=suv?0x373846:0x12151b,flank=suv?0x282939:accent;
- const screen=new Image(),logo=new Image();
- if(suv){screen.src='urus-display.jpg';logo.src='stitch.png';for(let img of [screen,logo])img.onload=()=>{shell.traverse(q=>{if(q.material?.map?.image===img)q.material.map.needsUpdate=true});lastFrame=''}}
- function form(o,fn){
- const g=o.geometry,v=g.attributes.position;
- for(let i=0;i<v.count;i++)v.setXYZ(i,...fn(v.getX(i),v.getY(i),v.getZ(i)));
- g.computeVertexNormals();return o
+ for(const side of [-1,1]){
+  pad(shell,0,deck+.03,side*(id===4?.647:.777),1.35,.1,.126,hide)
+  pad(shell,0,deck+.083,side*(id===4?.65:.78),1.24,.009,.04,metal,0,0)
  }
- const quilt=document.createElement('canvas');quilt.width=256;quilt.height=336;
- const pen=quilt.getContext('2d');pen.strokeStyle='#ae84c9';pen.lineWidth=3;pen.globalAlpha=.46;
- for(let i=-1;i<4;i++)for(let j=0;j<6;j++){
- pen.beginPath();for(let k=0;k<7;k++){const a=k*Math.PI/3;pen.lineTo(64+128*i+(j%2)*64+58*Math.cos(a),j*62+32*Math.sin(a))}pen.stroke()}
- for(let side of [-1,1]){
- pad(shell,suv?.1:0,deck+.03,side*(id===4?.647:.777),suv?1.98:1.35,.1,.126,hide)
- pad(shell,suv?.1:0,deck+.083,side*(id===4?.65:.78),suv?1.85:1.24,.009,.04,metal,0,0)
- for(let x of (suv?[-.17,.652]:[.012])){
- const z=side*.389,h=suv?.574:.44,chair=new bt;shell.add(chair);chair.position.set(x,base,z)
- pad(chair,0,0,0,.49,.13,.486,dark,.015,.055)
- pad(chair,-.045,.059,0,.391,.086,.338,suv?leather:accent,-.09,.039)
- const back=new bt;chair.add(back);back.position.set(.128,.054,0);back.rotation.z=suv?-.19:-.265;
- const taper=(a,b,c)=>[a,b,c*(1-.29*Math.max(0,b/h*2)**2)];
- form(pad(back,.028,h*.49,0,.139,h,.45,leather,0,.056),taper)
- pad(back,-.04,h*.39,0,.047,h*.55,.225,leather,0,.022)
- if(suv)decal(back,quilt,-.064,h*.317,0,.18,.216,-Math.PI/2,0)
- for(let j of [-1,1]){
- pad(chair,-.022,.078,j*.197,.429,.139,.104,suv?leather:dark,.015,.049)
- pad(chair,-.023,.137,j*.18,.383,.028,.038,accent,.014,.012)
- const curve=(a,b,c)=>[a+.043*b/h,b,c-j*(.068*Math.max(0,b/h*2)**1.65+.022*Math.exp(-160*b*b))];
- form(pad(back,-.04,h*.47,j*.188,.172,h*.899,.126,flank,0,.053),curve)
- form(pad(back,-.114,h*.47,j*.183,.038,h*.85,suv?.043:.078,accent,0,.015),curve)
- form(pad(back,-.091,h*.47,j*.227,.036,h*.821,.014,accent,0,.006),curve)
- if(!suv){pad(back,-.066,h*.56,j*.109,.017,.183,.025,accent,0,.008).rotation.x=j*.35;
- pad(chair,-.119,.115,j*.074,.097,.011,.027,dark,-.095,.004).rotation.y=j*.4}
- }
- pad(back,-.032,h-.057,0,.058,.071,.172,0x080911,0,.021)
- form(pad(back,-.02,h+.039,0,.158,suv?.207:.176,.268,leather,0,.048),(a,b,c)=>[a,b,c*(1-.18*b/.106)])
- if(suv)decal(back,logo,-.100,h+.039,0,.073,.084,-Math.PI/2,0)
- else pad(back,-.101,h+.036,0,.004,.043,.032,accent,0,.003)
- }
- }
- const dx=suv?-.77:-.67,fx=dx+.201;
+ seatKit.installSportSeats(shell,id===2,{Group:bt,Plane:yi,Mesh:_t,Material:vi,pad,decal,redraw(){lastFrame=''}})
+ const dx=-.67,fx=dx+.201;
  pad(shell,dx,top-.133,0,.382,.244,1.456,dark,-.09,.055);
- pad(shell,fx,top-.142,0,.035,suv?.039:.019,1.389,accent,0,.009)
+ pad(shell,fx,top-.142,0,.035,.019,1.389,accent,0,.009)
  pad(shell,fx,top-.099,.38,.04,.149,.287,hide)
  pad(shell,fx+.023,top-.099,.38,.012,.102,.246,0x0e2036)
  for(let j=0;j<9;j++)pad(shell,fx+.031,top-.079+Math.sin(j*.39)*.023,.31+.017*j,.009,.007,.012,j>6?0xfe2424:0x9cefff,0,0)
@@ -4919,10 +4885,11 @@ function fitInterior(obj,id){
  pad(shell,fx+.067,top-.021,.092*j,.004,.005,.119,metal,0,0)
  }
  pad(shell,fx+.029,top-.104,0,.054,.131,.313,0x080a13,0,.015)
- if(suv)decal(shell,screen,fx+.058,top-.101,0,.287,.107,Math.PI/2,0)
+ if(id===4)seatKit.fitFdTunnel(shell,pad)
+ else{
  const consoleY=base+.166;
  pad(shell,-.018,base+.065,0,1.074,.184,.245,dark,0,.034)
- pad(shell,.046,consoleY,0,.277,.084,.216,suv?leather:accent,0,.037)
+ pad(shell,.046,consoleY,0,.277,.084,.216,hide,0,.037)
  const slope=new bt;shell.add(slope);slope.position.set(fx+.097,consoleY+.082,0);slope.rotation.z=-.83
  pad(slope,0,0,0,.287,.078,.249,hide,0,.023)
  pad(slope,0,.039,0,.237,.009,.206,0x0d1728,0,.003)
@@ -4934,17 +4901,18 @@ function fitInterior(obj,id){
  const lcd=document.createElement('canvas');lcd.width=380;lcd.height=410;
  const ctx=lcd.getContext('2d');
  ctx.fillStyle='#090d1d';ctx.fillRect(0,0,380,410);ctx.textAlign='center';
- const tint=suv?'#ce9aff':'#55cfff';
- ctx.fillStyle='#eee';ctx.font='bold 18px sans-serif';ctx.fillText(suv?'AUTO      A/C      SYNC':'CORSA      •      SPORT',190,39)
+ const tint='#55cfff';
+ ctx.fillStyle='#eee';ctx.font='bold 18px sans-serif';ctx.fillText('CORSA      •      SPORT',190,39)
  for(let j of [-1,1]){
  const u=190+j*91;ctx.strokeStyle=tint;ctx.lineWidth=6;ctx.beginPath();ctx.arc(u,152,65,2.2,7.18);ctx.stroke()
- ctx.fillStyle='#eefaff';ctx.font='bold 34px sans-serif';ctx.fillText(suv?'22°':j>0?'P':'0',u,162)
+ ctx.fillStyle='#eefaff';ctx.font='bold 34px sans-serif';ctx.fillText(j>0?'P':'0',u,162)
  }
  for(let i=0;i<6;i++){
- const u=25+i%3*115,v=248+Math.floor(i/3)*66;ctx.fillStyle='#192639';ctx.fillRect(u,v,101,53);ctx.fillStyle=tint;ctx.font='bold 17px sans-serif';ctx.fillText((suv?['−','FAN','+','MAX','REAR','OFF']:['NAV','RADIO','CAR','A/C','AUTO','TEL'])[i],u+50,v+32)}
+ const u=25+i%3*115,v=248+Math.floor(i/3)*66;ctx.fillStyle='#192639';ctx.fillRect(u,v,101,53);ctx.fillStyle=tint;ctx.font='bold 17px sans-serif';ctx.fillText(['NAV','RADIO','CAR','A/C','AUTO','TEL'][i],u+50,v+32)}
  decal(slope,lcd,0,.047,0,.203,.232,Math.PI/2,Math.PI/2)
  pad(shell,-.244,consoleY+.012,0,.129,.044,.088,metal)
  pad(shell,-.236,consoleY+.039,0,.08,.041,.069,0xf20a1d,-.25,.013)
+ }
  for(let j=0;j<24;j++){
  let a=j*Math.PI/12,b=pad(shell,dx+.32,top-.119+.145*Math.sin(a),.38+.145*Math.cos(a),.027,.048,.026,j?dark:accent);b.rotation.x=-a
  }
@@ -5125,7 +5093,8 @@ function rigCar(shell,obj,id,pad){
  }
  // Bind the lens shader once per material, before indices split across hinges.
  frontGuide(body,id)
- const panels=fitPanels(body,obj,id,{Group:bt,Mesh:_t,vec:_r})
+ // The Urus tailgate trim was detached with the cabin in fitInterior.
+ const panels=fitPanels(body,suv?shell:obj,id,{Group:bt,Mesh:_t,vec:_r})
  const bays=[new bt,new bt]
  for(const bay of bays){bay.visible=false;body.add(bay)}
  // Dark liners sit below the shut lines. The two mid-engine models already
@@ -5142,7 +5111,10 @@ function rigCar(shell,obj,id,pad){
  }
  if(id===2)tub(bays[0],-1.68,.32,.77,.90,.19,.26)
  if(!mid){
-  tub(bays[0],suv?-1.60:-1.04,suv?.47:.29,suv?1.34:1.21,suv?1.26:1.06,suv?.415:.285,suv?.11:.14)
+  const liner=new yi(1,1),Attr=liner.attributes.position.constructor
+  liner.setIndex(null);liner.deleteAttribute('uv');liner.deleteAttribute('normal')
+  liner.setAttribute('position',new Attr(engineLiner(id),3));liner.computeVertexNormals()
+  bays[0].add(new _t(liner,new vi({color:0x0e121a,roughness:.8,side:2})))
   // Intake hoses, strut towers and a brace framing the front engine.
   const bay=bays[0],x=suv?-1.48:-.94,y=suv?.82:.60,z=suv?.53:.449
   for(const side of [-1,1]){
@@ -5155,12 +5127,39 @@ function rigCar(shell,obj,id,pad){
    pad(bay,x+.22,y-.05,edge*.79,.17,.104,.17,black)
   }
   if(suv)tube(bay,[x,y+.03,-z],[x,y+.03,z],.018,steel)
-  tub(bays[1],suv?1.86:1.54,suv?.665:.542,suv?.93:.69,suv?1.24:1.08,.225,0)
+  // Urus has a complete cargo bay in Cockpit_16, including the threshold.
+  if(rx)tub(bays[1],1.54,.542,.69,1.08,.225,0)
+ }
+ // Build once on the first open. Batch the fixed fittings into one draw.
+ let rotaryReady=false
+ function rotaryHardware(){
+  const parts=new bt
+  dressRotary(parts,pad,tube)
+  const positions=[],normals=[],colors=[],indices=[]
+  for(const m of parts.children){
+   m.updateMatrix()
+   const g=m.geometry.applyMatrix4(m.matrix),base=positions.length/3
+   const {position,normal}=g.attributes,color=m.material.color
+   positions.push(...position.array);normals.push(...normal.array)
+   for(let j=0;j<position.count;j++)colors.push(color.r,color.g,color.b)
+   for(const ix of g.index.array)indices.push(base+ix)
+   g.dispose()
+  }
+  const geo=new yi(1,1),Attr=geo.attributes.position.constructor
+  geo.deleteAttribute('uv')
+  for(const [name,values] of [['position',positions],['normal',normals],['color',colors]])
+   geo.setAttribute(name,new Attr(new Float32Array(values),3))
+  geo.setIndex(indices)
+  const motor=new _t(geo,new vi({vertexColors:true,metalness:.39,roughness:.42,side:2}))
+  motor.name='FD-engine-bay'
+  bays[0].add(motor)
+  rotaryReady=true
  }
  shell.userData.poseLids=(front,rear)=>{
   panels[0].hinge.rotation.z=front*panels[0].angle
   panels[1].hinge.rotation.z=rear*panels[1].angle
   bays[0].visible=front>.001;bays[1].visible=rear>.001
+  if(rx&&bays[0].visible&&!rotaryReady)rotaryHardware()
  }
  // The rear view sees -Z on the right. Retain the single jet anchor for the close twin tips.
  if(rx){
@@ -5252,7 +5251,7 @@ function rigCar(shell,obj,id,pad){
    hardware[i].visible=r>.01
   }
   hiddenDiscs.forEach(o=>o.visible=r<=.01);
-  power.position.set(px+(mid?1:-1)*1.18*f,.52*f,0);power.visible=f>.005||(!mid&&bays[0].visible);
+  power.position.set(px+(mid?1:-1)*1.18*f,.52*f,0);power.visible=f>.005||(suv&&bays[0].visible);
   floor.visible=b>.01;floor.position.y=-.32*f;
  };
  shell.userData.explode(0,0,0,0);attachTails(body,id)
@@ -5360,6 +5359,12 @@ function paintRGB(car,id){
  if(car===3&&id===1)return [1,.424,0];const colors=car===4?[[.741,.137,.188],[.09,.098,.122],[.149,.482,.459],[.96,.98,1],[.318,.235,.345]]:car===2?[[.514,.871,.098],[1,.769,0],[1,.384,0],[0,.651,.871],[.125,.129,.153]]:[[.97,.055,.07],[1,.72,.04],[.1,.47,1],[.96,.98,1],[.155,.18,.22]]
  return colors[id]
 }
+// Linear RGB. Shared by the embossed leather and the four door inserts.
+function setSETrim(m,orange=false){
+ m.color.setRGB(...(orange?[1,.162,.003]:[.057,.014,.27]))
+ m.emissive.set(orange?0x8d3704:0x28105c)
+ m.emissiveIntensity=orange?.42:.28
+}
 function setPaint(id){
  choices[activeCar]=id;
  if(activeCar===3){
@@ -5367,10 +5372,7 @@ function setPaint(id){
    if(plate)plate.visible=id===3
    const orange=id===1;
    Ot('car-info').textContent=['经典红','原厂橙','海蓝','珍珠白','原厂灰 · Grigio Telesto'][id]+(orange?' · 橙黑座舱':' · 黑紫座舱')+' · 四门独立开合';
-   for(const m of loaded.get(3)?.userData.seAccents||[]){
-     m.color.setRGB(...(orange?[1,.162,.003]:[.47,.075,.77]));
-     m.emissive.set(orange?0x8d3704:0x54208b);
-   }
+   for(const m of loaded.get(3)?.userData.seAccents||[])setSETrim(m,orange)
  }
  if(activeCar===2)Ot('car-info').textContent=document.querySelector('[data-paint="'+id+'"]').title+' · 双门跑车 · 拆解为结构示意';
  if(activeCar===4)Ot('car-info').textContent=document.querySelector('[data-paint="'+id+'"]').title+' · 双转子 · FD3S · 拆解为结构示意';
@@ -5875,7 +5877,7 @@ function seRearTrim(mesh){
   }`);
  };
 }
-function prepCar(obj,id){
+function prepCar(obj,id,seatKit){
  obj.rotation.y=(id===1||id===3)?0:-Math.PI/2;
  if(id===4){
  // Keep the exact registration of the donor before its unused wheels were stripped.
@@ -5934,7 +5936,8 @@ function prepCar(obj,id){
   seRearTrim(mesh);
   if(/Interior|VioletTrim/.test(name)){
     const violet=/VioletTrim|Tilling/.test(name);
-    mat.emissive.set(violet?0x54208b:0x161621);mat.emissiveIntensity=violet?.42:.19;
+    if(violet)setSETrim(mat)
+    else{mat.emissive.set(0x161621);mat.emissiveIntensity=.19}
   }
   if(/LWindow/.test(name)){mat.transparent=true;mat.depthWrite=false;mat.forceSinglePass=true}
   return
@@ -5951,7 +5954,7 @@ function prepCar(obj,id){
  }
  });
  if(id>=2)finishCoachwork(obj,id);
- return fitInterior(obj,id)
+ return fitInterior(obj,id,seatKit)
 }
 function frameCar(theta=.09,up=.27){if(opened||returnPose)setDoor(0,true);
  cancelFlight();const high=activeCar===3;
@@ -5978,9 +5981,10 @@ async function changeCar(id,signal){
  Hu.setAttribute('aria-busy','true');Hu.textContent='载入中…';
  try{
  if(id&&!loaded.has(id)){
- const obj=await carSource(file,signal);
+ const [obj,seatKit]=await Promise.all([carSource(file,signal),
+  id===2||id===4?import('./sport-seats.mjs?v=101'):null]);
  if(request!==serial)return;
- const shell=prepCar(obj,id);loaded.set(id,shell);w.add(shell)
+ const shell=prepCar(obj,id,seatKit);loaded.set(id,shell);w.add(shell)
  }
  if(request!==serial)return;
  finishDrift();stopAudio();cancelFlight();setDoor(0,true);xr.value=0;yl();cancelFlight();V=k=0;stowLids();separate(0);activeCar=id;setPaint(choices[id]);separate(0);setLights(false);sound.src=['458-italia','sf90','huracan-evo','urus','rx7'][id]+'.mp3';driftSound.src=id===2?'drift-huracan-evo.mp3':'drift'+id+'.mp3';
@@ -6040,6 +6044,10 @@ seats.onclick=()=>{if(!opened||run)return;
    return moveCabin({position:_r(-.39,1.038,Math.sign(opened)*.67),target:_r(.205,.691,.181),fov:64})
  }
  const high=activeCar===3,dir=Math.sign(opened);n.minDistance=.34;
+ if(activeCar===2||activeCar===4){
+  const fd=activeCar===4
+  return moveCabin({position:_r(-.287,.775,dir*.03),target:_r(fd?.197:.165,.664,0),fov:83})
+ }
  moveCabin({position:_r(high?-.49:-.331,high?1.19:.855,dir*.747),target:_r(high?-.018:.168,high?.987:.662,-dir*.32)})};
 dash.onclick=()=>{if(!opened||run)return;n.minDistance=.34;
  if(!activeCar)return moveCabin({position:_r(.123,.863,.08),target:_r(-.507,.652,.222),fov:66})
@@ -6644,7 +6652,7 @@ async function prepareRace(route){
  })
  if(!preparing){
   preparing=(async()=>{
-   const {createRace}=await import('./race.js?v=94');
+   const {createRace}=await import('./race.js?v=103');
    raceModule=await createRace({s,car:garageCar,shanghaiViews:async()=>{await loadShanghai();return [eastSky.value.image,westSky.value.image]},harbour:port,waterfront,eastbank,surfaceView,reflectedCoast,shadow:d,phone,quality,target:Mn,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
     driving458.value=0;surfaceView.value.set(0,0,0);setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;lastFrame='';quality.enter(false);q();launch.disabled=false;Ot('challenge').focus({preventScroll:true})
    }})
@@ -6652,7 +6660,7 @@ async function prepareRace(route){
  }
  await preparing
  if(route==='central'||route==='crossing')await loadHarbourImage()
- await raceModule.loadDistrict(route)
+ await raceModule.loadDistrict(route,Ot('modes').dataset.choice==='free')
 }
 async function enterRace(link){
  if(racing||launch.disabled||Ot('challenge').disabled){

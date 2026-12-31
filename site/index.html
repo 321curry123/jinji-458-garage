@@ -6,7 +6,7 @@
 <link rel="apple-touch-icon" href="ctrl-r-180.png">
 <template id="garagePreload">
 <link rel="preload" href="cover30.webp" as="image" fetchpriority="high">
-<link rel="preload" href="garage31.js?v=98" as="script">
+<link rel="preload" href="garage31.js?v=103" as="script">
 <link rel="modulepreload" href="display.mjs?v=67">
 <link rel="preload" href="italia30.glb" as="fetch" crossorigin>
 <link rel="preload" href="rosso/cabin.glb" as="fetch" crossorigin>
@@ -22,7 +22,7 @@
 <link rel="modulepreload" href="rosso/night.mjs?v=48">
 <link rel="modulepreload" href="shore-view.mjs?v=61">
 <link rel="modulepreload" href="vehicle-finish.mjs?v=77">
-<link rel="modulepreload" href="body-panels.mjs?v=93">
+<link rel="modulepreload" href="body-panels.mjs?v=99">
 </template>
 <script>
 // Only the Pages build supplies content-addressed, lossless downloads.
@@ -262,7 +262,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 <link rel="manifest" href="neon-manifest.json?v=90">
 
 <script type="module" src="compact.mjs?v=91"></script>
-<link rel="stylesheet" href="grid.css?v=97"><link rel="stylesheet" href="session82.css?v=94"><link rel="stylesheet" href="showroom.css?v=95">
+<link rel="stylesheet" href="grid.css?v=97"><link rel="stylesheet" href="session82.css?v=94"><link rel="stylesheet" href="showroom.css?v=103">
 </head>
 <body>
 <header><div><p class="placename">金鸡湖 · 夜间展厅</p><h1>Ferrari <span>458</span> Italia</h1></div><div id="status" class="status" role="status" aria-busy="true">载入 3D</div></header>
@@ -558,7 +558,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
  <div id="cockpit" hidden aria-hidden="true"></div>
  <button id="nitro" hidden data-btn="boost" aria-label="氮气加速，漂移回正或通过氮气门补充" title="氮气 · Shift　漂移回正或穿门补充"><span>N₂O</span><span id="charge"></span><kbd>Shift</kbd></button>
  <div id="shifts" hidden><button aria-label="降挡" id="shiftDown" title="降挡 Q">−</button><button aria-label="升挡" id="shiftUp" title="升挡 E">+</button></div>
- <div class="arrows"><button data-btn="left" aria-label="左转"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M29 10 16 24 29 38" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/></svg></button><button data-btn="right" aria-label="右转"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M19 10 32 24 19 38" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/></svg></button></div>
+ <div class="arrows" role="group" aria-label="左右拖动转向，松手回中"><span class="steerRail" aria-hidden="true"></span><span class="steerKnob" aria-hidden="true"><i></i></span><button data-btn="left" aria-label="左转"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M29 10 16 24 29 38" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/></svg></button><button data-btn="right" aria-label="右转"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M19 10 32 24 19 38" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/></svg></button></div>
  <div class="meter"><b id="speed"></b><span class="unit">KM/H</span><i id="gear"></i>
  <svg class="arc" viewBox="0 0 304 115" fill="none" aria-hidden="true">
  <defs><linearGradient id="power"><stop stop-color="#deff35"/><stop offset=".82" stop-color="#eeff90"/><stop offset="1" stop-color="white"/></linearGradient></defs>
@@ -585,7 +585,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 <ol id="raceResult" aria-label="四车竞速排名" hidden></ol>
 <div class="finishActions"><button id="lobby37"><svg viewBox="0 0 24 24"><path d="M1 11 12 1l11 10h-3v11h-6v-7h-4v7H4V11z"/></svg>返回大厅</button><button id="watchRace" hidden>▶　精彩回放</button><button id="raceScores" hidden>本队积分</button><button id="again37">⟳　再来一次</button></div>
 </div></section><div class="sheet"><small>01　 /　 JINJI LAKE　 +　 458 ITALIA</small><strong id="rt"></strong><div id="stats"></div><button id="resume">继续驾驶</button>
-<button id="qualityMenu" type="button" aria-controls="qualityDialog" aria-haspopup="dialog">画质设置</button><button id="mirrorMode" hidden>后视镜</button><button id="passToggle" hidden>竞速调侃</button><button id="passVolume" hidden>超车音效</button><button id="guide" hidden></button><button id="practice" hidden>练习 S 弯</button><button id="retry">重新挑战</button><button id="back">返回车库</button></div></div>
+<button id="qualityMenu" type="button" aria-controls="qualityDialog" aria-haspopup="dialog">画质设置</button><button id="roadTraffic" hidden aria-pressed="true" type="button">城市车流　开</button><button id="mirrorMode" hidden>后视镜</button><button id="passToggle" hidden>竞速调侃</button><button id="passVolume" hidden>超车音效</button><button id="guide" hidden></button><button id="practice" hidden>练习 S 弯</button><button id="retry">重新挑战</button><button id="back">返回车库</button></div></div>
 </div>
 <footer>车模 <a href="https://sketchfab.com/3d-models/2013-ferrari-458-italia-168d1668d7084df982258a1fd01b5034">OUTPISTON · 2013 Ferrari 458 Italia</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a> · 网页调整了方向、尺寸与材质。面板、底架、制动、悬架与动力总成为风格化示意。金鸡湖环景根据洲际酒店实拍与周边地标艺术还原。维多利亚港为手绘环景，白玉兰观景台与周边天际线为艺术重构。<br>声浪 <a href="https://commons.wikimedia.org/wiki/File:Ferrari_458_Italia.ogg">Ferrari 458 Italia · Edvvc / Ed Pond</a> · 2010 古德伍德速度节起步实录 · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> · 已转码、调节音量并加入淡入淡出。<br><a href="https://sketchfab.com/3d-models/2021-ferrari-sf90-spider-91dac0d8576c4c69a7a74ad585732b43">2021 Ferrari SF90 Spider · Res1n</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 调整车漆、玻璃、网格和车门结构 · <a href="https://sketchfab.com/models/2071701c66d044f988ea610838fd690a">YEEZY HURACAN / Hammad</a> · <a href="https://sketchfab.com/models/499b1b714c6844d080dc737d6ccb4d29">Lamborghini Urus SE / Car2022 · 四门分件及内饰改色</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 调整尺寸、车漆和材质。<br>声浪素材 · <a href="https://commons.wikimedia.org/wiki/File:Ferrari_SF90_-_engine_and_exhaust_sound_%28YouTube_hxXRbb6VFZw%29.opus">SF90 / Hungarian Supercar Spotters</a> · <a href="https://commons.wikimedia.org/wiki/File:Lamborghini_Urus_-_engine_and_exhaust_sound_%28YouTube_VohRqzrnZ2U%29.opus">URUS / Hungarian Supercar Spotters</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、均衡及混入合成胎噪。458 漂移混音沿用 CC BY-SA 3.0。车门、内饰和灯光为风格化改编。<br>Huracán EVO Spyder · <a href="https://freesound.org/people/JaimeLopes/sounds/564375/">Lamborghini Sounds / JaimeLopes</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 启动与行驶实录剪辑、均衡及音量调整，漂移版本混入合成胎噪。<br>RX-7 FD · <a href="https://sketchfab.com/3d-models/mazda-rx-7-9b06522c4bf84ee0908f4482ee4a506e">Mazda RX 7 / hidan1199</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 车漆、座舱和车门改编。<a href="https://commons.wikimedia.org/wiki/File:Mazda_RX-7_-_engine_and_exhaust_sound_(YouTube_4z0y1H2REvE).opus">RX-7 声浪 / Taz Ringer</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、调音及胎噪混音。</footer>
 
@@ -695,7 +695,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 })()
 </script>
 <script src="lobby.js?v=94"></script>
-<template id="garageScript"><script src="garage31.js?v=98"></script></template>
+<template id="garageScript"><script src="garage31.js?v=103"></script></template>
 <script defer src="friends.js?v=94"></script>
 <script defer src="interaction.js?v=88"></script>
 </body>

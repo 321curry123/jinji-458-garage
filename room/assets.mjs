@@ -13,7 +13,7 @@ const files=new Set((
   'circuit.css compact.css driving-guide.css duel.css interaction.css lobby.css quality.css race.css rival-reactions.css tuning.css '+
   'assembly.glb huracan.glb italia30.glb rx7.glb spider.glb urus.glb '+
   'hk-city.mjs hk-routes.mjs north-bund.mjs shanghai-sky.mjs sh-routes.mjs harbour-modes.webp sf90-drift.webp se-amber.webp se-near.webp se-open.webp se-orange.webp se-seat.webp se-white.webp '+
-  'avenue.mjs body-panels.mjs awareness.mjs brake-lights.mjs challenges.mjs clarity.mjs compact.mjs contact-shadow.mjs course.mjs course-props.mjs '+
+  'avenue.mjs cruise.mjs city-cars.mjs body-panels.mjs sport-seats.mjs awareness.mjs brake-lights.mjs challenges.mjs clarity.mjs compact.mjs contact-shadow.mjs course.mjs course-props.mjs '+
   'display.mjs drive-controls.mjs drivetrain.mjs driving-guide.mjs feedback.mjs gantry.mjs guide.mjs halo.mjs handling.mjs '+
   'highlights.mjs impacts.mjs landmarks.mjs legend.mjs night-lights.mjs opponents.mjs optics.mjs quality.mjs race-radio.mjs '+
   'rival-reactions.mjs rivals.mjs road-surface.mjs rocket.mjs rolling.mjs session.mjs shores.mjs shore-view.mjs sprint.mjs '+

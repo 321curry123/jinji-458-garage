@@ -20,6 +20,32 @@
 }
 body.compact #stage .stage-tools #onlinePlay {font-size:13px;padding:0 10px}
 body.stills #stage #onlinePlay,#onlineRoom [hidden] {display:none!important}
+/* Anchored to the viewport even when the pairing dialog scrolls. Keep the
+   close controls, input and camera clickable underneath, including a notch. */
+#roomToast[hidden]{display:none!important}
+#roomToast {
+  position:fixed;z-index:2147483647;pointer-events:none;user-select:none;
+  top:calc(var(--toast-top,0px) + env(safe-area-inset-top,0px) + clamp(8px,2.6dvh,24px));
+  left:calc(var(--toast-left,0px) + env(safe-area-inset-left,0px) + 12px);
+  right:calc(var(--toast-right,0px) + env(safe-area-inset-right,0px) + 12px);
+  width:auto;max-width:460px;box-sizing:border-box;margin:0 auto;
+  display:flex;align-items:center;gap:13px;padding:15px 18px;
+  background:linear-gradient(112deg,#412a22 0%,#211f29 60%,#161d2c);
+  border:1.5px solid #ffb562;border-radius:16px;
+  box-shadow:0 7px 30px #0009,0 0 0 3px #ffb56219;
+  text-align:left;color:#fff9ee;font:650 16px/1.5 system-ui,sans-serif;
+  overflow-wrap:anywhere;letter-spacing:normal
+}
+#roomToast svg {flex:none;width:34px;height:34px;fill:#ffbe68;stroke:#ffbe68;stroke-width:2;stroke-linejoin:round}
+#roomToast svg path+path {stroke:#39221b;stroke-width:3.3;stroke-linecap:round}
+#roomToast strong {display:block;color:#ffca85;font:900 19px/1.25 system-ui,sans-serif;margin-bottom:3px}
+#roomToast span {display:block}
+#onlineRoom #roomNote[data-error] {color:#ffd094;font-weight:700;overflow-wrap:anywhere}
+@media(max-width:500px),(max-height:480px) {
+  #roomToast {gap:10px;padding:11px 13px;font-size:15px;line-height:1.4;border-radius:13px}
+  #roomToast strong {font-size:17px}
+  #roomToast svg {width:27px;height:27px}
+}
 @media(max-width:810px){
   #modes .modeTop strong {display:none}
   #modes #modeOnline {height:37px;padding:0 .8em}

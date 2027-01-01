@@ -62,7 +62,7 @@ async function sample(p,role,run) {
 // apply a separable Gaussian blur in sensor pixels. No real camera is queried.
 async function project({src,text,mm,run}) {
   await import('./online/vendor/jsQR.js?v=1.4.0')
-  const {readFrame}=await import('./online/scanner.mjs?v=114')
+  const {readFrame}=await import('./online/scanner.mjs?v=115')
   const image=new Image()
   image.src=src
   await image.decode()

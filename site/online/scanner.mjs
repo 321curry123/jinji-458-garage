@@ -31,8 +31,10 @@ export function scanCode(video,read,failed) {
     clearTimeout(timer)
     clearTimeout(deadline)
     stream?.getTracks().forEach(track=>track.stop())
-    video.pause()
-    video.srcObject=null
+    if(video.srcObject===stream){
+      video.pause()
+      video.srcObject=null
+    }
     canvas.width=canvas.height=1
   }
   function finish(text,reason) {
@@ -48,9 +50,11 @@ export function scanCode(video,read,failed) {
         if(detector) {
           try {
             const [qr]=await detector.detect(video)
+            if(!active)return
             if(qr?.rawValue)return finish(qr.rawValue)
           } catch {detector=null}
         }
+        if(!active)return
         // Some native detectors miss dense codes. Periodically try the
         // bundled software decoder even when native detection is available.
         if(!detector||++misses%4===0) {
@@ -70,7 +74,7 @@ export function scanCode(video,read,failed) {
       const media=await navigator.mediaDevices.getUserMedia({
         video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}},audio:false
       })
-      if(!active){media.getTracks().forEach(track=>track.stop());return}
+      if(!active||document.hidden){media.getTracks().forEach(track=>track.stop());return stop()}
       stream=media
       stream.getVideoTracks()[0]?.addEventListener('ended',()=>finish(null,'camera'),{once:true})
       video.srcObject=media

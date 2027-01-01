@@ -960,7 +960,7 @@ async function pages() {
   await p.click('#scene-next')
   await p.waitForSelector('#scene-menu[data-scene="0"]')
   await drive(0,'port','time','星港码头 · 计时挑战','458 ITALIA')
-  for(const path of ['garage31.js?v=114','friends.js?v=114','online/lobby.mjs?v=114','online/face.mjs?v=114',
+  for(const path of ['garage31.js?v=114','friends.js?v=115','online/lobby.mjs?v=115','online/face.mjs?v=115',
     'compact.mjs?v=105','hk-city.mjs?v=77','west-bund.mjs?v=107','race.js?v=114','gantry.mjs?v=107','street-reflection.mjs?v=67','vehicle-finish.mjs?v=77','traffic.mjs?v=78',
     'rx7.glb?v=77','spider.glb?v=77','urus.glb?v=77','huracan.glb','italia30.glb'])assert.ok(requests.has(path),path)
   assert.deepEqual(sockets,[])

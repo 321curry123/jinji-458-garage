@@ -86,7 +86,7 @@ export function createPairing({invitation,onOpen,onFailure}) {
       if(expiry())return
       applied=true
       clearTimeout(deadline)
-      deadline=setTimeout(()=>fail('network'),Math.min(16000,until-Date.now()))
+      deadline=setTimeout(()=>fail(Date.now()>=until?'expired':'network'),Math.min(16000,until-Date.now()))
       opened()
     } finally {accepting=false}
   }

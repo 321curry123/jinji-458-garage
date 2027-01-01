@@ -329,6 +329,23 @@ async function pairing() {
   for(const p of [a,b])assert.ok(await p.evaluate(()=>typeof jsQR==='function'&&cameraTrack.readyState==='ended'))
   await closeRoom(a,b)
   log('Bundled scanner decoded both screen images and released both test tracks')
+  // Keep both documents alive, alternating the two cameras on each attempt.
+  // A simulated video track contains the other browser's rendered QR.
+  report.scanCycles=[]
+  for(let i=0;i<10;i++){
+    const [host,guest]=i%2?[a,b]:[b,a]
+    await openPair(host,guest)
+    await sendImage(host,guest)
+    await sendImage(guest,host)
+    await paired(host,guest)
+    for(const p of [host,guest]){
+      assert.ok(!await p.isVisible('#roomToast'))
+      assert.ok(await p.evaluate(()=>cameraTrack.readyState==='ended'&&!document.getElementById('facePreview').srcObject))
+    }
+    await closeRoom(host,guest)
+    report.scanCycles.push({host:i%2?'desktop':'phone',released:true})
+  }
+  log('Ten consecutive two-way video scans with swapped roles and no refresh')
   await openPair(a,b)
   await paste(b,await content(a))
   await a.evaluate(()=>{window.withholdRoom=true})
@@ -561,7 +578,14 @@ async function lifecycle() {
   await scanning()
   await switchTab(b,stopped)
   await visible(b,'faceScan')
+  await paste(b,'invalid')
+  await checkNote(b,'没认出')
+  await switchTab(b,()=>a.waitForTimeout(7700))
+  assert.ok(await b.isVisible('#roomToast'))
+  assert.match(await text(b,'roomToast'),/没认出/)
   await scanning()
+  assert.ok(!await b.isVisible('#roomToast'))
+  report.alertSurvivedHiddenTab=true
   await click(b,'roomClose')
   await stopped()
   log('Scan tracks stopped on tab switch and close')
@@ -748,8 +772,11 @@ async function screens() {
   for(const size of sizes)await Promise.all([check(a,...size,'invite'),check(b,...size,'reply')])
   await click(a,'faceScan')
   await checkNote(a,'没有相机权限')
+  assert.ok(await a.isVisible('#roomToast'))
   for(const size of sizes)await check(a,...size,'denied')
   for(const p of [a,b])await click(p,'faceVisual')
+  assert.ok(!await a.isVisible('#roomToast'))
+  await checkNote(a,'没有相机权限')
   assert.ok((await decode(a,'#faceQR')).width>=400)
   for(const size of sizes)await Promise.all([check(a,...size,'zoom-invite'),check(b,...size,'zoom-reply')])
   for(const p of [a,b])await p.keyboard.press('Escape')
@@ -766,7 +793,7 @@ async function peer() {
     await p.route(base+'test.html',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><canvas></canvas>'}))
     await p.goto(base+'test.html')
     await p.evaluate(async()=>{
-      const {createPairing}=await import('./online/pairing.mjs?v=114')
+      const {createPairing}=await import('./online/pairing.mjs?v=115')
       const {readPair,inviteURL}=await import('./online/pair-code.mjs?v=114')
       const {encode}=await import('./online/vendor/uqr.mjs?v=68')
       const Peer=RTCPeerConnection

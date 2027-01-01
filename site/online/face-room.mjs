@@ -1,4 +1,4 @@
-import {createLobby} from './host-core.mjs?v=114'
+import {createLobby} from './host-core.mjs?v=115'
 import {LAP,PORT_LAP} from '../course.mjs?v=107'
 import {cleanRules,int,validResult,compare} from './protocol.mjs?v=69'
 

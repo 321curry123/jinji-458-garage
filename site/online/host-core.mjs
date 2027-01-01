@@ -19,9 +19,9 @@ const count=r=>r.seats.filter(Boolean).length
 
 // This is the control plane for a race. A transport owns its seat,
 // never a slot number supplied in an input packet. No invite is broadcast.
-export function createLobby({now=Date.now,ice=()=>[],direct=false}={}) {
+export function createLobby({now=Date.now,ice=()=>[],direct=false,retired=new Map()}={}) {
   const rooms=new Set(), invites=new Map(), codes=new Map(), keys=new Map()
-  const attempts=new Map(),retired=new Map()
+  const attempts=new Map()
   const opening=limiter(18,12,now), rotations=limiter(12,6,now)
   const discovery=limiter(20,60,now)
   let generation=0
@@ -49,12 +49,12 @@ export function createLobby({now=Date.now,ice=()=>[],direct=false}={}) {
     invites.set(r.invite.token,r)
     codes.set(code,r)
   }
-  function admission(r) {
+  function admission(r,replacing) {
     if(!r)return 'invite'
     if(now()-r.created>=ROOM_MS || (r.hold!=null && now()-r.hold>=grace(0,r.phase)))return 'expired'
     if(r.phase!=='lobby')return 'started'
     if(r.locked)return 'locked'
-    if(count(r)>=4)return 'full'
+    if(!replacing&&count(r)>=4)return 'full'
     if(!r.seats[0]?.client && r.approval)return 'offline'
     return null
   }
@@ -86,7 +86,7 @@ export function createLobby({now=Date.now,ice=()=>[],direct=false}={}) {
       else p.client.send(state)
     }
   }
-  function attach(r,c,slot,p={slot,room:r,ready:false,loaded:false,away:false}) {
+  function attach(r,c,slot,p={slot,room:r,ready:false,loaded:false,away:false,visit:c.visit}) {
     if(p.client) {
       p.client.player=null
       p.client.send({type:'closed',reason:'replaced'})
@@ -231,9 +231,17 @@ export function createLobby({now=Date.now,ice=()=>[],direct=false}={}) {
     if((attempts.get(c.ip)?.until??0)>now() && attempts.get(c.ip).attempts>=6)return fail(c,'rate')
     const byToken=isToken(m.token) && m.code===undefined
     const r=byToken?invites.get(m.token):!preview && m.token===undefined && isCode(m.code) && codes.get(m.code)
-    const reason=admission(r)
+    // An explicit leave during a broken link cannot reach us. A fresh join
+    // from that tab may retire its own *offline* reservation in this lobby.
+    // The nonce is never broadcast, never resumes a seat or grants admission.
+    const visit=isToken(m.visit)?m.visit:null
+    const prior=visit && r && r.seats.find(p=>p?.slot && p.visit===visit)
+    const reason=admission(r,prior&&!prior.client)
     if(reason)return fail(c,!r && rateLimit(c.ip)?'rate':reason)
     if(preview)return c.send({type:'preview',rules:r.rules,count:count(r),approval:r.approval})
+    if(prior?.client || (visit && r.pending.some(e=>e.client.visit===visit)))return fail(c,'pending')
+    if(prior)drop(prior,'left')
+    c.visit=visit
     if(!r.approval) {
       attach(r,c,r.seats.indexOf(null))
       return publish(r)

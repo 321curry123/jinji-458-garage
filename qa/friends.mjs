@@ -4,27 +4,34 @@ import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
 import {createHash,X509Certificate} from 'node:crypto'
+import {createServer} from 'node:https'
+import {once} from 'node:events'
+import {WebSocketServer} from 'ws'
 import {chromium} from 'playwright-core'
 import {PNG} from 'pngjs'
 import jsQR from 'jsqr'
 import {startPages} from './pages.mjs'
 import {temporaryTLS} from './tls.mjs'
 import {startServer} from '../room/server.mjs'
+import {repeatJoins} from './rejoin.mjs'
 
 const what=process.argv[2]||'party'
-assert.ok(['party','timing','manage','public','cold','timeouts','launch','keyboard','static'].includes(what))
-const isolated=what==='static'
+const repeat=['repeat-direct','repeat-face','repeat-service'].includes(what)
+assert.ok(repeat||['party','timing','manage','public','cold','timeouts','launch','keyboard','static'].includes(what))
+const isolated=what==='static'||what==='repeat-direct'||what==='repeat-face'
 const dir=resolve('.neon/friends-qa',what)
 const tls=temporaryTLS()
 const spki=new X509Certificate(tls.cert).publicKey.export({type:'spki',format:'der'})
 const pin=createHash('sha256').update(spki).digest('base64')
-const app=await startPages(tls,isolated?dir:null)
+const app=await startPages(tls,isolated||repeat?dir:null)
 const service=isolated?null:await startServer({hosted:true,gameOrigin:app.origin,tls,port:0})
 const endpoint=service?service.url.replace('https:','wss:')+'/room':null
 if(service)app.configure(endpoint)
 const home=app.url+'/'
 const windows='C:/Program Files/Google/Chrome/Application/chrome.exe'
 const results={case:what,errors:[],timings:[],sockets:0}
+const discovery=new Map()
+const signal=what==='static'||what==='repeat-direct'?await startDiscovery():null
 const browsers=[],pages=[]
 const now=()=>Math.round(performance.now())
 const start=now()
@@ -47,16 +54,17 @@ async function driver(touch,compact=false) {
   const p=await browser.newPage({viewport,deviceScaleFactor:1,isMobile:touch,hasTouch:touch,locale:'zh-CN'})
   pages.push(p)
   p.setDefaultTimeout(35000)
-  if(isolated)await localPeerServer(p)
-  p.on('pageerror',e=>results.errors.push(isolated?e.name:e.message))
-  p.on('console',m=>{if(m.type()==='error')results.errors.push(isolated?'console error':m.text().slice(-200))})
+  if(isolated)await p.route('**/*',r=>/^https?:/.test(r.request().url())&&!r.request().url().startsWith(home)
+    ?r.abort():r.continue())
+  p.on('pageerror',e=>results.errors.push(isolated||repeat?e.name:e.message))
+  p.on('console',m=>{if(m.type()==='error')results.errors.push(isolated||repeat?'console error':m.text().slice(-200))})
   p.on('response',r=>{if(r.status()>=400)results.errors.push([r.status(),new URL(r.url()).pathname])})
   p.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(home))results.errors.push('Off-site request')})
   p.on('websocket',ws=>{
     results.sockets++
-    if(ws.url()!==endpoint)results.errors.push('Unexpected WS endpoint')
+    if(ws.url()!==endpoint&&new URL(ws.url()).host!==signal?.host)results.errors.push('Unexpected WS endpoint')
   })
-  await p.addInitScript(local=>{
+  await p.addInitScript(({local,signalHost})=>{
     if(local){
       window.RTCPeerConnection=class extends RTCPeerConnection{
         constructor(config){super({...config,iceServers:[]})}
@@ -67,9 +75,9 @@ async function driver(touch,compact=false) {
     window.WebSocket=class extends Native {
       constructor(...args) {
         if(local){
-          // Even if the in-memory fixture is unavailable, fail on loopback.
+          // Even if the fixture is unavailable, fail on loopback.
           const url=new URL(args[0])
-          url.host=location.host
+          url.host=signalHost||location.host
           args[0]=url.href
         }
         super(...args)
@@ -79,7 +87,7 @@ async function driver(touch,compact=false) {
     }
     Object.defineProperty(navigator,'share',{configurable:true,value:async message=>{window.shared=message}})
     Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.copied=text}}})
-  },isolated)
+  },{local:isolated,signalHost:signal?.host})
   return p
 }
 // Byte and network timings cover requests completed by the sample time,
@@ -161,22 +169,37 @@ async function quit(p) {
   await click(p,'roomClose')
   await p.waitForSelector('#onlineRoom',{state:'hidden'})
 }
+// A cold first render is visible behind the native loading dialog, which
+// still consumes keystrokes. Send input during the shared countdown.
+async function driveTogether(group) {
+  await Promise.all(group.map(p=>visible(p,'race')))
+  await Promise.all(group.map(p=>p.waitForFunction(()=>document.querySelector('#notice').textContent==='2')))
+  await Promise.all(group.map(p=>p.keyboard.down('w')))
+}
 // No public rooms or relay credentials in this test. Only discovery is
 // simulated. The shipped PeerJS client negotiates real data channels.
-const discovery=new Map()
-async function localPeerServer(p) {
-  await p.route('**/*',r=>/^https?:/.test(r.request().url())&&!r.request().url().startsWith(home)
-    ?r.abort():r.continue())
-  await p.routeWebSocket(/.*/,socket=>{
-    const url=new URL(socket.url()),id=url.searchParams.get('id')
-    if(!id||url.host!==new URL(home).host||discovery.has(id)){
+async function startDiscovery() {
+  // Real loopback sockets complete the close handshake. Intercepted browser
+  // sockets can remain CLOSING even after the route's close callback.
+  const server=createServer(tls,(_,res)=>{res.writeHead(404);res.end()})
+  const wss=new WebSocketServer({server,maxPayload:65536})
+  server.listen(0,'127.0.0.1')
+  await once(server,'listening')
+  const host='127.0.0.1:'+server.address().port
+  const isHost=id=>id.startsWith('ctrlr-')&&!id.startsWith('ctrlr-guest-')
+  let paused=false
+  wss.on('connection',(socket,req)=>{
+    const id=new URL(req.url,'wss://'+host).searchParams.get('id')
+    if(!id||req.headers.host!==host||req.headers.origin!==app.origin||discovery.has(id)){
       results.errors.push('Unexpected signaling connection')
       return socket.close()
     }
     discovery.set(id,socket)
-    socket.onClose(()=>discovery.delete(id))
-    socket.onMessage(raw=>{
-      const message=JSON.parse(raw)
+    socket.on('close',()=>discovery.delete(id))
+    socket.on('error',()=>socket.terminate())
+    socket.on('message',raw=>{
+      let message
+      try {message=JSON.parse(raw.toString())}catch{return socket.close()}
       if(message.type==='HEARTBEAT')return
       if(!['OFFER','ANSWER','CANDIDATE','LEAVE'].includes(message.type)){
         results.errors.push('Unexpected signaling message')
@@ -186,8 +209,19 @@ async function localPeerServer(p) {
       if(to)to.send(JSON.stringify({...message,src:id}))
       else socket.send(JSON.stringify({type:'EXPIRE',src:message.dst}))
     })
-    socket.send(JSON.stringify({type:'OPEN'}))
+    if(!paused||!isHost(id))socket.send(JSON.stringify({type:'OPEN'}))
   })
+  return {host,pauseHost(){
+    paused=true
+    for(const [id,socket] of discovery)if(isHost(id))socket.close(1001)
+  },resumeHost(){
+    paused=false
+    for(const [id,socket] of discovery)if(isHost(id)&&socket.readyState===1)socket.send(JSON.stringify({type:'OPEN'}))
+  },close(){
+    for(const socket of wss.clients)socket.terminate()
+    wss.close()
+    return new Promise(resolve=>server.close(resolve))
+  }}
 }
 async function staticRooms(){
   const a=await driver(true),b=await driver(false),c=await driver(true,true)
@@ -219,8 +253,7 @@ async function staticRooms(){
       .some(e=>e.name.includes('/online/vendor/peerjs.min.js'))))
   }
   await click(a,'roomStart')
-  await Promise.all(pages.map(p=>visible(p,'race')))
-  await Promise.all(pages.map(p=>p.keyboard.down('w')))
+  await driveTogether(pages)
   await Promise.all(pages.map(p=>p.waitForFunction(()=>+document.querySelector('#speed').textContent>35)))
   await Promise.all(pages.map(p=>p.keyboard.up('w')))
   await click(a,'hold')
@@ -435,8 +468,7 @@ async function publicPlay() {
   await shot(b,'public')
   await seats(a,1)
   await click(b,'roomStart')
-  await Promise.all(group.map(p=>visible(p,'race')))
-  await Promise.all(group.map(p=>p.keyboard.down('w')))
+  await driveTogether(group)
   await Promise.all(group.map(p=>p.waitForFunction(()=>+document.querySelector('#speed').textContent>36)))
   results.publicSpeeds=await Promise.all(group.map(p=>text(p,'speed')))
   await shot(c,'relay')
@@ -570,8 +602,7 @@ async function timeouts() {
   await c.fill('#roomCode',code)
   await allReady(a,3)
   await click(a,'roomStart')
-  await Promise.all(pages.map(p=>visible(p,'race')))
-  await Promise.all(pages.map(p=>p.keyboard.down('w')))
+  await driveTogether(pages)
   await Promise.all(pages.map(p=>p.waitForFunction(()=>+document.querySelector('#speed').textContent>40)))
   await b.close()
   const deadline=now()+22000
@@ -638,10 +669,12 @@ async function timing() {
 }
 try {
   await mkdir(dir,{recursive:true})
-  await ({party,timing,manage,public:publicPlay,cold:coldPlay,timeouts,launch,keyboard,static:staticRooms})[what]()
+  if(repeat)await repeatJoins({what,dir,results,driver,garage,click,visible,seats,allReady,quit,log,signal})
+  else await ({party,timing,manage,public:publicPlay,cold:coldPlay,timeouts,launch,keyboard,static:staticRooms})[what]()
   assert.deepEqual(results.errors,[])
   results.passed=true
 } catch(e) {
+  if(repeat)throw Error('Repeat pairing regression at '+e.stack.split('\n').find(line=>line.includes('rejoin.mjs')))
   if(isolated)throw Error('Static room regression at '+e.stack.split('\n').find(line=>line.includes('friends.mjs')))
   for(const [i,p] of pages.entries())await shot(p,'failure-'+i).catch(()=>{})
   throw e
@@ -649,5 +682,5 @@ try {
   results.duration=now()-start
   await writeFile(resolve(dir,'results.json'),JSON.stringify(results,null,2))
   await Promise.all(browsers.map(b=>b.close()))
-  await Promise.all([service?.close(),app.close()])
+  await Promise.all([service?.close(),signal?.close(),app.close()])
 }

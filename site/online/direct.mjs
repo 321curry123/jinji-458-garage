@@ -1,11 +1,14 @@
 // The first device owns the private lobby and referee. PeerServer discovers
 // the other devices; only the WebRTC data channel carries the game protocol.
-import {createLobby} from './host-core.mjs?v=114'
+import {createLobby} from './host-core.mjs?v=115'
 import {VERSION,isCode,isToken,isSlot} from './protocol.mjs?v=69'
 import {limiter} from './limits.mjs?v=113'
 import './vendor/peerjs.min.js?v=155'
 
 const clock=()=>performance.now()
+// A new phone-hosted room gets a new core. Retired PINs must outlive it
+// on this page, including when a room is reopened immediately.
+const retired=new Map()
 const guestID=()=> 'ctrlr-guest-'+Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-')
 async function address(code){
   if(!isCode(code))throw Error('Bad room code')
@@ -18,12 +21,12 @@ function write(channel,m,transient=false){
 }
 export function connectDirect({hello,onStatus,onMessage,onData}){
   const host=hello.type==='create'
-  const core=host?createLobby({now:clock,direct:true}):null
+  const core=host?createLobby({now:clock,direct:true,retired}):null
   const peers=new Set(),clients=new Set(),latencies=new Map()
   const permits=limiter(240,7200,clock)
   let active,upstream,hostClient,slot,key,ended=false,connected=false
   let currentCode='',registered='',deadline,heartbeat,retry,offset=0,best=Infinity
-  let lastBeat=clock(),lastPoll=clock(),lostAt=0,collisions=0
+  let lastBeat=clock(),lastPoll=clock(),lostAt=0,collisions=0,announced=false
   const later=m=>queueMicrotask(()=>receive(m))
   function stop(leave=false){
     if(ended)return
@@ -33,7 +36,7 @@ export function connectDirect({hello,onStatus,onMessage,onData}){
     if(!host && leave)write(upstream,{type:'leave'})
     connected=false
     for(const p of peers)p.destroy()
-    clients.clear();peers.clear()
+    clients.clear();peers.clear();latencies.clear()
   }
   function fail(reason){
     if(ended)return
@@ -74,24 +77,27 @@ export function connectDirect({hello,onStatus,onMessage,onData}){
         currentCode=m.invite.code
         register(currentCode)
       }
-      return
+      // A failed rotation must not take an already seated team down with
+      // the discovery socket. Hide the revoked PIN until registration.
+      if(!announced)return
+      m={...m,invite:null}
     }
     onMessage(m)
   }
   function accept(channel){
     if(ended||clients.size>=10||channel.label!=='ctrlr-113'){channel.close();return}
-    const c={ip:channel.peer,send:(m,t)=>write(channel,m,t),end:()=>channel.close(),last:clock(),channel}
+    const c={ip:channel.peer,send:(m,t)=>write(channel,m,t),end(){drop();channel.close()},last:clock(),channel}
     clients.add(c)
     const drop=()=>{
       if(!clients.delete(c))return
       if(!ended)core.disconnect(c)
     }
     channel.on('close',drop)
-    channel.on('error',()=>{drop();channel.close()})
+    channel.on('error',c.end)
     channel.on('data',m=>{
       if(ended||!clients.has(c))return
       if(!m||typeof m.type!=='string'||!permits.take(c)||JSON.stringify(m).length>8192){
-        drop();channel.close();return
+        c.end();return
       }
       c.last=clock()
       if(m.type==='echo'&&c.player){latencies.set(c.player.slot,clock()-c.sent);return}
@@ -100,6 +106,10 @@ export function connectDirect({hello,onStatus,onMessage,onData}){
       if(m.type==='signal')return
       core.receive(c,m)
     })
+  }
+  function registrationFailed(){
+    if(!announced)return fail('signal')
+    if(hostClient.player?.room.phase==='lobby')onMessage({type:'error',reason:'discovery'})
   }
   function reconnect(p){
     if(ended||p!==active||p.destroyed)return
@@ -115,33 +125,50 @@ export function connectDirect({hello,onStatus,onMessage,onData}){
       const id=await address(code)
       if(ended||code!==currentCode)return
       const previous=active
+      active=null
       if(previous&&!previous.destroyed)previous.disconnect()
       const p=active=new window.Peer(id,{debug:0})
       peers.add(p)
       clearTimeout(deadline)
-      deadline=setTimeout(()=>fail('pairing'),18000)
-      p.on('connection',channel=>p===active?accept(channel):channel.close())
+      const current=()=>!ended&&active===p&&code===currentCode
+      deadline=setTimeout(()=>{if(current())registrationFailed()},18000)
+      p.on('connection',channel=>current()?accept(channel):channel.close())
       p.on('open',()=>{
-        if(ended||active!==p)return
+        if(!current())return
         clearTimeout(deadline)
+        announced=true
+        collisions=0
         registered=code
         const r=hostClient.player?.room
         if(r?.phase==='lobby')send({type:'lock',locked:r.locked})
       })
-      p.on('disconnected',()=>reconnect(p))
-      p.on('error',e=>{
-        if(ended||active!==p)return
-        if(e.type==='unavailable-id'&&collisions++<3)return send({type:'renew'})
-        if(e.type==='network'||e.type==='socket-error')return reconnect(p)
-        if(p.destroyed||registered!==code)fail('pairing')
+      p.on('disconnected',()=>{
+        if(!current())return
+        if(registered===code){
+          registered=''
+          clearTimeout(deadline)
+          deadline=setTimeout(()=>{if(current())registrationFailed()},5000)
+        }
+        reconnect(p)
       })
-    }catch{fail('pairing')}
+      p.on('error',e=>{
+        if(!current())return
+        if(e.type==='unavailable-id'&&collisions++<3&&hostClient.player?.room.phase==='lobby')return send({type:'renew'})
+        if(e.type==='network'||e.type==='socket-error')return reconnect(p)
+        if(p.destroyed||registered!==code){
+          clearTimeout(deadline)
+          registrationFailed()
+        }
+      })
+    }catch{if(!ended&&code===currentCode)registrationFailed()}
   }
-  function joinLost(p){
+  function joinLost(p,reason='pairing'){
     if(ended||active!==p)return
+    clearTimeout(deadline)
+    clearTimeout(retry)
     active=null;upstream=null
     p.destroy();peers.delete(p)
-    if(!key)return fail('pairing')
+    if(!key)return fail(reason)
     if(!lostAt){lostAt=clock();connected=false;onStatus(false)}
     if(clock()-lostAt>11500)return fail('timeout')
     retry=setTimeout(join,700)
@@ -154,13 +181,17 @@ export function connectDirect({hello,onStatus,onMessage,onData}){
       peers.add(p)
       p.on('connection',c=>c.close())
       clearTimeout(deadline)
-      deadline=setTimeout(()=>joinLost(p),lostAt?4500:20000)
+      deadline=setTimeout(()=>joinLost(p,upstream?'pairing':'signal'),lostAt?4500:20000)
       p.on('open',()=>{
         if(ended||active!==p||upstream)return
-        const c=upstream=p.connect(id,{label:'ctrlr-113',serialization:'json',reliable:true})
+        try{upstream=p.connect(id,{label:'ctrlr-113',serialization:'json',reliable:true})}
+        catch{return joinLost(p)}
+        const c=upstream
+        if(!c)return joinLost(p)
         c.on('open',()=>{
+          if(ended||active!==p||upstream!==c)return
           best=Infinity;lastBeat=clock()
-          write(c,key?{type:'resume',key,v:VERSION,hidden:document.hidden}:{...hello,v:VERSION})
+          if(!write(c,key?{type:'resume',key,v:VERSION,hidden:document.hidden}:{...hello,v:VERSION}))joinLost(p)
         })
         c.on('data',m=>{
           if(ended||active!==p)return
@@ -173,7 +204,7 @@ export function connectDirect({hello,onStatus,onMessage,onData}){
       p.on('error',e=>{
         if(ended||p!==active||upstream?.open)return
         if(e.type==='peer-unavailable'&&!key)return fail('invite')
-        joinLost(p)
+        joinLost(p,['network','socket-error','socket-closed','server-error'].includes(e.type)?'signal':'pairing')
       })
     }catch{fail('pairing')}
   }
@@ -183,7 +214,7 @@ export function connectDirect({hello,onStatus,onMessage,onData}){
     if(host){
       core.expire();permits.clean()
       for(const c of clients){
-        if(awake&&now-c.last>14000){c.channel.close();continue}
+        if(awake&&now-c.last>14000){c.end();continue}
         c.sent=now;write(c.channel,{type:'echo'})
       }
       for(const p of peers)if(p!==active&&!Object.values(p.connections).some(v=>v.length)){p.destroy();peers.delete(p)}

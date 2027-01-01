@@ -1,4 +1,4 @@
-import {createFaceRoom,readRoom} from './face-room.mjs?v=114'
+import {createFaceRoom,readRoom} from './face-room.mjs?v=115'
 import {limiter} from './limits.mjs?v=113'
 import {REJOIN_MS} from './protocol.mjs?v=69'
 
@@ -78,8 +78,12 @@ export function connectFace({host,pc,control,drive,onMessage,onStatus,onData}) {
     write(control,{type:'ping',sent:t})
   }
   function connection() {
-    if(pc.connectionState==='failed'||pc.iceConnectionState==='failed')failed()
+    if(stopped)return
+    if(['failed','closed'].includes(pc.connectionState)||['failed','closed'].includes(pc.iceConnectionState))failed()
     else if(pc.connectionState==='disconnected'||pc.iceConnectionState==='disconnected')status(false)
+    // A transient ICE disconnect keeps both channels and the same seats.
+    // Probe immediately, but resume only on traffic from the other side.
+    else if(!connected&&(pc.connectionState==='connected'||pc.iceConnectionState==='completed'))pulse()
   }
   pc.onconnectionstatechange=pc.oniceconnectionstatechange=connection
   control.onclose=drive.onclose=control.onerror=drive.onerror=()=>failed()
@@ -114,8 +118,8 @@ export function connectFace({host,pc,control,drive,onMessage,onStatus,onData}) {
   const heartbeat=setInterval(pulse,800)
   queueMicrotask(()=>{
     if(stopped)return
-    onStatus(true)
     room?.refresh()
+    if(connected)onStatus(true)
     pulse()
   })
   return {

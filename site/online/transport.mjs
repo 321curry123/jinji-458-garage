@@ -29,8 +29,12 @@ function safeSend(ch,payload) {
 // Reliable race transitions stay on WS even after direct channels open.
 function peer({host,ice,signal,onData,relayOnly}) {
   let pc,drive,events,id,rtt,lastEcho=-Infinity,relay=false,alive=true
-  let pending=[],chain=Promise.resolve()
+  let pending=[],chain=Promise.resolve(),offering=false
   function close() {
+    for(const ch of [drive,events])if(ch){
+      ch.onopen=ch.onmessage=null
+      ch.close()
+    }
     if(pc) {
       pc.onicecandidate=pc.ondatachannel=null
       pc.close()
@@ -93,13 +97,16 @@ function peer({host,ice,signal,onData,relayOnly}) {
     chain=chain.then(()=>{if(alive)return job()}).catch(close)
   }
   function retry() {
-    if(relayOnly||!globalThis.RTCPeerConnection)return
+    if(!alive||offering||relayOnly||!globalThis.RTCPeerConnection)return
     if(!host)return signal({retry:true})
+    offering=true
     queue(async()=>{
-      const conn=connect(crypto.getRandomValues(new Uint32Array(1))[0])
-      bind(conn.createDataChannel('drive',{ordered:false,maxRetransmits:0}))
-      bind(conn.createDataChannel('events'))
-      await describe(conn)
+      try {
+        const conn=connect(crypto.getRandomValues(new Uint32Array(1))[0])
+        bind(conn.createDataChannel('drive',{ordered:false,maxRetransmits:0}))
+        bind(conn.createDataChannel('events'))
+        await describe(conn)
+      } finally {offering=false}
     })
   }
   function accept(m) {
@@ -169,16 +176,21 @@ export function connectRoom({url,hello,onMessage,onData,onStatus}) {
     clearTimeout(retry)
     clearInterval(heartbeat)
     disposePeers()
-    socket?.close()
+    const ws=socket
+    socket=undefined
+    ws?.close()
   }
   function fail(reason) {
+    if(stopped)return
     shutdown()
     onMessage({type:'closed',reason})
   }
   function ping() {send({type:'ping',sent:stamp()})}
   function lost() {
     if(stopped)return
+    socket=undefined
     clearTimeout(opener)
+    clearTimeout(retry)
     connected=false
     disposePeers()
     if(!key)return fail('service')
@@ -216,6 +228,7 @@ export function connectRoom({url,hello,onMessage,onData,onStatus}) {
       lastBeat=stamp()
       let m
       try {m=JSON.parse(e.data)}catch{return}
+      if(!m||typeof m.type!=='string')return
       if(m.type==='pong') {
         rtt=stamp()-m.sent
         if(rtt<best) {

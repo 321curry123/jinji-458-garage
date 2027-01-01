@@ -343,7 +343,7 @@ async function checkWebKit() {
   report.syntheticQR=await p.evaluate(async()=>{
     const {encode}=await import('./online/vendor/uqr.mjs?v=68')
     await import('./online/vendor/jsQR.js?v=1.4.0')
-    const {readFrame}=await import('./online/scanner.mjs?v=114')
+    const {readFrame}=await import('./online/scanner.mjs?v=115')
     const sample='WebKit-No-Meeting-Test-Only_0123456789'.repeat(24).slice(0,850)
     const {size,data}=encode(sample,{border:4,ecc:'M'})
     const canvas=document.createElement('canvas')

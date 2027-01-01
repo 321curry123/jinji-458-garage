@@ -57,6 +57,100 @@ function fixture(approval=true,direct=false) {
   return {host,client,accept,start,tick(ms){time+=ms;lobby.expire()}}
 }
 
+test('a fresh private join replaces only its own abandoned reservation, even at capacity',()=>{
+  for(const direct of [false,true]){
+    const {host,client,start}=fixture(false,direct)
+    const {code,token}=host.state.invite
+    const visit='V'.repeat(22)
+    const first=client(),second=client(),third=client(),again=client()
+    first.post('join',{code,visit})
+    const old=first.welcome.key
+    assert.ok(!JSON.stringify(host.state).includes(visit))
+    const duplicate=client()
+    duplicate.post('join',{code,visit})
+    assert.equal(duplicate.error,'pending')
+    assert.equal(first.ended,undefined)
+    second.post('join',{code,visit:'S'.repeat(22)})
+    third.post('join',{code})
+    first.drop()
+    const other=client()
+    other.post('join',{code,visit:'X'.repeat(22)})
+    assert.equal(other.error,'full')
+    const preview=client()
+    preview.post('preview',{token})
+    assert.equal(preview.error,'full')
+    const returning=client()
+    returning.post('preview',{token,visit})
+    assert.equal(returning.last('preview').count,4)
+    assert.equal(returning.welcome,undefined)
+    assert.equal(host.state.players[1].connected,false)
+    again.post('join',{token,visit})
+    assert.equal(again.welcome.slot,1)
+    assert.notEqual(again.welcome.key,old)
+    assert.ok(host.state.players.every(p=>p.connected))
+    const stale=client()
+    stale.post('resume',{key:old})
+    assert.equal(stale.error,'expired')
+    start(again,second,third)
+    again.drop()
+    const late=client()
+    late.post('join',{code,visit})
+    assert.equal(late.error,'started')
+    const resume=client()
+    resume.post('resume',{key:again.welcome.key})
+    assert.equal(resume.welcome.slot,1)
+    assert.equal(resume.state.phase,'race')
+  }
+})
+
+test('an abandoned guest still needs the current invitation, unlocked room and fresh approval',()=>{
+  for(const direct of [false,true]){
+    const {host,client}=fixture(false,direct)
+    const visit='H'.repeat(22)
+    const {code}=host.state.invite
+    const guest=client()
+    guest.post('join',{code,visit})
+    guest.drop()
+    host.post('lock',{locked:true})
+    const blocked=client()
+    blocked.post('join',{code,visit})
+    assert.equal(blocked.error,'locked')
+    host.post('renew')
+    host.post('lock',{locked:false})
+    host.post('approval',{enabled:true})
+    const stale=client()
+    stale.post('join',{code,visit})
+    assert.equal(stale.error,'invite')
+    assert.equal(host.state.players[1].connected,false)
+    const again=client(),duplicate=client()
+    again.post('join',{token:host.state.invite.token,visit})
+    assert.equal(again.welcome,undefined)
+    assert.ok(again.last('waiting'))
+    assert.equal(host.state.players.filter(Boolean).length,1)
+    duplicate.post('join',{token:host.state.invite.token,visit})
+    assert.equal(duplicate.error,'pending')
+    assert.equal(host.state.queue,1)
+    host.post('decide',{id:host.state.pending.id,accept:true})
+    assert.equal(again.welcome.slot,1)
+    assert.equal(host.state.players.filter(Boolean).length,2)
+  }
+})
+
+test('back-to-back direct hosts retire the old six digits even if the first draw repeats',t=>{
+  const random=crypto.getRandomValues.bind(crypto)
+  t.mock.method(crypto,'getRandomValues',a=>a instanceof Uint32Array?a.fill(17):random(a))
+  const retired=new Map()
+  const rooms=()=>createLobby({direct:true,retired,now:()=>100})
+  const a=rooms(),b=rooms()
+  const host=()=>({ip:'self',end(){},send(m){if(m.invite)this.invite=m.invite}})
+  const first=host(),next=host()
+  a.receive(first,{type:'create',rules,v:VERSION})
+  a.disconnect(first,true)
+  b.receive(next,{type:'create',rules,v:VERSION})
+  assert.notEqual(first.invite.code,next.invite.code)
+  assert.notEqual(first.invite.token,next.invite.token)
+})
+
 test('the two-seat shortcut cannot be requested over PeerJS or the room service',()=>{
   for(const direct of [false,true]) {
     const {host,client}=fixture(false,direct)
@@ -695,12 +789,12 @@ test('allowlist covers shipped game assets, no directories, drafts or repository
   const html=readFileSync(new URL('../site/index.html',import.meta.url),'utf8')
   assert.ok(html.includes('<meta name="neon-room" content="">'))
   assert.equal(html.match(/garage31\.js\?v=114/g)?.length,2)
-  assert.match(html,/friends\.js\?v=114/)
-  assert.match(html,/online\/lobby\.css\?v=114/)
+  assert.match(html,/friends\.js\?v=115/)
+  assert.match(html,/online\/lobby\.css\?v=115/)
   const code=readFileSync(new URL('../site/garage31.js',import.meta.url),'utf8')
   assert.match(code,/race\.js\?v=114/)
   const entry=readFileSync(join(root,'friends.js'),'utf8')
-  assert.match(entry,/online\/lobby\.mjs\?v=114/)
+  assert.match(entry,/online\/lobby\.mjs\?v=115/)
 })
 
 test('Shanghai mode cards serve three local images, including a dedicated drift cover',()=>{
@@ -767,9 +861,10 @@ test('Pages imports, the host worker and dynamic districts stay in one versioned
   assert.equal(versions.get('showroom.css'),'?v=112')
   assert.equal(versions.get('drive-controls.mjs'),'?v=105')
   for(const key of ['cockpit.mjs'])assert.equal(versions.get(key),'?v=103',key)
-  for(const key of ['friends.js','garage31.js','race.js','online/lobby.mjs','online/lobby.css','online/link.mjs',
+  for(const key of ['garage31.js','race.js','online/link.mjs','online/pair-code.mjs'])assert.equal(versions.get(key),'?v=114',key)
+  for(const key of ['friends.js','online/lobby.mjs','online/lobby.css','online/transport.mjs',
     'online/direct.mjs','online/host-core.mjs','online/face.mjs','online/face-wire.mjs','online/face-room.mjs',
-    'online/scanner.mjs','online/pairing.mjs','online/pair-code.mjs'])assert.equal(versions.get(key),'?v=114',key)
+    'online/scanner.mjs','online/pairing.mjs'])assert.equal(versions.get(key),'?v=115',key)
   assert.equal(versions.get('online/vendor/jsQR.js'),'?v=1.4.0')
   for(const key of ['lobby.js','landmarks.mjs',
     'west-bund.mjs','course.mjs','course-props.mjs','challenges.mjs','gantry.mjs','guide.mjs','legend.mjs',
@@ -787,7 +882,7 @@ test('Pages imports, the host worker and dynamic districts stay in one versioned
   assert.equal(versions.get('street-reflection.mjs'),'?v=67')
   for(const key of ['worker','match','presentation','driver'])
     assert.equal(versions.get('online/'+key+'.mjs'),'?v=107',key)
-  for(const key of ['protocol','transport','recovery'])
+  for(const key of ['protocol','recovery'])
     assert.equal(versions.get('online/'+key+'.mjs'),'?v=69',key)
 })
 

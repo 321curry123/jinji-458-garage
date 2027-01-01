@@ -108,6 +108,40 @@ test('a peer sending only heartbeats cannot leave the guest waiting for a seat i
   assert.ok(b.pc.closed&&!b.wire.connected)
 })
 
+test('brief ICE loss probes the same channels and only resumes after a peer reply',async t=>{
+  const {a,b,flush,beats}=await pair(t)
+  const late=a.pc.oniceconnectionstatechange
+  a.control.drop=b.control.drop=true
+  for(const p of [a,b]){
+    p.pc.iceConnectionState='disconnected'
+    p.pc.oniceconnectionstatechange()
+    p.pc.onconnectionstatechange()
+    assert.deepEqual(p.online,[true,false])
+    assert.equal(p.wire.connected,false)
+  }
+  for(const p of [a,b]){
+    p.pc.iceConnectionState='completed'
+    p.pc.oniceconnectionstatechange()
+  }
+  await flush()
+  assert.ok(!a.wire.connected&&!b.wire.connected)
+  a.control.drop=b.control.drop=false
+  a.pc.oniceconnectionstatechange()
+  await flush()
+  for(const p of [a,b]){
+    assert.deepEqual(p.online,[true,false,true])
+    assert.equal(p.wire.connected,true)
+    assert.equal(p.states.at(-1).hold,false)
+    assert.equal(p.states.at(-1).players.filter(Boolean).length,2)
+  }
+  a.wire.leave()
+  await flush()
+  a.pc.iceConnectionState='failed'
+  late()
+  assert.equal(beats.size,0)
+  assert.deepEqual(a.online,[true,false,true])
+})
+
 test('explicit exit releases both sides once without a retry loop',async t=>{
   const {a,b,beats,flush}=await pair(t)
   a.wire.leave()

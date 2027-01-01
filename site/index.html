@@ -271,7 +271,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 <script type="module" src="tuning.js?v=83"></script><link rel="stylesheet" href="rosso/style.css?v=68">
 <link rel="stylesheet" href="quality.css?v=60">
 <link rel="stylesheet" href="compact.css?v=105">
-<link rel="stylesheet" href="online/lobby.css?v=114">
+<link rel="stylesheet" href="online/lobby.css?v=115">
 <meta name="neon-room" content="">
 <meta name="theme-color" content="#061425">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -426,6 +426,10 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
  </form>
 </dialog>
 </main>
+<div id="roomToast" hidden role="alert" aria-atomic="true">
+ <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M15 4Q16 2 17 4L30 26Q31 28 28 28H4Q1 28 2 26Z"/><path d="M16 11v7m0 5v.2"/></svg>
+ <div><strong id="roomToastTitle"></strong><span id="roomToastText"></span></div>
+</div>
 <dialog id="onlineRoom" aria-labelledby="roomTitle">
  <div class="roomHead">
   <div><small id="roomBrand">CTRL//R · 失控键　/　2–4 人</small><h2 id="roomTitle">面对面联机</h2></div>
@@ -783,7 +787,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 </script>
 <script src="lobby.js?v=107"></script>
 <template id="garageScript"><script src="garage31.js?v=114"></script></template>
-<script defer src="friends.js?v=114"></script>
+<script defer src="friends.js?v=115"></script>
 <script defer src="interaction.js?v=88"></script>
 </body>
 </html>

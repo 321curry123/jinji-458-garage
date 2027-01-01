@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {parkSeat,clearSeat,takeSeat} from '../site/online/recovery.mjs'
+import {connectRoom} from '../site/online/transport.mjs'
 import {SHARE_MS,REJOIN_MS} from '../site/online/protocol.mjs'
 
 const endpoint='wss://127.0.0.1:8194/room'
@@ -73,4 +74,47 @@ test('damaged or disabled tab storage cannot claim a seat or prevent voluntary e
   assert.equal(parkSeat(endpoint,host,lobby),false)
   assert.equal(takeSeat(endpoint),null)
   assert.doesNotThrow(clearSeat)
+})
+
+test('a closed or cancelled service socket cannot replace a later attempt or restart its timer',async t=>{
+  const sockets=[],tasks=new Map(),events=[]
+  const old=Object.getOwnPropertyDescriptor(globalThis,'WebSocket')
+  class Socket {
+    static OPEN=1
+    constructor(){sockets.push(this);this.readyState=1}
+    send(){}
+    close(){this.readyState=3;this.onclose?.()}
+    deliver(type,extra={}){this.onmessage({data:JSON.stringify({type,...extra})})}
+  }
+  Object.defineProperty(globalThis,'WebSocket',{configurable:true,value:Socket})
+  t.after(()=>old?Object.defineProperty(globalThis,'WebSocket',old):delete globalThis.WebSocket)
+  t.mock.method(globalThis,'setTimeout',(fn,ms)=>{tasks.set(fn,ms);return fn})
+  t.mock.method(globalThis,'clearTimeout',fn=>tasks.delete(fn))
+  const start=()=>connectRoom({url:endpoint,hello:{type:'join',code:'000123'},
+    onStatus:value=>events.push(value),onMessage:m=>events.push(m.type),onData:()=>events.push('data')})
+  const first=start()
+  t.after(()=>first.leave())
+  await Promise.resolve()
+  const oldSocket=sockets[0]
+  oldSocket.deliver('welcome',{key:'k'.repeat(22),slot:1,ice:[],now:0})
+  oldSocket.close()
+  assert.deepEqual(events,[true,false])
+  oldSocket.deliver('room')
+  oldSocket.deliver('closed')
+  oldSocket.onclose()
+  assert.equal(tasks.size,1)
+  const [late]=tasks.keys()
+  first.leave()
+  const next=start()
+  t.after(()=>next.leave())
+  await Promise.resolve()
+  late()
+  assert.equal(sockets.length,2)
+  sockets[1].deliver('welcome',{key:'r'.repeat(22),slot:2,ice:[],now:10})
+  oldSocket.deliver('closed')
+  assert.deepEqual(events,[true,false,true])
+  assert.equal(next.slot,2)
+  assert.equal(tasks.size,0)
+  next.leave()
+  assert.equal(next.connected,false)
 })

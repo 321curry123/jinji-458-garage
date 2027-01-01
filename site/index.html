@@ -6,10 +6,8 @@
 <link rel="apple-touch-icon" href="ctrl-r-180.png">
 <template id="garagePreload">
 <link rel="preload" href="cover30.webp" as="image" fetchpriority="high">
-<link rel="preload" href="garage31.js?v=103" as="script">
+<link rel="preload" href="garage31.js?v=107" as="script">
 <link rel="modulepreload" href="display.mjs?v=67">
-<link rel="preload" href="italia30.glb" as="fetch" crossorigin>
-<link rel="preload" href="rosso/cabin.glb" as="fetch" crossorigin>
 <link rel="preload" href="rosso/lake.webp" as="image">
 <link rel="preload" href="lakeside-30.webp" as="image">
 <link rel="preload" href="eastbank-30.webp" as="image">
@@ -27,11 +25,11 @@
 <script>
 // Only the Pages build supplies content-addressed, lossless downloads.
 const packedModels='DecompressionStream' in window ? /*pages-models*/{} : {}
-window.garageModel=async (url,signal)=>{
+async function loadGarageBytes(url,signal,priority='auto'){
  const packed=packedModels[url.split('?')[0]]
  if(packed){
   try{
-   const response=await fetch(packed,{signal,cache:'force-cache'})
+   const response=await fetch(packed,{signal,priority,cache:'force-cache'})
    if(!response.ok)throw Error('Packed model unavailable')
    const decoded=response.body.pipeThrough(new DecompressionStream('gzip'))
    return await new Response(decoded).arrayBuffer()
@@ -40,9 +38,29 @@ window.garageModel=async (url,signal)=>{
    // A stale deployment or unsupported stream still has the original GLB.
   }
  }
- const raw=await fetch(url,{signal})
+ const raw=await fetch(url,{signal,priority})
  if(!raw.ok)throw Error('Model unavailable: '+url)
  return raw.arrayBuffer()
+}
+// Own each speculative request until its first consumer. WebKit can otherwise
+// issue a second fetch when consuming a preloaded compressed model.
+const waitingModels=new Map()
+function warmModel(url,priority){
+ if(waitingModels.has(url))return
+ const controller=new AbortController()
+ const job={controller,bytes:loadGarageBytes(url,controller.signal,priority)}
+ waitingModels.set(url,job)
+ job.bytes.catch(()=>{if(waitingModels.get(url)===job)waitingModels.delete(url)})
+}
+window.garageModel=async (url,signal)=>{
+ const job=waitingModels.get(url)
+ if(!job)return loadGarageBytes(url,signal)
+ waitingModels.delete(url)
+ const cancel=()=>job.controller.abort()
+ if(signal?.aborted)cancel()
+ else signal?.addEventListener('abort',cancel,{once:true})
+ try{return await job.bytes}
+ finally{signal?.removeEventListener('abort',cancel)}
 }
 // An invitation shows the seat preview before downloading a single model.
 ;(()=>{
@@ -51,23 +69,18 @@ window.garageModel=async (url,signal)=>{
  if(location.hash.startsWith('#join=')||resume)document.documentElement.dataset.invited='true'
  else {
   const assets=document.getElementById('garagePreload').content.cloneNode(true)
-  for(const link of assets.querySelectorAll('[as=fetch]')){
-   const path=packedModels[link.getAttribute('href')]
-   if(path)link.href=path
-  }
   document.head.append(assets)
+  warmModel('italia30.glb','high')
+  warmModel('rosso/cabin.glb','high')
   window.warmDefaultCar=()=>{
    if(location.search.includes('manual')||navigator.connection?.saveData)return
-   const rx=document.createElement('link')
-   rx.rel='preload';rx.as='fetch';rx.crossOrigin='anonymous';rx.fetchPriority='low'
-   rx.href=packedModels['rx7.glb']||'rx7.glb?v=77'
-   document.head.append(rx)
+   warmModel('rx7.glb?v=77','low')
   }
  }
 })()
 </script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="CTRL//R · 失控键。探索五款 3D 车模，驾驶 458 Italia、SF90 Spider、Huracán、Urus SE 或 RX-7 FD 挑战苏州金鸡湖、香港维港与上海北外滩的城市赛道。">
+<meta name="description" content="CTRL//R · 失控键。探索五款 3D 车模，驾驶 458 Italia、SF90 Spider、Huracán、Urus SE 或 RX-7 FD 挑战苏州金鸡湖、香港维港、上海北外滩与徐汇滨江的城市赛道。">
 <meta name="color-scheme" content="dark"><title>CTRL//R · 失控键</title>
 <style>
 :root{color-scheme:dark;--bg:#0a1013;--panel:#10191c;--line:#2b3a3e;--text:#eff5f4;--sub:#a8b9bc;--yellow:#ffd44a;--cyan:#61eee3;font-family:system-ui,-apple-system,"PingFang SC",sans-serif}
@@ -252,7 +265,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 <script type="module" src="driving-guide.mjs?v=55"></script>
 <script type="module" src="tuning.js?v=83"></script><link rel="stylesheet" href="rosso/style.css?v=68">
 <link rel="stylesheet" href="quality.css?v=60">
-<link rel="stylesheet" href="compact.css?v=93">
+<link rel="stylesheet" href="compact.css?v=105">
 <link rel="stylesheet" href="online/lobby.css?v=69">
 <meta name="neon-room" content="">
 <meta name="theme-color" content="#061425">
@@ -261,8 +274,8 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 <meta name="apple-mobile-web-app-title" content="CTRL//R · 失控键">
 <link rel="manifest" href="neon-manifest.json?v=90">
 
-<script type="module" src="compact.mjs?v=91"></script>
-<link rel="stylesheet" href="grid.css?v=97"><link rel="stylesheet" href="session82.css?v=94"><link rel="stylesheet" href="showroom.css?v=103">
+<script type="module" src="compact.mjs?v=105"></script>
+<link rel="stylesheet" href="grid.css?v=112"><link rel="stylesheet" href="session82.css?v=94"><link rel="stylesheet" href="showroom.css?v=112">
 </head>
 <body>
 <header><div><p class="placename">金鸡湖 · 夜间展厅</p><h1>Ferrari <span>458</span> Italia</h1></div><div id="status" class="status" role="status" aria-busy="true">载入 3D</div></header>
@@ -323,7 +336,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
     </section>
 <div id="carSwitch" role="group" aria-label="选择车型" hidden>
   <button id="previousCar" aria-label="上一辆车"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
-  <button id="chooseCar" aria-expanded="false" aria-controls="carList"><strong aria-live="polite"></strong><span aria-hidden="true"></span></button>
+  <button id="chooseCar" aria-expanded="false" aria-controls="carList"><strong aria-live="polite"></strong></button>
   <button id="nextCar" aria-label="下一辆车"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
 </div>
 <div id="showActions" role="group" aria-label="展车演示" hidden></div>
@@ -416,17 +429,17 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
   <button id="roomClose" aria-label="关闭面对面联机">×</button>
  </div>
  <section id="roomOffline" class="roomBox" hidden>
-  <h3>这个站点暂未开放好友房</h3>
-  <p>单机模式都可以玩。面对面联机需要连接房间服务，目前这里还不能开房或输入房号。</p>
-  <details><summary>已在同一 Wi-Fi？</summary>
-   <p>如果现场已开启局域网游戏，请打开组织者提供的游戏地址，在那里点「面对面联机」。只连上同一 Wi-Fi 还不能建房。</p>
+  <h3>当前浏览器无法直连</h3>
+  <p>请在 Safari 或 Chrome 中打开 <a href="https://duang28.github.io/ctrl-r/">联机网页版</a>，允许本地网络访问。</p>
+  <details><summary>同一 Wi-Fi 下如何使用电脑开房？</summary>
+   <p>如需使用局域网模式，可用电脑运行房间服务。先用手机或 iPad 打开电脑提供的局域网地址，点「面对面联机」→「开好友房」。另一台设备用相机扫房间二维码，点「入座」，或在局域网页面输入六位房号。</p>
   </details>
   <button id="roomOfflineBack" class="roomPrimary">返回游戏</button>
  </section>
  <div id="roomSetup" hidden>
   <div class="roomColumns">
    <section class="roomBox roomPrivate">
-    <small>01　/　私人房间</small>
+    <small id="privateLabel">01　/　私人房间</small>
     <h3>和朋友跑一场</h3>
     <p id="roomDefault"></p>
     <button id="roomCreate" class="roomPrimary">开好友房　❯❯</button>
@@ -558,7 +571,29 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
  <div id="cockpit" hidden aria-hidden="true"></div>
  <button id="nitro" hidden data-btn="boost" aria-label="氮气加速，漂移回正或通过氮气门补充" title="氮气 · Shift　漂移回正或穿门补充"><span>N₂O</span><span id="charge"></span><kbd>Shift</kbd></button>
  <div id="shifts" hidden><button aria-label="降挡" id="shiftDown" title="降挡 Q">−</button><button aria-label="升挡" id="shiftUp" title="升挡 E">+</button></div>
- <div class="arrows" role="group" aria-label="左右拖动转向，松手回中"><span class="steerRail" aria-hidden="true"></span><span class="steerKnob" aria-hidden="true"><i></i></span><button data-btn="left" aria-label="左转"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M29 10 16 24 29 38" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/></svg></button><button data-btn="right" aria-label="右转"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M19 10 32 24 19 38" stroke-linecap="round" stroke-linejoin="round" stroke-width="5"/></svg></button></div>
+ <div class="arrows" id="steerRail" role="slider" tabindex="0" aria-label="水平拖动转向，松手回正" aria-orientation="horizontal" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+  <svg viewBox="0 0 360 164" aria-hidden="true" focusable="false">
+<defs>
+<linearGradient id="rail-glass" x1="0" y1="0" x2=".15" y2="1"><stop stop-color="#93accdea"/><stop offset=".08" stop-color="#4a546adf"/><stop offset=".45" stop-color="#27283ac2"/><stop offset=".9" stop-color="#1a182fdc"/><stop offset="1" stop-color="#544e79de"/></linearGradient>
+<linearGradient id="rail-edge" x1=".1" x2=".95" y1="0" y2=".75"><stop stop-color="#f0f9ff"/><stop offset=".3" stop-color="#8da1bf"/><stop offset=".6" stop-color="#45435c"/><stop offset=".98" stop-color="#cdb5ff"/></linearGradient>
+<linearGradient id="rail-pearl" x1=".28" x2=".68" y1="0" y2="1"><stop stop-color="white"/><stop offset=".1" stop-color="#effaff"/><stop offset=".35" stop-color="#ccdeff"/><stop offset=".57" stop-color="#f0e9ff"/><stop offset=".89" stop-color="#b19beb"/><stop offset="1" stop-color="#ede7ff"/></linearGradient>
+<linearGradient id="rail-guide"><stop stop-color="white" stop-opacity="0"/><stop offset=".5" stop-color="#d5d9ff"/><stop offset="1" stop-color="white" stop-opacity="0"/></linearGradient>
+</defs>
+<path d="M40 44H320Q342 44 336 65L324 105Q320 119 303 119H57Q40 119 36 105L24 65Q18 44 40 44Z" fill="url(#rail-glass)" stroke="url(#rail-edge)" stroke-width="2"/>
+<path d="M39 47H321" stroke="url(#rail-guide)" stroke-width="2" fill="none"/>
+<path d="M43 109Q47 115 57 115H303Q313 115 317 109" stroke="#c0adff" stroke-opacity=".36" stroke-width="2" fill="none"/>
+<path d="M171.4 80l-2 -8M162.8 80l-2 -8M154.2 80l-2 -8M137.0 80l-2 -8M128.4 80l-2 -8M119.8 80l-2 -8M102.6 80l-2 -8M94.0 80l-2 -8M85.4 80l-2 -8M68.2 80l-2 -8M59.6 80l-2 -8M51.0 80l-2 -8" stroke="#d4defb" stroke-opacity=".56" stroke-width="1.6"/><path d="M145.6 80l-4 -14M111.2 80l-4 -14M76.8 80l-4 -14" stroke="#e7eeff" stroke-width="2.5"/>
+<path d="M188.6 80l2 -8M197.2 80l2 -8M205.8 80l2 -8M223.0 80l2 -8M231.6 80l2 -8M240.2 80l2 -8M257.4 80l2 -8M266.0 80l2 -8M274.6 80l2 -8M291.8 80l2 -8M300.4 80l2 -8M309.0 80l2 -8" stroke="#d4defb" stroke-opacity=".56" stroke-width="1.6"/><path d="M214.4 80l4 -14M248.8 80l4 -14M283.2 80l4 -14" stroke="#e7eeff" stroke-width="2.5"/>
+<path d="M55 93H305" stroke="#09081d" stroke-width="7" stroke-linecap="round" fill="none"/>
+<path d="M55 95H305" stroke="#a79dc477" stroke-width="1.3" fill="none"/>
+<path class="railLeft" d="M180 93H69" pathLength="1"/><path class="railRight" d="M180 93H291" pathLength="1"/>
+<g class="steerKnob"><g transform="translate(180 85) scale(1.08 1.22)">
+<path d="M-35 -27 Q-34 -36 -24 -37 Q0 -40 24 -37 Q34 -36 35 -27 L30 21 Q29 32 18 33 L-18 33 Q-29 32 -30 21Z" fill="url(#rail-pearl)" stroke="#f8faff" stroke-width="1.3"/>
+<path d="M-21 -33Q0 -36 21 -33" fill="none" stroke="white" stroke-width="2"/>
+<path d="M-10 -6v13M0 -12v25M10 -6v13" stroke="#564d77" stroke-width="3.3" stroke-linecap="round"/>
+<path d="M-6 26h12" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/></g></g>
+  </svg>
+ </div>
  <div class="meter"><b id="speed"></b><span class="unit">KM/H</span><i id="gear"></i>
  <svg class="arc" viewBox="0 0 304 115" fill="none" aria-hidden="true">
  <defs><linearGradient id="power"><stop stop-color="#deff35"/><stop offset=".82" stop-color="#eeff90"/><stop offset="1" stop-color="white"/></linearGradient></defs>
@@ -587,7 +622,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 </div></section><div class="sheet"><small>01　 /　 JINJI LAKE　 +　 458 ITALIA</small><strong id="rt"></strong><div id="stats"></div><button id="resume">继续驾驶</button>
 <button id="qualityMenu" type="button" aria-controls="qualityDialog" aria-haspopup="dialog">画质设置</button><button id="roadTraffic" hidden aria-pressed="true" type="button">城市车流　开</button><button id="mirrorMode" hidden>后视镜</button><button id="passToggle" hidden>竞速调侃</button><button id="passVolume" hidden>超车音效</button><button id="guide" hidden></button><button id="practice" hidden>练习 S 弯</button><button id="retry">重新挑战</button><button id="back">返回车库</button></div></div>
 </div>
-<footer>车模 <a href="https://sketchfab.com/3d-models/2013-ferrari-458-italia-168d1668d7084df982258a1fd01b5034">OUTPISTON · 2013 Ferrari 458 Italia</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a> · 网页调整了方向、尺寸与材质。面板、底架、制动、悬架与动力总成为风格化示意。金鸡湖环景根据洲际酒店实拍与周边地标艺术还原。维多利亚港为手绘环景，白玉兰观景台与周边天际线为艺术重构。<br>声浪 <a href="https://commons.wikimedia.org/wiki/File:Ferrari_458_Italia.ogg">Ferrari 458 Italia · Edvvc / Ed Pond</a> · 2010 古德伍德速度节起步实录 · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> · 已转码、调节音量并加入淡入淡出。<br><a href="https://sketchfab.com/3d-models/2021-ferrari-sf90-spider-91dac0d8576c4c69a7a74ad585732b43">2021 Ferrari SF90 Spider · Res1n</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 调整车漆、玻璃、网格和车门结构 · <a href="https://sketchfab.com/models/2071701c66d044f988ea610838fd690a">YEEZY HURACAN / Hammad</a> · <a href="https://sketchfab.com/models/499b1b714c6844d080dc737d6ccb4d29">Lamborghini Urus SE / Car2022 · 四门分件及内饰改色</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 调整尺寸、车漆和材质。<br>声浪素材 · <a href="https://commons.wikimedia.org/wiki/File:Ferrari_SF90_-_engine_and_exhaust_sound_%28YouTube_hxXRbb6VFZw%29.opus">SF90 / Hungarian Supercar Spotters</a> · <a href="https://commons.wikimedia.org/wiki/File:Lamborghini_Urus_-_engine_and_exhaust_sound_%28YouTube_VohRqzrnZ2U%29.opus">URUS / Hungarian Supercar Spotters</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、均衡及混入合成胎噪。458 漂移混音沿用 CC BY-SA 3.0。车门、内饰和灯光为风格化改编。<br>Huracán EVO Spyder · <a href="https://freesound.org/people/JaimeLopes/sounds/564375/">Lamborghini Sounds / JaimeLopes</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 启动与行驶实录剪辑、均衡及音量调整，漂移版本混入合成胎噪。<br>RX-7 FD · <a href="https://sketchfab.com/3d-models/mazda-rx-7-9b06522c4bf84ee0908f4482ee4a506e">Mazda RX 7 / hidan1199</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 车漆、座舱和车门改编。<a href="https://commons.wikimedia.org/wiki/File:Mazda_RX-7_-_engine_and_exhaust_sound_(YouTube_4z0y1H2REvE).opus">RX-7 声浪 / Taz Ringer</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、调音及胎噪混音。</footer>
+
 
 
 <div class="guideActions" role="group" aria-label="游戏帮助" hidden>
@@ -635,7 +670,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
   </div>
   <div role="tabpanel" id="mobileHelp" aria-labelledby="mobileTab" tabindex="0">
    <dl>
-    <dt>转向</dt><dd><kbd>❮</kbd> <kbd>❯</kbd> 左手按住，左右滑动换向</dd>
+    <dt>转向</dt><dd>在转向滑块附近按住，水平拖动，松手回正。</dd>
     <dt>加减速</dt><dd><kbd>刹车</kbd> <kbd>油门</kbd> 右手按住踏板，滑动切换</dd>
     <dt>漂移</dt><dd><kbd>手刹</kbd> 转向按手刹起漂，给油维持，松手反打回正</dd>
     <dt>氮气</dt><dd><kbd>N₂O</kbd> 按住喷射，漂移回正或穿门补充</dd>
@@ -656,6 +691,9 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
    </dl>
   </div>
   <p>默认自动挡。赛前可在「车辆调校」勾选手动换挡或调整氮气开关，再点「保存设置」。四车竞速时，可在暂停菜单关闭「竞速调侃」或调低「超车音效」。关闭指南后，请重新按下驾驶键。</p>
+  <details class="credits"><summary>车模、场景与音效署名</summary>
+   <footer>车模 <a href="https://sketchfab.com/3d-models/2013-ferrari-458-italia-168d1668d7084df982258a1fd01b5034">OUTPISTON · 2013 Ferrari 458 Italia</a> · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a> · 网页调整了方向、尺寸与材质。面板、底架、制动、悬架与动力总成为风格化示意。金鸡湖环景根据洲际酒店实拍与周边地标艺术还原。维多利亚港为手绘环景，白玉兰观景台与周边天际线为艺术重构。<br>声浪 <a href="https://commons.wikimedia.org/wiki/File:Ferrari_458_Italia.ogg">Ferrari 458 Italia · Edvvc / Ed Pond</a> · 2010 古德伍德速度节起步实录 · <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</a> · 已转码、调节音量并加入淡入淡出。<br><a href="https://sketchfab.com/3d-models/2021-ferrari-sf90-spider-91dac0d8576c4c69a7a74ad585732b43">2021 Ferrari SF90 Spider · Res1n</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 调整车漆、玻璃、网格和车门结构 · <a href="https://sketchfab.com/models/2071701c66d044f988ea610838fd690a">YEEZY HURACAN / Hammad</a> · <a href="https://sketchfab.com/models/499b1b714c6844d080dc737d6ccb4d29">Lamborghini Urus SE / Car2022 · 四门分件及内饰改色</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 调整尺寸、车漆和材质。<br>声浪素材 · <a href="https://commons.wikimedia.org/wiki/File:Ferrari_SF90_-_engine_and_exhaust_sound_%28YouTube_hxXRbb6VFZw%29.opus">SF90 / Hungarian Supercar Spotters</a> · <a href="https://commons.wikimedia.org/wiki/File:Lamborghini_Urus_-_engine_and_exhaust_sound_%28YouTube_VohRqzrnZ2U%29.opus">URUS / Hungarian Supercar Spotters</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、均衡及混入合成胎噪。458 漂移混音沿用 CC BY-SA 3.0。车门、内饰和灯光为风格化改编。<br>Huracán EVO Spyder · <a href="https://freesound.org/people/JaimeLopes/sounds/564375/">Lamborghini Sounds / JaimeLopes</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 启动与行驶实录剪辑、均衡及音量调整，漂移版本混入合成胎噪。<br>RX-7 FD · <a href="https://sketchfab.com/3d-models/mazda-rx-7-9b06522c4bf84ee0908f4482ee4a506e">Mazda RX 7 / hidan1199</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · 车漆、座舱和车门改编。<a href="https://commons.wikimedia.org/wiki/File:Mazda_RX-7_-_engine_and_exhaust_sound_(YouTube_4z0y1H2REvE).opus">RX-7 声浪 / Taz Ringer</a> · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · 节选、调音及胎噪混音。</footer>
+  </details>
  </div>
  <div class="trackScroll" tabindex="0" role="region" aria-label="赛道设施与通过方法" hidden>
   <p>开启氮气后才有门。穿门时车速至少 18 km/h，别蹭护栏。连续穿门可多补氮，满罐为止。</p>
@@ -694,9 +732,9 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
  observer.observe(stage,{attributes:true,attributeFilter:['data-ready']})
 })()
 </script>
-<script src="lobby.js?v=94"></script>
-<template id="garageScript"><script src="garage31.js?v=103"></script></template>
-<script defer src="friends.js?v=94"></script>
+<script src="lobby.js?v=107"></script>
+<template id="garageScript"><script src="garage31.js?v=107"></script></template>
+<script defer src="friends.js?v=113"></script>
 <script defer src="interaction.js?v=88"></script>
 </body>
 </html>

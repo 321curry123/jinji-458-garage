@@ -1,7 +1,7 @@
 // Distances are metres. Keep the start on the tangent so the whole runway is
 // available on a standing start. Both the preview and the race use these points.
 import {hkRoute} from './hk-routes.mjs?v=73'
-import {shRoute} from './sh-routes.mjs?v=94'
+import {shRoute} from './sh-routes.mjs?v=107'
 export const STRAIGHT = 3200
 export const LAP = 8000
 export const PORT_LAP = 4200
@@ -90,7 +90,7 @@ export function course(drift=false,route='lake') {
   // Extra physics samples on the lake and Bund keep heading steps below 0.02 rad
   // without doubling the road mesh, lamp count or scenery batches.
   const segments=city?city.segments:drift?768:port?3360:4800
-  const count=lake||key==='bund'?segments*2:segments,p=[]
+  const count=lake||key==='bund'||key==='xuhui'?segments*2:segments,p=[]
   let j=1
   for(let i=0;i<count;i++){
     const target=i*L/count

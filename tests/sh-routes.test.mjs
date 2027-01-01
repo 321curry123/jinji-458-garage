@@ -9,6 +9,7 @@ import {RaceClock,validTrace} from '../site/session.mjs'
 import {createRivals} from '../site/rivals.mjs'
 
 const street=course(false,'bund'),waterfront=course(true,'bund')
+const west=course(false,'xuhui')
 const dt=1/90
 const gap=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 
@@ -33,12 +34,12 @@ test('North Bund free drive, time trial and race share a straight bridge approac
   assert.deepEqual(turns.map(e=>Math.sign(waterfront.sample(e.d).k)),[-1,1,-1,1,-1,1])
 })
 
-for(const track of [street,waterfront])test(track.key+' has a closed, clear 16 m road and matching map',()=>{
+for(const track of [street,waterfront,west])test(track.key+' has a closed, clear 16 m road and matching map',()=>{
   const {p,L,sample,key}=track
   assert.equal(track.sh,true)
   assert.ok(!track.hk&&!track.sprint)
   const drift=track===waterfront
-  const {points,project}=courseMap(drift,800,670,72,'bund')
+  const {points,project}=courseMap(drift,800,670,72,track.key)
   assert.deepEqual(points[0],project(p[0]))
   for(const offset of [-8,0,8])assert.deepEqual(sample(0,0,offset),sample(L,0,offset))
   let length=0
@@ -126,4 +127,17 @@ test('four-car North Bund grid can finish with the player stopped on pole',()=>{
   const results=rivals.snapshot()
   assert.equal(results.length,3)
   assert.ok(results.every(c=>c.finished&&c.progress===street.L))
+})
+
+test('West Bund is a distinct Shanghai river loop with its own approach',()=>{
+  assert.ok(west.west && west.sh)
+  assert.equal(west.L,5600)
+  assert.notEqual(west.p,street.p)
+  assert.equal(west.title,'徐汇滨江·滨江蓝调')
+  assert.ok(west.practice>0&&west.practice<west.L)
+  assert.ok(west.bends.some(b=>b.turn===1)&&west.bends.some(b=>b.turn===-1))
+  assert.equal(course(true,'xuhui'),waterfront)
+})
+for(const id of Object.keys(cars).map(Number))test(cars[id].name+' clears the West Bund loop without clipping a rail',()=>{
+  drive(id,west,true)
 })

@@ -271,3 +271,213 @@ function upholstery(mat,evo){
   `)
  }
 }
+
+// Showroom instruments, independent of the overlaid driving camera. The face is
+// drawn once per loaded car. Both the dial binnacle and the wheel have depth.
+function instrumentFace(evo){
+ const cv=document.createElement('canvas')
+ cv.width=960;cv.height=360
+ const g=cv.getContext('2d')
+ const amber='#ffe2a7',white='#eef3ff',gold='#ffd244',red='#ff4837'
+ const pi=Math.PI
+ function text(t,x,y,size,col=white,weight=600){
+  g.font=weight+' '+size+'px Arial';g.fillStyle=col;g.textAlign='center'
+  g.textBaseline='middle';g.fillText(t,x,y)
+ }
+ function disc(x,y,r,color){
+  g.beginPath();g.arc(x,y,r,0,2*pi);g.fillStyle=color;g.fill()
+ }
+ function stroke(x,y,r,a,b,w,col){
+  g.beginPath();g.arc(x,y,r,a,b);g.lineWidth=w;g.strokeStyle=col;g.stroke()
+ }
+ function tick(x,y,r,a,n,w,col){
+  g.save();g.translate(x,y);g.rotate(a);g.fillStyle=col;g.fillRect(r-n,-w/2,n,w);g.restore()
+ }
+ function meter(x,y,r,steps,scale,needle,label){
+  const a=.74*pi,span=1.52*pi
+  disc(x,y,r,'#444856');disc(x,y,r-3,'#161820');disc(x,y,r-10,'#06070b')
+  const shade=g.createRadialGradient(x,y,0,x,y,r)
+  shade.addColorStop(0,'#151622');shade.addColorStop(1,'#09090c')
+  disc(x,y,r-14,shade)
+  for(let i=0;i<=steps*5;i++){
+   const q=a+span*i/(steps*5),strong=i%5===0
+   const col=label==='x1000 r/min'&&i>=37?red:amber
+   tick(x,y,r*.88,q,(strong?.116:.054)*r,strong?4:2,col)
+   if(strong)text(i/5*scale,x+r*.66*Math.cos(q),y+r*.66*Math.sin(q),r*.184,col)
+  }
+  text(label,x,y+r*.38,r*.11,amber)
+  tick(x,y,r*.81,a+needle*span,r*.96,5,'#ff6a27')
+  disc(x,y,11,'#555361');disc(x,y,8,'#17151b')
+ }
+ if(evo){
+  g.fillStyle='#080d16';g.beginPath()
+  for(const [x,y]of [[5,104],[117,6],[843,6],[955,104],[926,338],[34,338]])g.lineTo(x,y)
+  g.closePath();g.fill()
+  stroke(480,183,155,.77*pi,2.24*pi,9,'#586070')
+  stroke(480,183,155,1.955*pi,2.24*pi,10,red)
+  for(let i=0;i<=45;i++){
+   const a=(.77+i*1.47/45)*pi
+   tick(480,183,145,a,i%5?8:17,i%5?2:5,i>=39?red:white)
+   if(i%5===0)text(i/5,480+109*Math.cos(a),183+109*Math.sin(a),24,i>=39?red:white)
+  }
+  text('N',480,159,94,gold,900);text('0',480,230,43);text('km/h',480,266,17)
+  text('STRADA',480,319,20,gold);text('OIL',157,122,22);text('FUEL',809,122,22)
+  for(let i=0;i<12;i++){
+   g.fillStyle=i<7?gold:'#535564';g.fillRect(74+i*15,157,10,19)
+   g.fillStyle=i<10?'#92dafa':'#535564';g.fillRect(706+i*15,157,10,19)
+  }
+  text('90 °C',162,223,34);text('78 %',800,223,34)
+ }else{
+  g.fillStyle='#09090e';g.beginPath();g.roundRect(0,12,960,336,125);g.fill()
+  meter(326,179,158,9,1,.093,'x1000 r/min')
+  meter(633,179,146,14,20,0,'km/h')
+  for(const [x,y,tag,a,b,q]of [[91,116,'OIL','0','8',.62],[91,247,'FUEL','E','F',.7],[865,179,'TEMP','C','H',.45]]){
+   disc(x,y,65,'#3e4350');disc(x,y,62,'#101119')
+   for(let i=0;i<=10;i++)tick(x,y,54,(1.1+.08*i)*pi,i%5?5:10,3,amber)
+   text(a,x-38,y+1,17,amber);text(b,x+38,y+1,17,amber)
+   text(tag,x,y+29,16,amber)
+   tick(x,y,45,(1.1+.8*q)*pi,50,4,red);disc(x,y,6,'#5c616a')
+  }
+ }
+ return cv
+}
+
+// Dimensions in metres. Optical axis is +X, positive Z is driver's left.
+// Batch the grip, spokes and trim by material to keep showroom draw calls low.
+export function instrumentParts(evo){
+ const batches=new Map()
+ const tau=2*Math.PI
+ const leather=0x171822,graphite=0x292b35,grain=0x373947,silver=0xafb4be
+ const black=0x090a0f,stitch=evo?0xf5b022:0x858790
+ function surface(color,rows,wrap=false){
+  if(!batches.has(color))batches.set(color,{xyz:[],faces:[]})
+  const {xyz,faces}=batches.get(color)
+  const n=rows[0].length,start=xyz.length/3
+  rows.forEach((row,j)=>row.forEach((p,i)=>{
+   xyz.push(...p)
+   if(j||wrap){
+    const a=start+j*n+i,b=start+j*n+(i+1)%n
+    const prev=j?n:-n*(rows.length-1)
+    faces.push(a,a-prev,b,b,a-prev,b-prev)
+   }
+  }))
+ }
+ function ring(n,point){return Array.from({length:n},(_,i)=>point(i*tau/n))}
+ function plate(col,points,x0,x1,bevel=.07){
+  const cy=points.reduce((s,p)=>s+p[0],0)/points.length,cz=points.reduce((s,p)=>s+p[1],0)/points.length
+  const dx=Math.min(.003,(x1-x0)/4)
+  surface(col,[[x0,0],[x0,1-bevel],[x0+dx,1],[x1-dx,1],[x1,1-bevel],[x1,0]].map(([x,k])=>
+    points.map(([y,z])=>[x,cy+k*(y-cy),cz+k*(z-cz)])))
+ }
+ function disc(col,x,y,z,r,length){
+  plate(col,ring(36,t=>[y+r*Math.cos(t),z+r*Math.sin(t)]),x-length,x)
+ }
+ function rim(a,r){
+  const sn=Math.sin(a),cs=Math.cos(a)
+  const y=evo?Math.max(-.126,r*sn):r*sn
+  return [y,r*cs]
+ }
+ // For the D wheel the lower grip follows the normal of the flattened rim.
+ const slices=96
+ const path=ring(slices,a=>rim(a,evo?.153:.156))
+ const grip=path.map(([y,z],i)=>{
+  const [y0,z0]=path[(i+slices-1)%slices],[y1,z1]=path[(i+1)%slices]
+  const d=Math.hypot(y1-y0,z1-z0),ny=(z0-z1)/d,nz=(y1-y0)/d
+  const radius=evo?.018+.005*Math.exp(-((y-.045)**2)/.0017):.015
+  return ring(12,t=>[radius*1.16*Math.cos(t),y+radius*ny*Math.sin(t),z+radius*nz*Math.sin(t)])
+ })
+ surface(leather,grip,true)
+ // Stitched inner rim.
+ for(let i=0;i<slices;i+=2)surface(stitch,[i,i+1].map(j=>ring(4,t=>{
+  const [x,y,z]=grip[j][11];return [x+.0006+.0009*Math.cos(t),y+.0008*Math.sin(t),z]
+ })))
+ disc(black,-.015,0,0,.038,.184)
+ disc(graphite,.006,0,0,.052,.058)
+ if(evo){
+  for(const s of [-1,1]){
+   const mirror=ps=>ps.map(([y,z])=>[y,s*z])
+   plate(silver,mirror([[.116,.075],[.099,.098],[.027,.128],[-.055,.107],[-.042,.088],[.052,.083]]),-.067,-.056)
+   plate(black,mirror([[.106,.078],[.091,.094],[.035,.119],[-.037,.104],[-.031,.094],[.051,.089]]),-.056,-.054)
+   plate(silver,mirror([[.021,.032],[.04,.145],[.003,.155],[-.042,.054]]),-.016,.009)
+   plate(leather,mirror([[.019,.034],[.034,.148],[.002,.151],[-.031,.054]]),.008,.018)
+   disc(grain,.023,.007,.098*s,.016,.008)
+   disc(silver,.024,.007,.098*s,.009,.003)
+   disc(black,.026,.007,.098*s,.007,.004)
+   for(let j=0;j<3;j++)disc(silver,.022,.016-j*.01,.071*s,.003,.005)
+  }
+  plate(silver,[[-.02,.049],[-.02,-.049],[-.128,-.026],[-.128,.026]],-.009,.014)
+  plate(black,[[-.044,.036],[-.044,-.036],[-.128,-.022],[-.128,.022]],.012,.019)
+  plate(graphite,[[.046,.034],[.046,-.034],[0,-.065],[-.052,-.03],[-.052,.03],[0,.065]],-.003,.036,.17)
+  plate(leather,[[.04,.031],[.04,-.031],[0,-.058],[-.047,-.026],[-.047,.026],[0,.058]],.032,.039)
+  disc(silver,.024,-.09,0,.019,.007)
+  disc(0xc51b16,.029,-.09,0,.016,.006)
+  plate(black,[[-.084,.011],[-.084,-.011],[-.097,-.011],[-.097,.011]],.029,.033)
+ }else{
+  for(let j=0;j<3;j++){
+   const a=[.074,Math.PI-.074,Math.PI*1.5][j]
+   const turn=(r,v)=>[r*Math.sin(a)+v*Math.cos(a),r*Math.cos(a)-v*Math.sin(a)]
+   plate(grain,[[.025,-.032],[.151,-.018],[.151,.018],[.026,.032]].map(p=>turn(...p)),-.017,.004)
+   plate(0x787c86,[[.03,-.028],[.137,-.014],[.137,.014],[.03,.028]].map(p=>turn(...p)),.003,.007)
+   for(const r of [.078,.11]){
+    const [y,z]=turn(r,0)
+    disc(black,.008,y,z,.009,.004)
+   }
+  }
+  disc(0x5b5f6c,.016,0,0,.056,.018)
+  disc(leather,.03,0,0,.051,.017);disc(black,.033,0,0,.037,.006)
+  for(let j=0;j<6;j++)disc(silver,.031,.043*Math.sin(j*tau/6),.043*Math.cos(j*tau/6),.0027,.003)
+ }
+ return batches
+}
+
+export function installInstruments(shell,evo,{Group,Plane,Mesh,Material,pad,decal,redraw}){
+ const y=evo?.631:.62,z=evo?.392:.365
+ const dark=0x171922,shadow=0x0b0e13,metal=0x6e7681
+ // Taper both ends away from the fenders. Keep the seals outside the fascia.
+ const fascia=pad(shell,-.64,.599,0,.337,.221,evo?1.397:1.302,dark,-.065,.05)
+ const p=fascia.geometry.attributes.position
+ for(let i=0;i<p.count;i++){
+  const fraction=Math.max(0,-p.getX(i)/.17)
+  p.setZ(i,p.getZ(i)*(1-.105*fraction))
+  p.setY(i,p.getY(i)-.029*(Math.abs(p.getZ(i))/.68)**4)
+ }
+ fascia.geometry.computeVertexNormals()
+ const cap=pad(shell,-.5,.68,z,.19,.161,.389,dark,-.06,.061)
+ cap.name='Gauge binnacle'
+ pad(shell,-.413,.672,z,.052,.14,.366,shadow,.125,.024)
+ const cluster=decal(shell,instrumentFace(evo),-.384,.672,z,.343,.129,Math.PI/2,.125)
+ cluster.material.alphaTest=.4
+ cluster.name=evo?'EVO · digital cluster':'FD · analogue cluster'
+ for(const s of [-1,1]){
+  const vent=pad(shell,-.458,.682,.087*s,.082,.057,.149,metal,0,evo?.009:.026)
+  vent.rotation.x=s*(evo?.095:0)
+  pad(shell,-.411,.682,.087*s,.017,.045,.136,shadow,0,.011).rotation.x=vent.rotation.x
+  for(const dy of [-.009,.004,.017])pad(shell,-.4,.679+dy,.087*s,.004,.003,.114,metal,0,0).rotation.x=vent.rotation.x
+ }
+ pad(shell,-.472,.588,-.396,.021,.009,.46,evo?0xde900c:metal,.012,.004)
+ pad(shell,-.474,.524,0,.044,.141,.259,shadow,0,.012)
+ const hub=new Group()
+ hub.name=evo?'EVO · flat-bottom wheel':'FD · three-spoke wheel'
+ hub.position.set(evo?-.251:-.257,y,z)
+ hub.rotation.z=evo?.20:.255
+ shell.add(hub)
+ for(const [color,{xyz,faces}] of instrumentParts(evo)){
+  const g=new Plane(1,1),Attr=g.attributes.position.constructor
+  g.deleteAttribute('uv');g.deleteAttribute('normal')
+  g.setAttribute('position',new Attr(new Float32Array(xyz),3))
+  g.setIndex(faces);g.computeVertexNormals()
+  const metallic=color===0xafb4be||color===0x787c86
+  const mat=new Material({color,roughness:metallic?.35:.64,metalness:metallic?.5:.04,side:2,
+   emissive:color,emissiveIntensity:metallic?.39:.33})
+  hub.add(new Mesh(g,mat))
+ }
+ const emblem=new Image()
+ const badge=decal(hub,emblem,evo?.040:.034,0,0,evo?.042:.048,evo?.047:.038,Math.PI/2,0)
+ badge.material.alphaTest=.4
+ badge.material.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+    '#include <map_fragment>\n if (diffuseColor.r < 0.045) discard;')
+ }
+ emblem.onload=()=>{badge.material.map.needsUpdate=true;redraw()}
+ emblem.src=evo?'lamborghini.png':'mazda.png'
+}

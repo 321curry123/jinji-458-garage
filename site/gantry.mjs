@@ -13,6 +13,7 @@ export function stripeStart(progress) {
 }
 
 const palettes = {
+  xuhui: {rail:0x8de5ff, glow:'#94eaff', base:'#214891'},
   bund: {rail:0xff91bb, glow:'#ff91bb', base:'#7c3058'},
   lake: {rail:0x35f7e4, glow:'#46ffec', base:'#075452'},
   port: {rail:0xffab3c, glow:'#ffbd59', base:'#873617'},

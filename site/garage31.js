@@ -4688,6 +4688,9 @@ function addThickness(obj,shell,id){
    const roof=y>(rx?.78:suv?1.12:.796);
    const window=/Vitre|window|glass/i.test(mesh.name);
    if(hinge&&z>(rx?.832:suv?1.005:1.04))continue;
+   // FD has a complete window seal and a separate interior door skin.
+   // Extruding every split in the window and the belt line creates spikes.
+   if(hinge&&(rx||id===2)&&(window||Math.max(a.y,b.y)>(rx?.67:.65)))continue;
    const depth=window?.012:roof?.037:hinge?.09:.057;
    const offset=pos.length/3;
    for(const q of [a,b]){
@@ -4724,15 +4727,33 @@ function addThickness(obj,shell,id){
  [[-.91,.445,.945],[-.91,.704,.943],[-.91,.92,.925],[-.91,1.10,.842],[-.91,1.144,.736],[-.58,1.35,.62],[-.36,1.47,.578],[-.18,1.47,.65],[.173,1.47,.635],[.72,1.47,.617],[.939,1.47,.605],[1.245,1.114,.82],[1.245,.947,.954],[1.245,.833,.976],[1.153,.751,.976],[.917,.445,.97],[.66,.445,.959],[.39,.445,.916],[.173,.445,.951],[-.45,.445,.957]]:
  [[-.79,.238,.977],[-.79,.39,.98],[-.79,.618,.938],[-.79,.716,.855],[-.79,.822,.8],[-.524,1.012,.675],[-.425,1.053,.602],[-.28,1.053,.659],[.308,1.053,.623],[.55,1.053,.625],[.55,.865,.73],[.55,.773,.834],[.55,.704,.915],[.55,.456,.934],[.55,.238,.881],[.12,.238,.917],[-.42,.238,.955]];
  const belt=rx?.733:suv?1.062:.716;
+ // Round the trim in its own section, then ease each bend along the
+ // original centre line. Keep the bodywork and the hinge transforms intact.
+ function fillet(points,radius){
+  const out=[],n=points.length
+  for(let i=0;i<n;i++){
+   const p=points[i],neighbour=j=>{
+    const d=points[(i+j+n)%n].map((x,k)=>x-p[k])
+    const t=Math.min(.38,radius/(Math.hypot(...d)||1))
+    return d.map(x=>x*t)
+   }
+   const a=neighbour(-1),b=neighbour(1)
+   for(const t of [0,.5,1])out.push(p.map((x,k)=>x+(1-t)**2*a[k]+t*t*b[k]))
+  }
+  return out
+ }
  function band(parent,contour,side,far,near,width,mat){
   const c=parent.position;
+  const rounded=(rx||id===2)&&parent!==group;
+  if(rounded)contour=fillet(contour,.024);
   skin(parent,contour.map(([x,y,z],i)=>{
    const a=contour[(i+contour.length-1)%contour.length],b=contour[(i+1)%contour.length];
    let u=b[1]-a[1],v=a[0]-b[0],length=Math.hypot(u,v)||1;u/=length;v/=length;
    // Pull the seal proud of the lining, including the inner face of the ring.
    const f=y>belt+.12?.62:1;
    const offset=mat===seal?-.006:mat===lip?-.002:0;
-   return [[0,near],[width*.7,near],[width,near+.009],[width,far-.009],[.7*width,far],[0,far]].map(([r,h])=>[x+(r+offset)*u-c.x,y+(r+offset)*v-c.y,(z-h*f)*side-c.z])
+   const profile=[[0,near],[width*.7,near],[width,near+.009],[width,far-.009],[.7*width,far],[0,far]];
+   return (rounded?fillet(profile,.004):profile).map(([r,h])=>[x+(r+offset)*u-c.x,y+(r+offset)*v-c.y,(z-h*f)*side-c.z])
   }),mat,true)
  }
  const center=[[.173,.445,.951],[.173,.95,.923],[.173,1.11,.81],[.173,1.47,.635]];
@@ -4744,6 +4765,33 @@ function addThickness(obj,shell,id){
   }
   for(const {hinge,side:key} of doors.filter(d=>d.id===id&&Math.sign(d.side)===side)){
    const rear=Math.abs(key)>1;
+   // The exported Huracán door includes pieces of the roof, pillar
+   // and fixed quarter light. Keep those triangles on the body, sharing
+   // the source attributes and paint. Only the main glass opens.
+   if(id===2)for(const part of hinge.children.slice()){
+    if(!part.name)continue;
+    if(/_window_0$/.test(part.name)){shell.attach(part);continue}
+    const glass=/_window2_0$/.test(part.name)
+    if(!glass&&!/_(phong2|black1|black5)_0$/.test(part.name))continue
+    const geo=part.geometry,p=geo.attributes.position,ix=geo.index;
+    const fixed=[],moving=[],pt=_r();
+    for(let j=0;j<(ix?.count??p.count);j+=3){
+     const tri=[0,1,2].map(i=>ix?ix.getX(j+i):j+i);
+     const onBody=tri.every(k=>{
+      pt.fromBufferAttribute(p,k).applyMatrix4(part.matrixWorld);
+      if(glass)return pt.x<-.661||(pt.y>1.0&&pt.x<-.4&&Math.abs(pt.z)<.68)
+      return pt.y>.905||(pt.y>.769&&pt.x>.324)
+     })
+     ;(onBody?fixed:moving).push(...tri)
+    }
+    if(!fixed.length)continue
+    if(!moving.length){shell.attach(part);continue}
+    const roof=part.clone(false);
+    const src=new yi(1,1);src.attributes={...geo.attributes};src.setIndex(fixed);
+    roof.geometry=src;roof.name='Roof edge '+side+' '+part.name;
+    hinge.add(roof);shell.attach(roof);
+    geo.setIndex(moving)
+   }
    const original=hinge.children.filter(o=>o.name);
    if(rx){
     hinge.position.x=-.434;
@@ -4756,19 +4804,25 @@ function addThickness(obj,shell,id){
    if(suv)for(const m of hinge.children.filter(o=>!o.name)){m.position.x+=.026;m.position.y+=.007;m.position.z-=side*.037}
    hinge.updateMatrixWorld(true);
    for(const m of original)if(target(m))edges(m,hinge);
-   const ring=!suv?outline:rear?[...outline.slice(8,19),...center.slice(1,3)]:[...outline.slice(0,9),...center.slice(0,3).reverse(),outline[19]];
+   // The Huracán's seal stays on the body. Only the original frameless
+   // glass travels above the belt. Keep the FD's framed side windows.
+   const ring=id===2?[...outline.slice(0,4),[-.67,.727,.871],[.08,.732,.901],[.49,.733,.902],...outline.slice(12)]:!suv?outline:rear?[...outline.slice(8,19),...center.slice(1,3)]:[...outline.slice(0,9),...center.slice(0,3).reverse(),outline[19]];
    band(hinge,ring,side,.091,.047,.018,trim);
    band(hinge,ring,side,.052,.035,.011,lip);
    const bottom=outline[0][1],x0=rear?.173:outline[0][0],x1=rx?.854:suv?(rear?1.245:.173):.55;
    const y0=bottom+.009,y1=belt;
-   const contour=rx?[[y0,.746],[.42,.729],[.612,.754],[.69,.727],[y1,.697]]:
+   const contour=rx?[[y0,.746],[.42,.729],[.612,.754],[.69,.727],[y1-.012,.713],[y1-.006,.705]]:
     suv?[[y0,.88],[.66,.89],[.934,.877],[y1,.809]]:
     [[y0,.87],[.36,.902],[.59,.909],[.67,.88],[y1,.838]];
+   // Meet the FD frame inside its seals, with a rolled top rather than
+   // projecting the rectangular liner through the inner window corners.
    skin(hinge,contour.map(([y,z])=>{
     const end=rear?Math.min(x1,.91+(y-.445)*.94):x1;
-    const front=x0+.009,back=end-.009,outer=rx?.685:suv?.797:.787;
+    const inset=rx?.016+.036*Math.max(0,(y-.61)/.123):.009;
+    const front=x0+inset,back=end-inset,outer=rx?.685:suv?.797:.787;
     const r=hinge.position;
-    return [[front,z],[back,z],[back,outer+.012],[back-.026,outer],[front+.026,outer],[front,outer+.012]].map(([x,q])=>[x-r.x,y-r.y,side*q-r.z])
+    const section=[[front,z],[back,z],[back,outer+.012],[back-.026,outer],[front+.026,outer],[front,outer+.012]];
+    return (rx||id===2?fillet(section,.009):section).map(([x,q])=>[x-r.x,y-r.y,side*q-r.z])
    }),trim)
   }
  }
@@ -4820,8 +4874,26 @@ function fitInterior(obj,id,seatKit){
  const mats=new Map;
  function pad(parent,x,y,z,a,b,c,color,tilt=0,r=.018){
  if(!mats.has(color))mats.set(color,new vi({color,roughness:.53,metalness:.14,emissive:color,emissiveIntensity:color===accent?(suv?.68:.36):color===0x53f6ff?.86:.66}));
- const geom=new is(a,b,c,r?6:1,r?6:1,r?6:1),v=geom.attributes.position;
- if(r){
+ const rounded=(id===4||id===2)&&parent.userData.doorSide&&r>0;
+ const segments=rounded?5:r?6:1;
+ const geom=new is(a,b,c,segments,segments,segments),v=geom.attributes.position;
+ if(rounded){
+  // Concentrate the edge loops within the bevel, even on long, narrow
+  // strips. Shared analytic normals avoid a seam between adjacent faces.
+  const normals=geom.attributes.normal,half=_r(a/2,b/2,c/2);
+  const radius=Math.min(r,.46*Math.min(a,b,c));
+  const p=_r(),n=_r();
+  for(let i=0;i<v.count;i++){
+   p.fromBufferAttribute(v,i);
+   for(const axis of ['x','y','z']){
+    const k=Math.round((p[axis]/half[axis]+1)*segments/2);
+    n[axis]=k<=2?(k-2)/2:(k-3)/2;
+    p[axis]=Math.sign(p[axis])*(half[axis]-radius)
+   }
+   n.normalize();p.addScaledVector(n,radius);
+   v.setXYZ(i,p.x,p.y,p.z);normals.setXYZ(i,n.x,n.y,n.z)
+  }
+ }else if(r){
  r=Math.min(r,a*.48,b*.48,c*.48);
  let hi=_r(a/2-r,b/2-r,c/2-r),lo=hi.clone().negate();
  for(let j=0;j<v.count;j++){
@@ -4850,9 +4922,9 @@ function fitInterior(obj,id,seatKit){
  doors.push({side,hinge,amount:0,id})
  const len=id===4?1.323:1.17;
  if(seatKit){
- pad(hinge,len*.51,.005,-sign*.083,len,.425,.125,dark,0,.05);
- pad(hinge,len*.51,.056,-sign*.142,len*.88,.212,.05,hide,.045,.024);
- pad(hinge,len*.5,.127,-sign*.17,len*.82,.018,.013,accent,.06,0);
+ pad(hinge,len*.51,.005,-sign*.083,len,.425,.125,dark,0,.023);
+ pad(hinge,len*.51,.056,-sign*.142,len*.88,.212,.05,hide,.045,.012);
+ pad(hinge,len*.5,.127,-sign*.17,len*.82,.018,.013,accent,.06,.004);
  pad(hinge,len*.48,-.029,-sign*.176,len*.59,.058,.08,accent);
  pad(hinge,len*.8,.027,-sign*.177,.235,.058,.078,accent,.62);
  pad(hinge,len*.34,.081,-sign*.18,.15,.024,.034,metal,-.16)
@@ -4860,7 +4932,7 @@ function fitInterior(obj,id,seatKit){
 
  }
  if(seatKit){
- const deck=.187,base=deck+.134,top=.747;
+ const deck=.187,base=deck+.134;
  pad(shell,-.66,deck+.237,0,.10,.533,1.415,dark,-.12);pad(shell,0,deck,0,1.48,.091,id===4?1.26:1.56,dark);
  pad(shell,.56,base+.126,0,.12,.553,1.43,dark);
  function decal(parent,img,x,y,z,w,h,ry,rz){
@@ -4873,18 +4945,8 @@ function fitInterior(obj,id,seatKit){
   pad(shell,0,deck+.083,side*(id===4?.65:.78),1.24,.009,.04,metal,0,0)
  }
  seatKit.installSportSeats(shell,id===2,{Group:bt,Plane:yi,Mesh:_t,Material:vi,pad,decal,redraw(){lastFrame=''}})
- const dx=-.67,fx=dx+.201;
- pad(shell,dx,top-.133,0,.382,.244,1.456,dark,-.09,.055);
- pad(shell,fx,top-.142,0,.035,.019,1.389,accent,0,.009)
- pad(shell,fx,top-.099,.38,.04,.149,.287,hide)
- pad(shell,fx+.023,top-.099,.38,.012,.102,.246,0x0e2036)
- for(let j=0;j<9;j++)pad(shell,fx+.031,top-.079+Math.sin(j*.39)*.023,.31+.017*j,.009,.007,.012,j>6?0xfe2424:0x9cefff,0,0)
- for(let j of [-1,1]){
- pad(shell,fx+.017,top-.022,.092*j,.085,.066,.169,metal,0,.022)
- pad(shell,fx+.029,top-.022,.092*j,.074,.052,.156,dark,0,.018)
- pad(shell,fx+.067,top-.021,.092*j,.004,.005,.119,metal,0,0)
- }
- pad(shell,fx+.029,top-.104,0,.054,.131,.313,0x080a13,0,.015)
+ const fx=-.469;
+ seatKit.installInstruments(shell,id===2,{Group:bt,Plane:yi,Mesh:_t,Material:vi,pad,decal,redraw(){lastFrame=''}})
  if(id===4)seatKit.fitFdTunnel(shell,pad)
  else{
  const consoleY=base+.166;
@@ -4913,12 +4975,6 @@ function fitInterior(obj,id,seatKit){
  pad(shell,-.244,consoleY+.012,0,.129,.044,.088,metal)
  pad(shell,-.236,consoleY+.039,0,.08,.041,.069,0xf20a1d,-.25,.013)
  }
- for(let j=0;j<24;j++){
- let a=j*Math.PI/12,b=pad(shell,dx+.32,top-.119+.145*Math.sin(a),.38+.145*Math.cos(a),.027,.048,.026,j?dark:accent);b.rotation.x=-a
- }
- pad(shell,dx+.27,top-.119,.38,.143,.093,.102,hide)
- pad(shell,dx+.32,top-.119,.38,.028,.036,.271,dark)
- 
  }
  if(id===1){
   // The Spider is already open. Preserve the original seats, glazing and wheels.
@@ -5982,7 +6038,7 @@ async function changeCar(id,signal){
  try{
  if(id&&!loaded.has(id)){
  const [obj,seatKit]=await Promise.all([carSource(file,signal),
-  id===2||id===4?import('./sport-seats.mjs?v=101'):null]);
+  id===2||id===4?import('./sport-seats.mjs?v=105'):null]);
  if(request!==serial)return;
  const shell=prepCar(obj,id,seatKit);loaded.set(id,shell);w.add(shell)
  }
@@ -6637,6 +6693,12 @@ function buildDriver(id){
 }
 launch.disabled=false;
 launch.onclick=()=>enterRace(null)
+// Give the importer time to fetch the driving modules while the driver
+// chooses a course. No scene, vehicles or render targets are built here.
+Ot('challenge').addEventListener('click',()=>{
+ if(!navigator.connection?.saveData && Ot('challenge').getAttribute('aria-disabled')!=='true')
+   import('./race.js?v=107').catch(()=>{})
+},{once:true})
 let preparing
 async function prepareRace(route){
  // Opening Friends while a showroom model is changing must not advertise
@@ -6652,7 +6714,7 @@ async function prepareRace(route){
  })
  if(!preparing){
   preparing=(async()=>{
-   const {createRace}=await import('./race.js?v=103');
+   const {createRace}=await import('./race.js?v=107');
    raceModule=await createRace({s,car:garageCar,shanghaiViews:async()=>{await loadShanghai();return [eastSky.value.image,westSky.value.image]},harbour:port,waterfront,eastbank,surfaceView,reflectedCoast,shadow:d,phone,quality,target:Mn,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
     driving458.value=0;surfaceView.value.set(0,0,0);setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;lastFrame='';quality.enter(false);q();launch.disabled=false;Ot('challenge').focus({preventScroll:true})
    }})

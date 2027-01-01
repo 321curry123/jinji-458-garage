@@ -236,11 +236,6 @@ body.compact.directCars .layout #carList button[data-car]:not([aria-pressed=true
  #modes.grid79 #gridShell:is(#gridShell) .raceSwitch {
     box-shadow:inset 0 1px 2px #fffb,inset 0 -2px 3px #20142e4d;
  }
- #modes.grid79 #gridShell:is(#gridShell) .raceTile>span {
-    background:linear-gradient(148deg,#e0edff22,transparent 50%,#b6a1ff17),
-      linear-gradient(175deg,#ffffff14,transparent 52%,#08052924),var(--band);
-    box-shadow:inset 0 -1px 1px #ede2ff36;
- }
  @media(hover:hover){
     #modes.grid79 #gridShell:is(#gridShell) button:enabled:hover:not(:active,.raceTile) {filter:brightness(1.15)}
     #modes.grid79 #gridShell:is(#gridShell) :is([data-driver],[data-pace],[data-route])[aria-pressed=false]:hover {
@@ -249,83 +244,31 @@ body.compact.directCars .layout #carList button[data-car]:not([aria-pressed=true
  }
 }
 
-/* Two adjacent native buttons form one continuous steering surface.
-   All decorative layers pass touches through to the captured pointer. */
+/* Let the thumb start in the space above and below the visible glass rail. */
 body.compact #race #hud .arrows {
-  --rail-width:min(calc(3 * var(--pad)), 29vw, calc(50vw - var(--edge-l) - 72px));
-  --rail-height:clamp(44px,calc(.34 * var(--rail-width)),var(--pad));
   --turn:0;
-  display:flex;align-items:stretch;gap:0;isolation:isolate;
-  width:var(--rail-width);height:var(--rail-height);
-  border-radius:999px;background:
-    radial-gradient(ellipse at 15% -5%,#bce8ff38,transparent 54%),
-    radial-gradient(ellipse at 90% 110%,#a48aff48,transparent 62%),
-    linear-gradient(153deg,#b6d8ff12 8%,#ffffff1c 19%,#ffffff03 37%,transparent 58%,#eff5ff14 71%,#fff0 85%),
-    linear-gradient(167deg,#3946699c,#161a32a3 74%,#38345ca1);
-  box-shadow:inset 0 1px 1px #e3edff9e,inset 0 -1px 1px #cdb9ff98,
-    inset 0 4px 7px #cddeff30,inset 0 -5px 7px #6559a644,0 4px 16px #02061180;
-  touch-action:none;
+  --rail-width:min(calc(3.54 * var(--pad)),34vw,calc(50vw - var(--edge-l) - 58px));
+  width:var(--rail-width);height:clamp(76px,calc(.51 * var(--rail-width)),142px);
+  bottom:max(0px,calc(var(--lift) - 11px));
+  display:grid;place-items:center;gap:0;pointer-events:auto;
+  touch-action:none;cursor:ew-resize;user-select:none;-webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;
 }
-@media(orientation:portrait){
-  body.compact #race #hud .arrows {--rail-width:min(calc(3 * var(--pad)),min(42vw, 44%))}
+@media (orientation:portrait) {
+  body.compact #race #hud .arrows {--rail-width:min(calc(3.5 * var(--pad)),46vw)}
 }
-@media not (prefers-reduced-transparency:reduce) {
-  body.compact #race #hud .arrows {
-    -webkit-backdrop-filter:blur(9px) saturate(1.23);
-    backdrop-filter:blur(9px) saturate(1.23);
-  }
+#steerRail svg {width:100%;height:100%;position:absolute;inset:8% 0 auto;pointer-events:none}
+#steerRail .steerKnob {
+  transform:translateX(calc(var(--turn) * 109px));
 }
-body.compact #race #hud .arrows::before {
-  content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
-  padding:1px;background:linear-gradient(138deg,#ebffff 7%,#d1e9ffa1 20%,#9baffc42 33%,#e4eaff77 49%,#c9ddff2f 71%,#d7b8ffec 88%,#f2faff 98%);
-  -webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
-  mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);
-  -webkit-mask-composite:xor;mask-composite:exclude;
+#steerRail :is(.railLeft,.railRight) {
+  stroke:#dfff42;stroke-width:3;fill:none;stroke-dasharray:1 1;
 }
-body.compact #race #hud .arrows button[data-btn]:is([data-btn],.on) {
-  display:flex;align-items:center;justify-content:flex-start;
-  width:50%;height:100%;padding:0 0 0 6%;
-  color:#fff;box-shadow:none;border:none;filter:none;
-  background:none;border-radius:inherit;transform:none;scale:none;
-  cursor:ew-resize;touch-action:none;user-select:none;
-}
-body.compact #race #hud .arrows button[data-btn=right]:last-child {
-  justify-content:flex-end;padding:0 6% 0 0;
-}
-body.compact #race #hud .arrows button[data-btn] svg {
-  height:44%;width:auto;pointer-events:none;opacity:.95;
-}
-body.compact #race #hud .arrows button[data-btn].on svg {color:#ddcaff;opacity:1}
-body.compact #race #hud .arrows .steerRail {
-  position:absolute;inset:27% 21%;pointer-events:none;
-  background:repeating-linear-gradient(90deg,#e1e3ff88 0 1px,transparent 1px 8.33%) center / 96% 100% no-repeat;
-  mask:linear-gradient(#000 14%,transparent 14% 86%,#000 86%);
-}
-body.compact #race #hud .arrows::after {
-  content:"";position:absolute;left:20%;right:20%;top:calc(50% - 1px);height:2px;
-  pointer-events:none;border-radius:10px;background:linear-gradient(90deg,#c3ccfb4f,#e0d7ffd6,#c3ccfb4f);
-}
-body.compact #race #hud .arrows .steerKnob {
-  display:grid;place-items:center;pointer-events:none;
-  position:absolute;z-index:1;top:8%;height:84%;aspect-ratio:1;
-  left:calc(50% + var(--turn) * 17%);transform:translateX(-50%);
-  border-radius:50%;background:
-    radial-gradient(ellipse 56% 18% at 30% 3%,white,transparent),
-    radial-gradient(ellipse 62% 40% at 72% 94%,#a491ec,transparent),
-    linear-gradient(146deg,#b8e4ff,#efe3ff 48%,#b39aea);
-  box-shadow:0 2px 7px #0507169c,inset 0 1px 2px white,inset 0 -1px 2px white,0 0 6px #bd99ff50;
-}
-body.compact #race #hud .arrows .steerKnob i {
-  width:6%;height:38%;border-radius:99px;background:#41365ac2;
-}
-body.compact #race #hud .arrows .steerKnob i::before,
-body.compact #race #hud .arrows .steerKnob i::after {
-  position:absolute;content:"";top:38%;left:36%;height:24%;width:5%;
-  border-radius:99px;background:inherit;
-}
-body.compact #race #hud .arrows .steerKnob i::after {left:auto;right:36%}
+#steerRail .railLeft {stroke-dashoffset:calc(1 + min(0,var(--turn)))}
+#steerRail .railRight {stroke-dashoffset:calc(1 - max(0,var(--turn)))}
 @media(prefers-reduced-motion:no-preference) {
-  body.compact #race #hud .arrows:not(.tracking) .steerKnob {transition:left .14s cubic-bezier(.15,.72,.24,1)}
+  #steerRail:not(.tracking) .steerKnob {transition:transform .14s ease-out}
+  #steerRail:not(.tracking) :is(.railLeft,.railRight) {transition:stroke-dashoffset .14s ease-out}
 }
 
 /* B · skew the optical faces and their glyphs together. Hit boxes stay rectangular. */
@@ -448,4 +391,114 @@ body.compact #race #hud #cockpit.ready::before {content:none}
     content:'';position:absolute;display:block;inset:55% auto 0 100%;
     width:60vw;background:linear-gradient(#18171e,#050609);
   }
+}
+
+/* The play surface owns one viewport. Only long dialogs and the credits
+   inside Help may scroll, including while the browser bars are visible. */
+html,body {margin:0;height:100%;overscroll-behavior:none}
+html:has(body.compact:not(.stills)),body.compact:not(.stills) {
+  overflow:hidden;
+  height:100dvh;
+}
+body.compact:not(.stills) .layout,body.compact #race {
+  max-height:100dvh;
+}
+body.compact:not(.stills) #modes.grid79[open] {
+  overscroll-behavior:none;
+}
+#drivingGuide .credits {
+  margin-top:14px;border-top:1px solid #efebff26;
+  padding-top:8px;line-height:1.55;color:#e3dbfc;font-size:14px
+}
+#drivingGuide .credits summary {padding:10px 0;cursor:pointer;font-weight:650}
+#drivingGuide .credits footer {
+  display:block;padding:5px 0 12px;width:auto;color:#c6bfd8;
+  font:400 13px/1.75 system-ui;overflow-wrap:anywhere;
+}
+#drivingGuide .credits a {color:#e2d7ff}
+
+/* Share dock size across the transition from garage to course selection. */
+@media (orientation:landscape) {
+  body.compact {
+    --tile:clamp(36px,min(30px + 2.3dvh,max(41px,5.6vmin)),54px);
+    --footer:var(--tile);
+  }
+  #modes.grid79[open] {
+    --round:clamp(32px,min(20px + 3dvh,4.3vw),54px);
+    --card-gap:clamp(8px,2.35dvh,28px);
+    padding-inline:max(3.85vw,env(safe-area-inset-left) + 9px) max(3.85vw,env(safe-area-inset-right) + 9px);
+  }
+  #modes.grid79 #gridShell:is(#gridShell) {
+    grid-template-rows:var(--round) minmax(0,1fr) 10% 10% var(--tile);
+    row-gap:clamp(6px,1.85dvh,24px);
+  }
+  #modes.grid79 #gridShell:is(#gridShell) .modeTop #district {top:0}
+  #modes.grid79 #gridShell:is(#gridShell) .cards {
+    margin-block:var(--card-gap);margin-inline:clamp(10px,1.7vw,38px);
+  }
+}
+@media (orientation:landscape) and (max-height:540px) {
+  #modes.grid79[open] {
+    --round:clamp(29px,9.6dvh,35px);
+    --card-gap:clamp(5px,calc(4dvh - 5px),14px);
+    padding-top:max(2.8dvh,env(safe-area-inset-top) + 4px);
+    padding-bottom:max(2.65dvh,env(safe-area-inset-bottom) + 3px);
+  }
+  #modes.grid79 #gridShell:is(#gridShell) {
+    grid-template-rows:var(--round) minmax(0,1fr) 11.6% 11.6% var(--tile);
+    row-gap:clamp(4px,1.55dvh,8px);
+  }
+  #modes.grid79 #gridShell:is(#gridShell) #goRace {font-size:1.36em}
+  /* The reduced-transparency fallback has no decorative containing block. */
+  #modes.grid79 #gridShell:is(#gridShell) :is(#modeOnline,#cancelModes,.guideActions button,#goRace) {position:relative}
+  #modes.grid79 #gridShell:is(#gridShell) :is(#district,#modeOnline,#cancelModes,.guideActions button,#goRace)::after {
+    content:"";position:absolute;inset:min(0px,calc(50% - 21px)) 0;display:block;
+  }
+}
+@media (orientation:landscape) and (max-height:285px) {
+  #modes.grid79[open] {--card-gap:4px;--round:28px;padding-block:max(4px,env(safe-area-inset-top)) max(6px,env(safe-area-inset-bottom))}
+  #modes.grid79 #gridShell:is(#gridShell) .raceTile span b {font-size:14px}
+  #modes.grid79 #gridShell:is(#gridShell) .raceTile span em {font-size:8px}
+  #modes.grid79 #gridShell:is(#gridShell) [data-mode=race] {height:25px}
+}
+@media (orientation:portrait) {
+  body.compact {--tile:clamp(40px,min(33px + 1.24dvh,max(41px,5.55vmin)),51px);--footer:var(--tile)}
+  #modes.grid79[open] {--round:clamp(34px,5.3vw,51px)}
+  #modes.grid79 #gridShell:is(#gridShell) .cards {
+    margin-inline:clamp(12px,4vw,53px);
+    margin-block:clamp(3px,1dvh,16px);
+    gap:clamp(6px,1.28dvh,16px)
+  }
+}
+
+/* Size the counter from both axes. A long route name cannot shrink one axis. */
+#modes.grid79 #gridShell:is(#gridShell) #lapPick {container-type:size}
+#modes.grid79 #gridShell:is(#gridShell) #lapPick button {
+  --diameter:min(28cqw,100cqh,46px);
+  position:relative;flex:none;width:var(--diameter);height:var(--diameter);
+  max-width:none;min-width:0;aspect-ratio:1;border-radius:50%;padding:0;
+  font-size:min(1.55em,calc(var(--diameter) * .7));line-height:1;
+}
+#modes.grid79 #gridShell:is(#gridShell) #lapPick button::after {
+  position:absolute;content:"";inset:min(0px,calc(50% - 19px)) min(0px,calc(50% - 17px));
+}
+@media (orientation:portrait) and (max-width:710px) {
+  body.compact {--tile:clamp(35px,9.35vw,41px)}
+  #modes.grid79[open] {--round:clamp(29px,7.8vw,34px)}
+  #modes.grid79 #gridShell:is(#gridShell) {grid-template-columns:11fr 36fr 32fr 18fr}
+  #modes.grid79 #gridShell:is(#gridShell) #tuneCar {width:96%}
+  #modes.grid79 #gridShell:is(#gridShell) [data-route] {font-size:clamp(10px,2.82vw,12px)}
+  #modes.grid79 #gridShell:is(#gridShell) #lapCount {font-size:clamp(10.5px,2.85vw,12px)}
+  #modes.grid79 #gridShell:is(#gridShell) .modeFoot>span {
+    justify-content:center;gap:4px;white-space:nowrap;
+  }
+  #modes.grid79 #gridShell:is(#gridShell) .modeFoot>span::before {font-size:clamp(10px,2.65vw,11.5px)}
+  #modes.grid79 #gridShell:is(#gridShell) .modeFoot>span::after {font-size:clamp(10.5px,3.05vw,14px);letter-spacing:-.02em}
+  #modes.grid79 #gridShell:is(#gridShell) :is(#modeOnline,#cancelModes,.guideActions button,#goRace,#tuneCar) {position:relative}
+  #modes.grid79 #gridShell:is(#gridShell) :is(#district,#modeOnline,#cancelModes,.guideActions button,#goRace,#tuneCar)::after {
+    content:"";position:absolute;inset:min(0px,calc(50% - 21px)) 0;
+  }
+}
+@media (orientation:portrait) and (max-width:590px) {
+  #modes.grid79 #gridShell:is(#gridShell) .modeTop #district {position:relative;left:auto;top:0}
 }

@@ -7,27 +7,27 @@ import {contactMaterial,fitContact} from './contact-shadow.mjs?v=61'
 import {RaceAudio} from './race-audio.js?v=100'
 import {Drivetrain, isTuned} from './drivetrain.mjs?v=67'
 import {readTune} from './tuning.js?v=83'
-import {course, courseMap} from './course.mjs?v=94'
+import {course, courseMap} from './course.mjs?v=107'
 import {detailTexture, panorama, pavement} from './shores.mjs?v=100'
 import {createNightLights,markCasters,locateLights} from './night-lights.mjs?v=100'
 import {roadSurfaces} from './road-surface.mjs?v=61'
 import {loadCanopy, plantAvenue, lampHalo, exposureTravel} from './avenue.mjs?v=60'
-import {districts, districtBuilder, finishStructures} from './landmarks.mjs?v=100'
+import {districts, districtBuilder, finishStructures} from './landmarks.mjs?v=107'
 import {RaceClock, recordKey, lapCount, formatTime as fmt, formatGap, validTrace} from './session.mjs?v=67'
-import {ChallengeRun, gateLabel, raceGrade, bypass, layout} from './challenges.mjs?v=94'
-import {createRivals,RIVALS} from './rivals.mjs?v=94'
+import {ChallengeRun, gateLabel, raceGrade, bypass, layout} from './challenges.mjs?v=107'
+import {createRivals,RIVALS} from './rivals.mjs?v=107'
 import {reflectOnRoad,streetReflection} from './street-reflection.mjs?v=67'
-import {buildGantry,buildStart,stripeStart} from './gantry.mjs?v=94'
+import {buildGantry,buildStart,stripeStart} from './gantry.mjs?v=107'
 import {awareness} from './awareness.mjs?v=100'
 import {createImpacts} from './impacts.mjs?v=58'
 import {createHighlights, replayFrame, shotCamera} from './highlights.mjs?v=58'
 import {bindReactions} from './rival-reactions.mjs?v=66'
 import {heading} from './traffic.mjs?v=78'
-import {bindControls} from './drive-controls.mjs?v=103'
+import {bindControls} from './drive-controls.mjs?v=105'
 import {bindGuidePause} from './driving-guide.mjs?v=55'
 import {createOpponents, liveries, resultRows} from './opponents.mjs?v=79'
-import {buildChallenges} from './course-props.mjs?v=94'
-import {buildGuide,guideModes} from './guide.mjs?v=94'
+import {buildChallenges} from './course-props.mjs?v=107'
+import {buildGuide,guideModes} from './guide.mjs?v=107'
 
 const tau=Math.PI*2,clamp=(a,l,h)=>Math.max(l,Math.min(h,a))
 export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastbank,surfaceView,reflectedCoast,shadow,phone,quality,target,scene,cam,group,mesh,plane,material,shader,texture,light,hemi,vec,exit}){
@@ -39,7 +39,7 @@ export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastban
  let onlineMessage='',crossed=false
  const radioColors={...liveries}
  let guide,guideMode=1,startLights
- let hongKong,shanghai
+ let hongKong,shanghai,westBund
  const suzhou=[reflectedCoast.waterfront.value,reflectedCoast.eastbank.value]
  function setWorld(city){
   const [a,b]=city?.sky??[waterfront,eastbank]
@@ -79,7 +79,7 @@ export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastban
   ;({p,L,sample,check,bends}=route)
   district=districts(route.key)
   prepareMap(drift)
-  setWorld(route.hk?hongKong:route.sh?shanghai:null)
+  setWorld(route.hk?hongKong:route.west?westBund:route.sh?shanghai:null)
   buildTrack(drift)
   props=buildChallenges({route,group,mesh,material,shader,texture,geo,quad,trackGroup,vec,anisotropy,wind,Attr})
   guide=drift?null:buildGuide({route,mesh,geo,shader,trackGroup,Attr})
@@ -113,7 +113,7 @@ export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastban
  const twilight={value:0}
  function syncDusk(seconds){
   const t=Math.max(0,Math.min(1,(seconds-4)/(drifting?75:110)))
-  twilight.value=route.hk?0:route.sh?.34-.24*t*t*(3-2*t):1-t*t*(3-2*t)
+  twilight.value=route.hk?0:route.west?.14-.1*t*t*(3-2*t):route.sh?.34-.24*t*t*(3-2*t):1-t*t*(3-2*t)
  }
  function streetLight(station,heading,offset,sunTime=elapsed){
   syncDusk(sunTime)
@@ -134,7 +134,7 @@ export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastban
   overhead.intensity=(2.39+strength*1.58)*(1-.48*shade)
   moon.intensity=1.91-.86*shade
   fill.intensity=3.14+shade*1.43
-  fill.color.set(route.key==='port'?0xffb77d:route.sh?0xffa8cb:drifting?0xd59aff:0x83cfff)
+  fill.color.set(route.key==='port'?0xffb77d:route.west?0x9ebcff:route.sh?0xffa8cb:drifting?0xd59aff:0x83cfff)
   const warmth=twilight.value*(1-shade)
   if(warmth>0){
    fill.color.r+=(1-fill.color.r)*warmth
@@ -193,9 +193,10 @@ export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastban
   }
   function strip(d,end,x,y,X,Y,col,phase){face(sample(d,y,x),sample(end,y,x),sample(end,Y,X),sample(d,Y,X),col,phase)}
   const scenery=districtBuilder({key:route.key,district,sample,face,strip})
+  const bank=route.west?westBund:shanghai
   for(let i=start;i<Math.min(endIndex,start+block);i++){
    const d=i*L/N,end=(i+1)*L/N
-   const special=route.sh?shanghai.edge({d,end,i,strip,face,sample,district,drift}):scenery(d,end,i)
+   const special=route.sh?bank.edge({d,end,i,strip,face,sample,district,drift}):scenery(d,end,i)
    if(route.hk)hongKong.edge({d,end,i,strip,face,sample,district,drift})
    else if(!route.sh){
     strip(d,end,-8,0,drift?-12:-32,-.3,0x182531)
@@ -240,8 +241,8 @@ export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastban
   }
   const g=geo(vertices,[],indices);g.deleteAttribute('uv');g.setAttribute('color',new Attr(new Float32Array(colors.map(v=>v/255)),3))
   g.setAttribute('phase',new Attr(new Float32Array(phases),1))
-  promenade??=new shader({side:2,defines:{NORTH_BUND:!!route.sh},uniforms:{...night.uniforms,purple:accent,cruise,pulse,grain,
-    neon:{value:route.sh?vec(1.,.44,.53):route.sprint?vec(.98,.82,.59):drift?vec(.98,.25,.93):route.key==='port'?vec(1,.53,.23):vec(.18,.68,.94)}},vertexShader:`
+  promenade??=new shader({side:2,defines:{NORTH_BUND:!!route.sh&&!route.west},uniforms:{...night.uniforms,purple:accent,cruise,pulse,grain,
+    neon:{value:route.west?vec(.32,.69,.95):route.sh?vec(1.,.44,.53):route.sprint?vec(.98,.82,.59):drift?vec(.98,.25,.93):route.key==='port'?vec(1,.53,.23):vec(.18,.68,.94)}},vertexShader:`
     uniform float purple,cruise,pulse;
     attribute vec3 color;
     attribute float phase;
@@ -337,21 +338,27 @@ export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastban
   for(const a of view.points)mapPath.lineTo(a.x,a.y)
   if(!route.sprint)mapPath.closePath()
  }
+ // Text nodes on the touch HUD can trigger layout and glass layer repaint.
+ // Keep updates at simulation speed, only commit changed values to the DOM.
+ function hudText(id,value){
+  const el=$(id),next=String(value)
+  if(el.textContent!==next)el.textContent=next
+ }
  function signalEvent(){
   const e=challenges.next,call=$('routeCall')
   const range=e?e.d-dist:Infinity
   const show=clock>=0&&range<Math.min(230,Math.max(drifting?65:105,vel*3.3))
-  call.hidden=!show
+  if(call.hidden===show)call.hidden=!show
   if(!show)return
   const hazard=e.kind==='block'
   const delta=e.x-x
   const safe=hazard&&Math.abs(delta)>e.half+1.15
   const direction=hazard?(safe?0:e.x===0&&Math.abs(x)>1?Math.sign(x):Math.sign(bypass(e,sample)))
     :Math.abs(delta)<e.half*.71?0:Math.sign(delta)
-  call.dataset.kind=e.kind
-  $('eventArrow').textContent=hazard&&safe?'✓':direction<0?'◀':direction>0?'▶':'◆'
-  $('eventLabel').textContent=gateLabel(e)
-  $('eventRange').textContent=Math.max(1,Math.ceil(range/5))*5+' m'
+  if(call.dataset.kind!==e.kind)call.dataset.kind=e.kind
+  hudText('eventArrow',hazard&&safe?'✓':direction<0?'◀':direction>0?'▶':'◆')
+  hudText('eventLabel',gateLabel(e))
+  hudText('eventRange',Math.max(1,Math.ceil(range/5))*5+' m')
  }
  function updateAdvice(){
   signalEvent()
@@ -378,7 +385,11 @@ export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastban
   if(panel.textContent!==text){panel.textContent=text;panel.hidden=!text}
   panel.classList.toggle('reward',earned)
  }
- function map(){
+ // The small touch minimap needs far fewer samples than the steering loop.
+ let lastMap=-Infinity
+ function map(now){
+  if((phone||quality.device==='tablet')&&now-lastMap<1000/30-.5&&!done)return
+  lastMap=now
   ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height)
   ctx.save()
   ctx.lineJoin='round'
@@ -660,7 +671,7 @@ export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastban
   if(!open||done||paused)return
   reactions.interrupt()
   $('practice').hidden=!free
-  $('practice').textContent=route.sprint?'从西隧前出发':route.sh?'从外白渡桥前出发':route.hk?'练习发夹弯':'练习 S 弯'
+  $('practice').textContent=route.sprint?'从西隧前出发':route.west?'从滨江吊机前出发':route.sh?'从外白渡桥前出发':route.hk?'练习发夹弯':'练习 S 弯'
   $('guide').hidden=!guide
   $('guide').textContent='辅助线　'+guideModes[guideMode]+'　(L)'
   if(online){
@@ -673,12 +684,13 @@ export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastban
    :drifting?'漂移挑战　'+total+' 分　 /　 '+Math.ceil(90-elapsed)+' 秒'
    :route.sprint?route.title+'　单程 · 检查点 '+cp+' / 3　'+fmt(elapsed)
    :route.title+'　'+raceClock.lap+' / '+laps+' 圈　·　检查点 '+cp+' / 3\n总计 '+fmt(elapsed)+'　最快圈 '+fmt(raceClock.bestLap)
-  const tip=drifting?(tune.nitro?'侧滑穿紫门补氮 · ':'')+'擦碰会丢失连漂分数'
+  const tip=route.west?'沿江长弯 · 过吊机后进入工业街区':drifting?(tune.nitro?'侧滑穿紫门补氮 · ':'')+'擦碰会丢失连漂分数'
    :(tune.nitro?'穿青门补氮 · ':'')+'避开橙色路障'+(guideMode?' · 红线减速':'')
   paused=true;modal('已暂停',(rivals?'四车竞速　P'+rank()+' / 4\n':'')+info+'\n'+tip)
  }
  function resume(){online?.menu(false);paused=false;page.hidden=true;hud.hidden=false;quality.resetTiming();prev=performance.now();audio()}
  function restart(offset=0){
+  lastMap=-Infinity
   resetResult()
   recorder=rivals&&!online?createHighlights(L*laps):null
   reactions.reset(!!rivals)
@@ -1211,7 +1223,7 @@ export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastban
   if(resizePending||quality.pending){size();resizePending=false}
   if(online)updateOnline(delta,now)
   else for(let r=delta;r>0&&!done;r-=1/90)update(Math.min(r,1/90),r>1/90)
-  if(clock>=cueUntil)impactCue.hidden=true
+  if(clock>=cueUntil){if(!impactCue.hidden)impactCue.hidden=true}
   else if(!impactCue.hidden)impactCue.style.opacity=motion.matches?'1':String(Math.min(1,(cueUntil-clock)/.2))
   if(rivals&&!online&&!done)refreshOrder()
   zoom+=((view===1?1:0)-zoom)*(1-Math.exp(-delta*5))
@@ -1284,7 +1296,7 @@ export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastban
   if(delta===0)prev=performance.now()
   const {gear,cut,rpm}=drive
   if(tune.nitro){
-   $('charge').textContent=Math.round(drive.charge*100)+'%'
+   hudText('charge',Math.round(drive.charge*100)+'%')
    $('nitro').style.setProperty('--fuel',drive.charge*100+'%')
    $('nitro').classList.toggle('active',drive.boosting)
    $('nitro').classList.toggle('cooling',drive.cooldown>0)
@@ -1292,30 +1304,32 @@ export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastban
   updateAdvice()
   const shiftNow=drive.needsShift(vel)
   root.classList.toggle('upshift',shiftNow)
-  $('shiftHint').hidden=!shiftNow&&drive.perfect<=0
-  $('shiftHint').textContent=drive.perfect>0?'完美升挡':'↑ E 升挡'
+  const hideShift=!shiftNow&&drive.perfect<=0
+  if($('shiftHint').hidden!==hideShift)$('shiftHint').hidden=hideShift
+  hudText('shiftHint',drive.perfect>0?'完美升挡':'↑ E 升挡')
   root.classList.toggle('boosting',drive.boosting)
   if(!muted&&!done&&!crossed)sound.update({dt:delta,speed:vel,rpm,gear,view,lane:x,steer,distance:dist,corner:lean,nearby,
     gas:down('gas')||(clock>=0&&tune.nitro&&down('boost')),spacing:road.material.uniforms.spacing.value,tunnel:district.shade(dist),
     brake:clock>=0&&down('brake'),boosting:drive.boosting,slip:clamp((angle-3)/28,0,1),scrape:body.scrape,cut})
-  $('speed').textContent=String(Math.round(vel*3.6)).padStart(3,'0');$('gear').textContent=crossed?'N':(tune.manual?'M':'')+gear
+  hudText('speed',String(Math.round(vel*3.6)).padStart(3,'0'))
+  hudText('gear',crossed?'N':(tune.manual?'M':'')+gear)
   if($('progress71').dataset.step!=cp)$('progress71').dataset.step=String(cp)
   if(view===2)dashboard.update(vel*3.6,$('gear').textContent,rpm,steer)
   $('gear').classList.toggle('manual71',tune.manual)
   $('rpm').style.strokeDashoffset=String(Math.round(100-100*rpm))
   root.classList.toggle('perfect',drive.perfect>0)
   if(free){
-   $('notice').classList.remove('count')
-   $('notice').textContent=clock<6&&vel===0?'按住油门 ↑':clock<until?flash:''
-   map();return
+   $('notice').classList.toggle('count',false)
+   hudText('notice',clock<6&&vel===0?'按住油门 ↑':clock<until?flash:'')
+   map(now);return
   }
-  $('lap').textContent=drifting?(chain?'+'+Math.floor(chain):String(total)):fmt(elapsed)
+  hudText('lap',drifting?(chain?'+'+Math.floor(chain):String(total)):fmt(elapsed))
   if(raceClock){
    rival=rivals?null:raceClock.pace(recordTrace)
    if(rival)difference=rival.gap
-   $('lapLive').textContent=route.sprint?'剩余 '+((L-dist)/1000).toFixed(2)+' km':'本圈 '+fmt(raceClock.currentLapTime)+'　'+(rival&&!recordTrace?'◆ ':'')+'最快 '+fmt(raceClock.bestLap)
+   hudText('lapLive',route.sprint?'剩余 '+((L-dist)/1000).toFixed(2)+' km':'本圈 '+fmt(raceClock.currentLapTime)+'　'+(rival&&!recordTrace?'◆ ':'')+'最快 '+fmt(raceClock.bestLap))
   }
-  $('split').textContent=crossed?'FINISH':drifting?'×'+combo.toFixed(1):difference==null?'CP '+cp+'/3':formatGap(difference)
+  hudText('split',crossed?'FINISH':drifting?'×'+combo.toFixed(1):difference==null?'CP '+cp+'/3':formatGap(difference))
   $('split').classList.toggle('behind',!drifting&&difference>=.005)
   const left=Math.ceil(90-elapsed)
   const display=drifting?String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0'):''
@@ -1324,16 +1338,16 @@ export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastban
   const recordLabel=rivals?'名次　P'+rank()+' / 4':drifting?'总分 '+total+'  /  BEST '+(best||0):(recordTrace?'◆ ':'')+'BEST  '+fmt(best)
   if($('rankText').textContent!==recordLabel)$('rankText').textContent=recordLabel
   $('chain').style.transform='scaleX('+Math.max(0,grace/1.35)+')'
-  $('angle').textContent=drifting&&chain?Math.round(angle)+'°':''
+  hudText('angle',drifting&&chain?Math.round(angle)+'°':'')
 
-  $('notice').textContent=clock<0?Math.ceil(-clock):clock<1?'GO!':clock<4&&vel===0?'按住油门 ↑':drifting&&clock<5&&!chain&&clock>=until?'转向 + 手刹漂移':clock<until?flash:''
+  hudText('notice',clock<0?Math.ceil(-clock):clock<1?'GO!':clock<4&&vel===0?'按住油门 ↑':drifting&&clock<5&&!chain&&clock>=until?'转向 + 手刹漂移':clock<until?flash:'')
   $('notice').classList.toggle('count',clock<1)
   if(online){
    if(onlineMessage||crossed)$('notice').textContent=''
    online.rendered()
   }
   if(rivals&&!done)reactions.update(clock,order)
-  map()
+  map(now)
  }
  async function loadDistrict(key,withTraffic=false){
   if(withTraffic&&!street){
@@ -1342,8 +1356,14 @@ export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastban
    try{trafficOn=localStorage.getItem(logic.trafficKey)!=='0'}catch{}
    street=cityCars({world,mesh,geo,Attr,shader,vec,makeShadow,group})
   }
+  if(!westBund&&key==='xuhui'){
+   const [{shanghaiCity},{westEdge},[pudong,bund]]=await Promise.all([
+    import('./shanghai-sky.mjs?v=107'),import('./west-bund.mjs?v=107'),shanghaiViews()
+   ])
+   westBund=shanghaiCity(texture,pudong,bund,phone,westEdge)
+  }
   if(!shanghai&&(key==='bund'||key==='bundDrift')){
-   const [{shanghaiCity},[pudong,bund]]=await Promise.all([import('./shanghai-sky.mjs?v=94'),shanghaiViews()])
+   const [{shanghaiCity},[pudong,bund]]=await Promise.all([import('./shanghai-sky.mjs?v=107'),shanghaiViews()])
    shanghai=shanghaiCity(texture,pudong,bund,phone)
   }
   if(!hongKong&&(key==='central'||key==='crossing')){

@@ -17,7 +17,20 @@ const bundDrift = [
   [89,-59],[15,-78],[44,-189],[-13,-250],[-65,-143],[-148,-84],
   [-167,-237],[-294,-221],[-224,-103],[-302,-51],[-246,0]
 ]
+// West Bund blue hour. Fictional riverside loop, not public-road directions.
+// The gallery straight leads into a long open sweep; the return folds
+// through the industrial blocks and rejoins on the start tangent.
+const xuhui = [
+ [-320,0],[-160,0],[0,0],[160,0],[320,0],[540,0],
+ [850,-75],[1140,-253],[1280,-519],[1305,-745],
+ [1240,-984],[1090,-1110],[910,-1070],[730,-920],
+ [533,-940],[403,-1130],[188,-1190],[-9,-1060],
+ [47,-886],[263,-833],[350,-633],[175,-524],
+ [-50,-675],[-311,-732],[-503,-590],[-457,-402],
+ [-257,-327],[-282,-159],[-485,-130],[-502,0]
+]
 const routes = {
+  xuhui:{nodes:xuhui,L:5600,segments:4480,title:'徐汇滨江·滨江蓝调',banner:'WEST BUND',practice:1120,west:true},
   bund:{nodes:bund,L:4800,segments:3840,title:'北外滩·浦江暮色',banner:'NORTH BUND',practice:1330},
   bundDrift:{nodes:bundDrift,L:1250,segments:960,title:'北外滩·滨江漂移',banner:'NORTH BUND DRIFT'}
 }

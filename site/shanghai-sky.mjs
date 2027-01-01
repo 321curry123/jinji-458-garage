@@ -9,19 +9,21 @@ function canvas(w,h){
  return el.getContext('2d')
 }
 
-export function shanghaiCity(Texture,skyline,bund,phone){
+export function shanghaiCity(Texture,skyline,bund,phone,edge=bundEdge){
+ const west=edge!==bundEdge
  const S=phone?1024:1792, quarter=S/4
  const arc=Math.round(S*.526*Math.PI/2), W=4*arc
  // The strip wraps across north. Each sector also includes both gutters.
  const photo=canvas(W,quarter)
  const horizon=Math.round(quarter*.735)
  const sky=photo.createLinearGradient(0,0,0,horizon)
- for(const [y,c] of [[0,'#273668'],[.24,'#674c91'],[.54,'#da7997'],[.74,'#ffa47f'],[1,'#29243c']])sky.addColorStop(y,c)
+ const blue=[[0,'#0a183e'],[.25,'#163579'],[.58,'#417bc5'],[.79,'#847da3'],[.93,'#d1a38f'],[1,'#263352']]
+ for(const [y,c] of west?blue:[[0,'#273668'],[.24,'#674c91'],[.54,'#da7997'],[.74,'#ffa47f'],[1,'#29243c']])sky.addColorStop(y,c)
  photo.fillStyle=sky;photo.fillRect(0,0,W,horizon)
  // Carry the high clouds around the arc, mirrored at the panorama seam.
  photo.save()
  photo.globalCompositeOperation='soft-light'
- photo.globalAlpha=.65
+ photo.globalAlpha=west?.36:.65
  for(let i=0;i<4;i++){
   photo.save();photo.translate((i+i%2)*arc,0);if(i%2)photo.scale(-1,1)
   photo.drawImage(skyline,0,0,skyline.width,skyline.height*.21,0,0,arc,horizon)
@@ -29,7 +31,7 @@ export function shanghaiCity(Texture,skyline,bund,phone){
  }
  photo.restore()
  const water=photo.createLinearGradient(0,horizon,0,quarter)
- water.addColorStop(0,'#8b5467');water.addColorStop(1,'#202441')
+ water.addColorStop(0,west?'#38628c':'#8b5467');water.addColorStop(1,'#202441')
  photo.fillStyle=water;photo.fillRect(0,horizon,W,quarter-horizon)
 
  // Keep the amber facades at the waterline while fading the night sky into dusk.
@@ -47,8 +49,12 @@ export function shanghaiCity(Texture,skyline,bund,phone){
   for(const shift of [-W,0,W])photo.drawImage(layer.canvas,centre-width/2+shift,0)
  }
  const blend=[[0,0],[.33,0],[.48,.44],[.64,1],[.86,1],[1,0]]
- for(let i=0;i<4;i++)sector(bund,(i+.5)*arc,arc*1.36,quarter*.68,.72,blend)
- sector(skyline,0,S*.515,quarter*.73,.80,[[0,0],[.195,1],[.77,1],[.92,.10],[1,0]])
+ if(west){
+  // A lower, more distant opposite shore leaves the cranes legible.
+  for(let i=0;i<4;i++)sector(skyline,(i+.5)*arc,arc*1.34,quarter*.35,.8,blend)
+  photo.fillStyle='rgba(19,47,103,.3)';photo.fillRect(0,0,W,quarter)
+ }else for(let i=0;i<4;i++)sector(bund,(i+.5)*arc,arc*1.36,quarter*.68,.72,blend)
+ if(!west)sector(skyline,0,S*.515,quarter*.73,.80,[[0,0],[.195,1],[.77,1],[.92,.10],[1,0]])
  // River pin lights and fine vertical reflections below the skyline seam.
  for(let i=0;i<W;i+=5){
   const seed=(i*997%311)/311
@@ -76,5 +82,5 @@ export function shanghaiCity(Texture,skyline,bund,phone){
   map.colorSpace='srgb';map.generateMipmaps=false;map.minFilter=1006;map.needsUpdate=true
   return map
  })
- return {sky:skyMaps,coast:skyMaps.map(map=>reflectionAtlas(Texture,map).value),edge:bundEdge}
+ return {sky:skyMaps,coast:skyMaps.map(map=>reflectionAtlas(Texture,map).value),edge}
 }

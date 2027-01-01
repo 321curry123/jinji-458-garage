@@ -76,7 +76,6 @@ function bindShowroom(doc) {
   const cars = [...$('carList').querySelectorAll('[data-car]')]
   const choose = $('chooseCar'), more = $('moreTools')
   const panels = new Map([[choose, $('carList')],[more, $('quick')]])
-  const dots = cars.map(() => choose.querySelector('span').appendChild(doc.createElement('i')))
   let opened
   const card=$('quick')
   let tween
@@ -128,7 +127,6 @@ function bindShowroom(doc) {
     const name = current.textContent.trim()
     choose.querySelector('strong').textContent = name
     choose.setAttribute('aria-label', name + '，选择车型')
-    dots.forEach((dot, i) => dot.classList.toggle('current', cars[i] === current))
     for (const b of [$('previousCar'), $('nextCar')]) b.disabled = $('challenge').disabled
   }
   const observer = new MutationObserver(repaint)

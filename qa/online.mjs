@@ -799,7 +799,7 @@ async function solo() {
   await p.click('#back')
   assert.ok(!await p.isVisible('#race'))
   const assets=await p.evaluate(()=>performance.getEntriesByType('resource').map(r=>r.name.split('/').at(-1)))
-  for(const key of ['gantry.mjs?v=67','street-reflection.mjs?v=67','race.js?v=79','drive-controls.mjs?v=68'])assert.ok(assets.includes(key),key)
+  for(const key of ['gantry.mjs?v=107','street-reflection.mjs?v=67','race.js?v=107','drive-controls.mjs?v=68'])assert.ok(assets.includes(key),key)
   assert.equal((await telemetry(p)).opens,0)
   assert.equal((await telemetry(p)).workers,0)
   assert.equal(await p.evaluate(k=>localStorage.getItem(k),savedKey),'81.123')
@@ -882,26 +882,26 @@ async function pages() {
   assert.ok(![...requests].some(path=>/^online\/.*\.mjs/.test(path)))
   await shot(p,'pages-garage')
   await p.click('#onlinePlay')
-  await visible(p,'roomOffline')
-  assert.ok(!await p.isVisible('#roomCreate'))
-  assert.match(await text(p,'roomOffline'),/同一 Wi-Fi/)
-  assert.doesNotMatch(await text(p,'roomOffline'),/npm |node |--lan|192[.]168/)
-  await shot(p,'pages-offline')
+  await visible(p,'roomSetup')
+  assert.ok(await p.isVisible('#roomCreate'))
+  assert.match(await text(p,'roomNote'),/同一 Wi-Fi/)
+  assert.ok(!await p.isVisible('#moreRaces'))
+  await shot(p,'pages-setup')
   for(const [width,height] of [[320,568],[390,844],[568,320]]) {
     await p.setViewportSize({width,height})
     const overflow=await p.locator('#onlineRoom').evaluate(el=>el.scrollWidth-el.clientWidth)
     assert.ok(overflow<=1,'Static guidance clips at '+width+'×'+height)
-    assert.ok(await p.locator('#roomOfflineBack').evaluate(el=>
+    assert.ok(await p.locator('#roomClose').evaluate(el=>
       el.getBoundingClientRect().bottom<=el.closest('dialog').getBoundingClientRect().bottom),
       'Return button is below the fold at '+width+'×'+height)
     await shot(p,'pages-guide-'+width)
   }
   await p.setViewportSize({width:1000,height:600})
-  await p.click('#roomOfflineBack')
+  await p.click('#roomClose')
   // A copied invite on a static site must neither open a socket nor
   // leave a join credential in history.
   await p.goto(app.url+'/#join='+'A'.repeat(22))
-  await visible(p,'roomOffline')
+  await visible(p,'roomSetup')
   assert.equal(new URL(p.url()).hash,'')
   await p.click('#roomClose')
   await p.click('#qualityGarage')
@@ -912,7 +912,7 @@ async function pages() {
     await p.waitForSelector('#modes[open]')
     if(!drives.length) {
       await p.click('#modeOnline')
-      await visible(p,'roomOffline')
+      await visible(p,'roomSetup')
       await p.click('#roomClose')
       assert.ok(await p.isVisible('#modes'))
     }
@@ -947,7 +947,7 @@ async function pages() {
   await p.click('#scene-prev')
   await p.waitForSelector('#scene-menu[data-scene="0"]')
   await drive(0,'port','time','星港码头计时挑战','458 ITALIA')
-  for(const path of ['garage31.js?v=79','friends.js?v=70','online/lobby.mjs?v=70','compact.mjs?v=77','hk-city.mjs?v=77','race.js?v=79',
+  for(const path of ['garage31.js?v=107','friends.js?v=113','online/lobby.mjs?v=113','compact.mjs?v=105','hk-city.mjs?v=77','race.js?v=79',
     'gantry.mjs?v=67','street-reflection.mjs?v=67','vehicle-finish.mjs?v=77','traffic.mjs?v=78',
     'rx7.glb?v=77','spider.glb?v=77','urus.glb?v=77','huracan.glb','italia30.glb'])assert.ok(requests.has(path),path)
   assert.deepEqual(sockets,[])

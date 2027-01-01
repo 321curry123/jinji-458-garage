@@ -1,4 +1,4 @@
-import {course,courseMap} from '../course.mjs?v=94'
+import {course,courseMap} from '../course.mjs?v=107'
 import {liveries} from '../opponents.mjs?v=79'
 import {LEVELS,IDS,NAMES,CALLSIGNS,isCode,isToken,clamp,DEFAULT_RULES,digits,groupCode,cleanRules} from './protocol.mjs?v=69'
 import {roomURL,connectRoom} from './transport.mjs?v=69'
@@ -6,6 +6,7 @@ import {roomURL,connectRoom} from './transport.mjs?v=69'
 import {clearSeat,parkSeat,takeSeat} from './recovery.mjs?v=69'
 
 const errors={
+  pairing:'配对失败。请两台设备连接同一 Wi-Fi，允许本地网络访问，再重新开房。也可换用手机热点。',
   unavailable:'这个公开房已满、规则有变或暂时无法加入。请刷新列表再试。',
   removedLocked:'已移除车手并锁房。解锁后允许重新匹配。',
   locked:'房主已锁房，解锁后才能加入。',renewed:'已换房号和链接，旧邀请已失效。',
@@ -39,9 +40,13 @@ function invitation(canvas,address,encode) {
   qr.data.forEach((line,y)=>line.forEach((v,x)=>{if(v)ctx.fillRect(x*8,y*8,8,8)}))
 }
 
-export function installRoom({launch,prepare,returnToGarage}) {
+export function installRoom({direct=false,launch,prepare,returnToGarage}) {
   const $=id=>document.getElementById(id)
   const dialog=$('onlineRoom'),confirm=$('leaveRoom')
+  if(direct){
+    $('privateLabel').textContent='01　/　手机和平板直连'
+    $('codeTip').textContent='输入 6 位房号自动加入，或用相机扫房主的二维码'
+  }
   const panels=['roomSetup','roomPrompt','roomGrid','roomOffline','roomOptions','roomEnlarged','roomExplore','teamBoard']
   const endpoint=()=>document.querySelector('meta[name=neon-room]')?.content.trim()
   let wire,state,link,drawn,timer,inviteURL,qrModule
@@ -55,7 +60,7 @@ export function installRoom({launch,prepare,returnToGarage}) {
     }
     if(loading?.revision===revision)return
     const task=loading={revision}
-    Promise.all([prepare(rules),import('./link.mjs?v=94')]).then(([,mod])=>{
+    Promise.all([prepare(rules),import('./link.mjs?v=107')]).then(([,mod])=>{
       if(loading!==task)return
       createLink=mod.createLink
       prepared=revision
@@ -88,7 +93,7 @@ export function installRoom({launch,prepare,returnToGarage}) {
   function panel(id,note='') {
     for(const key of panels)$(key).hidden=key!==id
     $('roomTitle').textContent=id==='roomExplore'||state?.public?'公开竞速':'面对面联机'
-    $('moreRaces').hidden=id!=='roomSetup'
+    $('moreRaces').hidden=direct||id!=='roomSetup'
     $('roomScores').hidden=!state?.standings || !(id==='roomGrid'||(id==='roomPrompt' && state.phase==='finished'))
     $('roomNote').textContent=note
     if(!dialog.open)dialog.showModal()
@@ -105,7 +110,7 @@ export function installRoom({launch,prepare,returnToGarage}) {
     $('promptAction').onclick=callback
   }
   function setup(note) {
-    panel('roomSetup',typeof note==='string'?note:'2 人即可发车 · 原厂 458 · 空位由 AI 补齐')
+    panel('roomSetup',typeof note==='string'?note:direct?'推荐同一 Wi-Fi · 通过 PeerJS 配对 · 房主请保持游戏在前台':'2 人即可发车 · 原厂 458 · 空位由 AI 补齐')
     $('roomDefault').textContent=description(saved)
     codeInput.value=''
     directEntry=document.activeElement===$('moreRaces')
@@ -116,7 +121,12 @@ export function installRoom({launch,prepare,returnToGarage}) {
     // Drop the fragment before any subsequent navigation. The URL and
     // invitation are neither persisted nor passed to a QR API.
     if(token!==null)history.replaceState(history.state,'',location.pathname+location.search)
-    if(!endpoint())return panel('roomOffline')
+    if(!endpoint()&&!direct)return panel('roomOffline')
+    if(direct){
+      if(token===null)return setup()
+      if(!isToken(token)||!isCode(token.slice(0,6)))return setup(errors.invite)
+      return prompt('好友邀请你参赛','点入座后通过 PeerJS 连接房主。建议使用同一 Wi-Fi，保持游戏在前台。','入座',()=>connect({type:'join',token}))
+    }
     if(token===null) {
       let seat
       try {seat=takeSeat(roomURL(location,endpoint()))}catch {}
@@ -253,6 +263,7 @@ export function installRoom({launch,prepare,returnToGarage}) {
     link=null
   }
   function reset() {
+    attempt++
     stopRace()
     if(confirm.open)confirm.close()
     wire?.leave()
@@ -370,7 +381,9 @@ export function installRoom({launch,prepare,returnToGarage}) {
     $('seatPanel').hidden=!!(invite||pending)
     if(invite) {
       if(drawn!==invite.token) {
-        const address=new URL(location.pathname,location.origin)
+        // Private Sites viewers may invite players who cannot open the private site.
+        const address=direct && location.hostname.endsWith('.chatgpt.site')
+          ?new URL('https://duang28.github.io/ctrl-r/'):new URL(location.pathname,location.origin)
         address.hash='join='+invite.token
         drawn=invite.token
         inviteURL=address.href
@@ -385,7 +398,7 @@ export function installRoom({launch,prepare,returnToGarage}) {
         }).catch(()=>{$('inviteHint').textContent='二维码暂不可用，请分享房号。'})
       }
       $('inviteCode').textContent=groupCode(invite.code)
-      $('inviteHint').textContent=n===4?'车位已满':local()?'本机地址 · 仅供本机试玩':state.approval?'扫码或报房号 · 由你确认':'同一邀请可发给 3 位好友'
+      $('inviteHint').textContent=n===4?'车位已满':!direct&&local()?'本机地址 · 仅供本机试玩':state.approval?'扫码或报房号 · 由你确认':'同一邀请可发给 3 位好友'
     } else {
       drawn=inviteURL=null
       $('roomQR').width=1
@@ -458,7 +471,7 @@ export function installRoom({launch,prepare,returnToGarage}) {
     const joining=!state && !$('roomPrompt').hidden
     reset()
     if(reason==='unavailable')return explore(null,errors.unavailable)
-    if(joining && ['invite','rate','changed','offline','full','started','pending','service','locked'].includes(reason)) {
+    if(joining && ['invite','rate','changed','offline','full','started','pending','service','locked','pairing'].includes(reason)) {
       setup(errors[reason])
       return
     }
@@ -517,7 +530,7 @@ export function installRoom({launch,prepare,returnToGarage}) {
       if(restoring)return
       const task=restoring={round:m.round}
       prompt('正在回到比赛','正在恢复你的赛车和赛道…')
-      Promise.all([prepare(m.rules),import('./link.mjs?v=94')]).then(([,mod])=>{
+      Promise.all([prepare(m.rules),import('./link.mjs?v=107')]).then(([,mod])=>{
         if(task!==restoring || state.round!==task.round)return
         createLink=mod.createLink
         prepared=m.revision
@@ -542,13 +555,17 @@ export function installRoom({launch,prepare,returnToGarage}) {
       else enter()
     } catch {failed()}
   }
-  function connect(hello) {
+  let attempt=0
+  async function connect(hello) {
     if(wire)return
+    const current=++attempt
     prompt(hello.type==='preview'?'正在查看邀请…':'正在连接…','请保持此页面打开。','取消',()=>{reset();setup()})
     try {
       const url=roomURL(location,endpoint())
-      if(!url)return panel('roomOffline')
-      wire=connectRoom({url,hello,onMessage,
+      if(!url&&!direct)return panel('roomOffline')
+      const start=direct?(await import('./direct.mjs?v=113')).connectDirect:connectRoom
+      if(current!==attempt)return
+      wire=start({url,hello,onMessage,
         onData:(i,m)=>link?.receive(i,m),
         onStatus:connected=>{
           link?.connection(connected)
@@ -558,7 +575,7 @@ export function installRoom({launch,prepare,returnToGarage}) {
         }
       })
       timer=setInterval(stats,500)
-    } catch {problem('service')}
+    } catch {if(current===attempt)problem(direct?'pairing':'service')}
   }
   return show
 }

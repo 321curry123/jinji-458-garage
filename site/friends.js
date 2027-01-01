@@ -5,6 +5,7 @@
   const $=id=>document.getElementById(id)
   const fast=!!document.documentElement.dataset.invited
   const configured=!!document.querySelector('meta[name=neon-room]')?.content.trim()
+  const direct=!configured && isSecureContext && typeof RTCPeerConnection==="function" && location.protocol!=="file:"
   let loading,ready,failed,room,release,opening=false
   const boot=()=>{
     if(loading)return loading
@@ -22,7 +23,7 @@
     boot().catch(()=>{})
   }
   window.neonGarage={
-    skipShowroom:()=>configured && (opening || $('onlineRoom').open),
+    skipShowroom:()=>(configured||direct) && (opening || $('onlineRoom').open),
     ready:(enterRace,prepare)=>ready({enterRace,prepare}),
     failed:e=>failed(e)
   }
@@ -30,9 +31,9 @@
     if(!$('race').hidden || $('onlineRoom').open)return
     opening=true
     release?.()
-    if(configured)window.neonGarage.cancelDefault?.()
+    if(configured||direct)window.neonGarage.cancelDefault?.()
     try{
-      room??=import('./online/lobby.mjs?v=94').then(mod=>mod.installRoom({
+      room??=import('./online/lobby.mjs?v=113').then(mod=>mod.installRoom({direct,
         launch:async link=>{
           const game=await boot()
           if(!link.stopped)await game.enterRace(link)

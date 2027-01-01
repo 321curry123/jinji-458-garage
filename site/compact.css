@@ -101,13 +101,10 @@ body.compact .layout #challenge small {margin:0;font:900 clamp(17px,3vmin,23px)/
 #carTools #moreTools:not([aria-expanded=true]) {color:#64ffdb;border-color:#55d7c8aa}
 #carSwitch {left:var(--edge-l);bottom:var(--floor);height:var(--footer);gap:0}
 body.compact #carSwitch #chooseCar {
-  display:flex;flex-direction:column;justify-content:center;gap:6px;align-items:center;
+  display:grid;place-items:center;text-align:center;white-space:nowrap;
   width:clamp(116px,20vw,180px);border:0;background:none;box-shadow:none;text-shadow:0 2px 8px #001
 }
 #chooseCar strong {font:italic 900 clamp(18px,3.35vmin,24px)/1 Arial,sans-serif;letter-spacing:-.02em}
-#chooseCar span {display:flex;gap:4px}
-#chooseCar i {width:6px;height:4px;background:#c5d4f283;border-radius:5px}
-#chooseCar i.current {width:18px;background:var(--ice);box-shadow:0 0 8px #44ffcd63}
 body.compact .layout :is(#carList,#quick) {
   display:none;position:absolute;z-index:7;inset:auto auto calc(var(--floor) + var(--footer) + 10px) var(--edge-l);
   width:clamp(205px,32vw,296px);height:auto;max-height:calc(100dvh - var(--floor) - var(--ceiling) - var(--footer) - 12px);

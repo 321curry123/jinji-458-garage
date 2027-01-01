@@ -68,27 +68,48 @@ body.directCars:not(.widePad) .layout #carList button[data-car]::before{display:
 #modes #gridShell:is(#gridShell) .guideActions svg{width:1.26rem;height:1.26rem;stroke:currentColor;fill:none;stroke-width:1.7}
 #modes #gridShell:is(#gridShell) .cards{position:relative;grid-area:2/1/3/-1;display:block;isolation:isolate;margin-block:.45em}
 #modes #gridShell:is(#gridShell) .raceTile{--edgeC:#ffffff42;--band:#141625;--ink:white;--bevel:polygon(8% 0,100% 0,85% 93%,77% 100%,0 100%,0 7%);position:absolute;inset:0 auto 0 0;width:34.55%;display:block;clip-path:var(--bevel);background:var(--edgeC);isolation:isolate;overflow:hidden}
-#modes #gridShell:is(#gridShell) [data-mode=free]{--src:url(grid-lake.webp);--pl:6%;--pr:23%}
+#modes #gridShell:is(#gridShell) [data-mode=free]{--src:url(grid-wheel.webp);--focus:57% 30%;--pl:6%;--pr:23%}
 #modes #gridShell:is(#gridShell) [data-mode=time]{--bevel:polygon(21% 0,100% 0,86% 93%,79% 100%,0 100%,14% 7%);--src:url(grid-gate.webp?v=92);--pl:9%;--pr:20%;left:31.45%;width:37.1%}
-#modes #gridShell:is(#gridShell) [data-mode=drift]{--bevel:polygon(23% 0,100% 0,100% 93%,92% 100%,0 100%,15% 7%);--src:url(grid-458.webp);--pl:10%;--pr:9%;left:65.45%}
-#modes[data-region=hk] #gridShell:is(#gridShell) [data-mode=free]{--src:url(grid-taxi.webp)}
-#modes[data-region=hk] #gridShell:is(#gridShell) [data-mode=time]{--src:url(grid-central.webp)}
+#modes #gridShell:is(#gridShell) [data-mode=drift]{--bevel:polygon(23% 0,100% 0,100% 93%,92% 100%,0 100%,15% 7%);--src:url(grid-arts.webp);--focus:55% 47%;--pl:10%;--pr:9%;left:65.45%}
+#modes[data-region=hk] #gridShell:is(#gridShell) [data-mode=free]{--src:url(grid-kennedy.webp);--focus:53% 51%}
+#modes[data-region=hk] #gridShell:is(#gridShell) [data-mode=time]{--src:url(grid-central-sky.webp);--focus:47% 30%}
 #modes[data-region=hk][data-route=crossing] #gridShell:is(#gridShell) [data-mode=time]{--src:url(grid-tunnel.webp)}
 #modes[data-region=hk] #gridShell:is(#gridShell) [data-mode=drift]{--src:url(grid-sf90.webp)}
 #modes[data-region=sh] #gridShell:is(#gridShell) [data-mode=free]{--src:url(grid-sh-free.webp?v=97);--focus:50% 27%}
+#modes[data-region=sh][data-free-route=xuhui] #gridShell:is(#gridShell) [data-mode=free]{--src:url(grid-west.webp?v=112);--focus:80% 43%;--photo-fade:radial-gradient(ellipse 68% 47% at 13% 78%,#080914ac,transparent)}
 #modes[data-region=sh] #gridShell:is(#gridShell) [data-mode=time]{--src:url(grid-sh-time.webp);--focus:50% 69%}
 #modes[data-region=sh] #gridShell:is(#gridShell) [data-mode=drift]{--src:url(grid-sh-drift.webp?v=96);--photo-left:3.5%;--focus:16% 57%}
 #modes #gridShell:is(#gridShell) .raceTile[aria-pressed=true],#modes[data-choice=race] #gridShell:is(#gridShell) .raceTile[data-mode=time]{--edgeC:var(--hot);--band:var(--hot);--ink:#12101a;--tile-stroke:clamp(2px,.27vw,5px)}
-#modes #gridShell:is(#gridShell) .raceTile i{display:block;position:absolute;inset:var(--tile-stroke,1px);clip-path:var(--bevel);background:linear-gradient(transparent 42%,#07061630 56%,#080914ef 82%),var(--src) center top / 100% 81% no-repeat,#0c0d17}
+#modes #gridShell:is(#gridShell) .raceTile i{display:block;position:absolute;inset:var(--tile-stroke,1px);clip-path:var(--bevel);background:var(--photo-fade,linear-gradient(transparent 42%,#07061630 56%,#080914ef 82%)),var(--src) center top / 100% 81% no-repeat,#0c0d17}
 /* Keep the Jinji Lake skyline above the race switch without stretching the portrait photo. */
 #modes[data-region=sz] #gridShell:is(#gridShell) .raceTile[data-mode=time] i{background-size:auto,103% auto,auto;background-position:center,center 6%,center}
-/* Fit Shanghai artwork to the visible photo, excluding the title band. */
+/* Frame each city photo inside the visible area above the title band. Keep the
+   Bank of China spires and the waterfront silhouette clear of the overlays. */
+#modes:is([data-region=hk],[data-region=sz]) #gridShell:is(#gridShell) .raceTile[data-mode=free],
+#modes[data-region=hk][data-route=central] #gridShell:is(#gridShell) .raceTile[data-mode=time],
+#modes[data-region=sz] #gridShell:is(#gridShell) .raceTile[data-mode=drift],
 #modes[data-region=sh] #gridShell:is(#gridShell) .raceTile{container-type:size}
+#modes:is([data-region=hk],[data-region=sz]) #gridShell:is(#gridShell) .raceTile[data-mode=free] i,
+#modes[data-region=hk][data-route=central] #gridShell:is(#gridShell) .raceTile[data-mode=time] i,
+#modes[data-region=sz] #gridShell:is(#gridShell) .raceTile[data-mode=drift] i,
 #modes[data-region=sh] #gridShell:is(#gridShell) .raceTile i{padding:0 0 22cqh var(--photo-left,0);background-origin:padding-box,content-box,padding-box;background-size:auto,cover,auto;background-position:center,var(--focus),center}
 #modes #gridShell:is(#gridShell) .raceTile small{position:absolute;bottom:29%;left:calc(var(--pl) + 3%);display:flex;align-items:center;gap:.45em;font-size:.92em;color:white;text-shadow:0 2px 6px #000}
 #modes #gridShell:is(#gridShell) .raceTile small b{font:italic 950 1.75em/1 Arial}
-#modes #gridShell:is(#gridShell) .raceTile>span{clip-path:polygon(0 11%,55% 11%,62% 0,100% 0,100% 100%,0 100%);position:absolute;inset:auto 1px 1px;height:25%;display:flex;align-items:center;gap:1em;padding:2% var(--pr) 0 var(--pl);color:var(--ink);background:linear-gradient(95deg,#ffffff08,transparent),var(--band)}
+#modes #gridShell:is(#gridShell) .raceTile>span{clip-path:polygon(0 11%,55% 11%,62% 0,100% 0,100% 100%,0 100%);position:absolute;inset:auto 1px 1px;height:25%;display:flex;align-items:center;gap:1em;padding:2% var(--pr) 0 var(--pl);color:var(--ink);background:var(--band);
+ /* 135deg keeps a 45-degree diagonal even on the wide caption. */
+ background:linear-gradient(135deg,
+   color-mix(in srgb,var(--band) 9%,white 48%),
+   color-mix(in srgb,var(--band) 29%,white 34%) 23%,
+   color-mix(in srgb,var(--band) 75%,white 10%) 52%,
+   var(--band) 88%);
+ box-shadow:none;
+ -webkit-backdrop-filter:blur(7px) saturate(1.2);
+ backdrop-filter:blur(7px) saturate(1.2)
+}
 #modes #gridShell:is(#gridShell) .raceTile>span::before{content:"";position:absolute;inset:0 0 0 55%;transform:skew(-16deg);background:repeating-conic-gradient(#0002 0 25%,#fff1 25% 50%) 0 0/2.1em 2.1em;mask-image:linear-gradient(90deg,transparent,#0008)}
+@media(prefers-reduced-transparency:reduce){
+ #modes #gridShell:is(#gridShell) .raceTile>span{background:var(--band);-webkit-backdrop-filter:none;backdrop-filter:none}
+}
 #modes #gridShell:is(#gridShell) .raceTile span svg{height:2.4em;width:2.4em}
 #modes #gridShell:is(#gridShell) .raceTile span b{font:italic 950 clamp(17px,min(2.72vw,4.25dvh),54px)/1.16 system-ui;transform:skew(-7deg);letter-spacing:-.04em;text-align:left}
 #modes #gridShell:is(#gridShell) .raceTile span em{display:block;font:italic 900 .4em/1.25 Arial;letter-spacing:.13em;margin-top:.26em}
@@ -142,7 +163,32 @@ body.directCars:not(.widePad) .layout #carList button[data-car]::before{display:
 @media(orientation:portrait),(min-aspect-ratio:17/10){
  #modes[data-region=sh] #gridShell:is(#gridShell) [data-mode=drift]{--src:url(grid-sh-drift-wide.webp);--focus:54% 68%}
 }
+/* Use the wider shot when a cover crop would clip the boom or the capybara.
+   Query the tile, since portrait mode uses the left 66% of a horizontal card. */
+@container (min-aspect-ratio: 6/5){
+ #modes[data-region=sh][data-free-route=xuhui] #gridShell:is(#gridShell) .raceTile[data-mode=free] i{
+   --src:url(grid-west-wide.webp?v=112);
+   --focus:67% 82%;
+   background-size:auto,392cqh auto,auto;
+ }
+}
+@media(orientation:portrait){
+ @container (min-aspect-ratio: 5/4){
+  #modes[data-region=sh][data-free-route=xuhui] #gridShell:is(#gridShell) .raceTile[data-mode=free] i{
+    background-size:auto,520cqh auto,auto;
+  }
+ }
+}
+/* Keep the riverfront roof and the ferry in frame on shallow phones. */
+@media(min-aspect-ratio:23/10){
+ #modes[data-region=sz] #gridShell:is(#gridShell) [data-mode=drift]{--focus:55% 41%}
+ #modes[data-region=hk] #gridShell:is(#gridShell) [data-mode=free]{--focus:53% 49%}
+ #modes[data-region=hk][data-route=central] #gridShell:is(#gridShell) [data-mode=time]{--focus:47% 33%}
+}
 @media(min-aspect-ratio:17/10){
+ #modes:is([data-region=hk],[data-region=sz]) #gridShell:is(#gridShell) .raceTile[data-mode=free] i,
+ #modes[data-region=hk][data-route=central] #gridShell:is(#gridShell) .raceTile[data-mode=time] i,
+ #modes[data-region=sz] #gridShell:is(#gridShell) .raceTile[data-mode=drift] i,
  #modes[data-region=sh] #gridShell:is(#gridShell) .raceTile i{padding-bottom:26cqh}
  #modes #gridShell:is(#gridShell){max-width:none;grid-template-rows:10% minmax(0,1fr) 11% 11% var(--tile);row-gap:1.3%}
  #modes #gridShell:is(#gridShell) .raceTile i{background-size:auto,cover,auto;background-position:center,center 57%,center}
@@ -169,8 +215,11 @@ body.directCars:not(.widePad) .layout #carList button[data-car]::before{display:
  #modes #gridShell:is(#gridShell) .modeTop strong{font-size:1.45em}
  #modes #gridShell:is(#gridShell) .cards{display:grid;grid-template-rows:repeat(3,1fr);gap:2%;margin:0}
  #modes.grid79 #gridShell:is(#gridShell) .raceTile{position:relative;inset:auto;width:100%;--bevel:polygon(0 13%,3.5% 0,100% 0,100% 87%,96.5% 100%,0 100%)}
- #modes.grid79 #gridShell:is(#gridShell) .raceTile i{background:linear-gradient(90deg,transparent 20%,#060711a1 69%),var(--src) 5% 56%/70% auto no-repeat,#10101a}
+ #modes.grid79 #gridShell:is(#gridShell) .raceTile i{background:var(--photo-fade,linear-gradient(90deg,transparent 20%,#060711a1 69%)),var(--src) 5% 56%/70% auto no-repeat,#10101a}
  #modes[data-region=sz] #gridShell:is(#gridShell) .raceTile[data-mode=time] i{background-size:auto,70% auto,auto;background-position:center,-3.5% 8%,center}
+ #modes:is([data-region=hk],[data-region=sz]) #gridShell:is(#gridShell) .raceTile[data-mode=free] i,
+ #modes[data-region=hk][data-route=central] #gridShell:is(#gridShell) .raceTile[data-mode=time] i,
+ #modes[data-region=sz] #gridShell:is(#gridShell) .raceTile[data-mode=drift] i,
  #modes[data-region=sh] #gridShell:is(#gridShell) .raceTile i{padding:0 34% 0 0;background-origin:padding-box,content-box,padding-box;background-size:auto,cover,auto;background-position:center,var(--focus),center}
  #modes #gridShell:is(#gridShell) .raceTile>span{inset:1px 1px 1px 59%;height:auto;clip-path:polygon(11% 0,100% 0,100% 100%,0 100%);padding:0 2% 0 6%;gap:.7em}
  #modes #gridShell:is(#gridShell) .raceTile span b{font-size:3.8vw}

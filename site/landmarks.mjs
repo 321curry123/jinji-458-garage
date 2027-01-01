@@ -70,6 +70,12 @@ export function districts(key){
   const festival=hk?[]:lake?[[1500,1820],[4670,4930],[6770,7110]]:port?[[2200,2450],[3020,3360]]:[[12,185],[748,985]]
   const dock=port?[[0,390],[790,1200],[2500,2850],[3480,3810]]:[]
   const within=(d,range,pad=0)=>range&&d>=range[0]-pad&&d<=range[1]+pad
+  if(key==='xuhui')return {
+    tunnel:[-200,-150],bridge:null,festival:[],dock:[],within,
+    open:d=>within(d,[38,124])||within(d,[335,485])||within(d,[800,915])||
+      within(d,[1115,1420])||within(d,[1640,1740])||within(d,[2640,2990])||
+      within(d,[3750,3890])||within(d,[5310,5480]),shade:()=>0
+  }
   if(key==='bund'||key==='bundDrift'){
     const drift=key==='bundDrift'
     return {tunnel:[-200,-150],bridge:drift?null:[1450,1640],festival:[],dock:[],within,

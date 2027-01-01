@@ -6,6 +6,9 @@ const gate=(d,x,target=0)=>({d,x,kind:target?'speed':'charge',target,half:2.3})
 const slide=(d,x)=>({d,x,kind:'slide',half:2.7})
 const block=(d,x,half=2.7)=>({d,x,kind:'block',half})
 const plans={
+  // Uninterrupted sightseeing along the wharf, optional recharge gates on the return.
+  xuhui:[gate(675,2.7),gate(1550,-2.5),gate(2120,2.1),gate(2740,-2.8),
+         gate(3380,2.8),gate(3880,-2.6),gate(4370,2.2),gate(5070,-2.5)],
   bund:[
     gate(145,2.6),block(305,-4.45,2.2),gate(495,2.9,175),
     gate(735,-3.1),gate(946,2.8,205),gate(1110,-2.2),

@@ -7,12 +7,12 @@ import {resolve, extname} from 'node:path'
 const files=new Set((
   'index.html ctrl-r.svg ctrl-r-icon.svg ctrl-r-180.png ctrl-r-192.png ctrl-r-512.png neon-manifest.json sky30.jpg spider-preview.jpg urus-display.jpg '+
   'grid.css session82.css showroom.css cockpit.mjs dash/0.webp dash/1.webp dash/2.webp dash/3.webp dash/4.webp '+
-  'grid-sh-free.webp grid-sh-time.webp grid-sh-drift.webp grid-sh-drift-wide.webp '+
-  'grid-458.webp grid-central.webp grid-gate.webp grid-lake.webp grid-sf90.webp grid-taxi.webp grid-tunnel.webp '+
+  'grid-sh-free.webp grid-west.webp grid-west-wide.webp grid-sh-time.webp grid-sh-drift.webp grid-sh-drift-wide.webp '+
+  'grid-458.webp grid-central.webp grid-central-sky.webp grid-gate.webp grid-lake.webp grid-sf90.webp grid-taxi.webp grid-kennedy.webp grid-wheel.webp grid-arts.webp grid-tunnel.webp '+
   'friends.js garage31.js interaction.js lobby.js race.js race-audio.js spider.js tuning.js '+
   'circuit.css compact.css driving-guide.css duel.css interaction.css lobby.css quality.css race.css rival-reactions.css tuning.css '+
   'assembly.glb huracan.glb italia30.glb rx7.glb spider.glb urus.glb '+
-  'hk-city.mjs hk-routes.mjs north-bund.mjs shanghai-sky.mjs sh-routes.mjs harbour-modes.webp sf90-drift.webp se-amber.webp se-near.webp se-open.webp se-orange.webp se-seat.webp se-white.webp '+
+  'hk-city.mjs hk-routes.mjs north-bund.mjs west-bund.mjs shanghai-sky.mjs sh-routes.mjs harbour-modes.webp sf90-drift.webp se-amber.webp se-near.webp se-open.webp se-orange.webp se-seat.webp se-white.webp '+
   'avenue.mjs cruise.mjs city-cars.mjs body-panels.mjs sport-seats.mjs awareness.mjs brake-lights.mjs challenges.mjs clarity.mjs compact.mjs contact-shadow.mjs course.mjs course-props.mjs '+
   'display.mjs drive-controls.mjs drivetrain.mjs driving-guide.mjs feedback.mjs gantry.mjs guide.mjs halo.mjs handling.mjs '+
   'highlights.mjs impacts.mjs landmarks.mjs legend.mjs night-lights.mjs opponents.mjs optics.mjs quality.mjs race-radio.mjs '+
@@ -23,6 +23,7 @@ const files=new Set((
   'central.webp coast.webp cover30.webp dusk.webp eastbank-30.webp guide-barrier.webp guide-drift.webp guide-nitro.webp '+
   'harbour26.webp lakeside-30.webp menu34.webp quay.webp regent.webp shanghai-bund.webp shanghai-pudong.webp tsim.webp wan.webp '+
   'rosso/cabin.glb rosso/cabin.mjs rosso/lake.png rosso/lake.webp rosso/latches.mjs rosso/night.mjs rosso/paint.mjs rosso/style.css '+
+  'online/direct.mjs online/host-core.mjs online/standings.mjs online/limits.mjs online/vendor/peerjs.min.js online/vendor/peerjs.LICENSE '+
   'online/lobby.mjs online/lobby.css online/vendor/uqr.mjs online/vendor/uqr.LICENSE online/protocol.mjs '+
   'online/recovery.mjs online/transport.mjs online/link.mjs online/presentation.mjs online/match.mjs online/driver.mjs online/worker.mjs'
 ).split(' '))

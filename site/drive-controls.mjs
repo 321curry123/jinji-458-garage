@@ -4,7 +4,7 @@ export function bindControls(hud, active, onPress, onChange) {
   const buttons = [...hud.querySelectorAll('[data-btn]')]
   const held = new Map()
   const rail = hud.querySelector?.('.arrows')
-  const drags = new Map()
+  let drag
   let steering = 0
   function axis() { return steering }
   const partner = {left:'right', right:'left', gas:'brake', brake:'gas'}
@@ -17,14 +17,18 @@ export function bindControls(hud, active, onPress, onChange) {
     // to keyboards and the existing network protocol.
     let left = 0, right = 0
     for (const [id, action] of held) {
-      const amount = drags.get(id)?.amount ?? 1
+      const amount = drag?.id === id ? drag.amount : 1
       if (action === 'left') left = Math.max(left, amount)
       if (action === 'right') right = Math.max(right, amount)
     }
+    const changed = steering !== right - left
     steering = right - left
     if (rail) {
-      rail.style.setProperty('--turn',String(steering))
-      rail.classList.toggle('tracking',drags.size > 0)
+      rail.classList.toggle('tracking',!!drag)
+      if (changed) {
+        rail.style.setProperty('--turn',String(steering))
+        rail.setAttribute('aria-valuenow',String(Math.round(steering * 100)))
+      }
     }
     for (const b of buttons) b.classList.toggle('on', down(b.dataset.btn))
     onChange?.(down)
@@ -40,18 +44,35 @@ export function bindControls(hud, active, onPress, onChange) {
   }
   function clear() {
     held.clear()
-    drags.clear()
+    drag = undefined
     refresh()
   }
-  function steer(e) {
-    const drag = drags.get(e.pointerId)
-    if (!drag) return
-    const raw = (e.clientX - drag.center) / drag.range
-    // Rest a thumb near the middle without accidental steering. Tapping
-    // either arrow still gives the full steering lock of the old buttons.
-    drag.amount = Math.min(1,Math.max(0,(Math.abs(raw)-.09)/.91))
-    if (drag.amount) input(e.pointerId, raw < 0 ? 'left' : 'right')
-    else { held.delete(e.pointerId); refresh() }
+  if (rail) {
+    // Anchor at touch-down, not the centre of the drawing. Deliberately
+    // ignore Y even when the captured thumb moves off the visible rail.
+    rail.onpointerdown = e => {
+      if (drag || !active() || e.button !== 0) return
+      const {width} = rail.getBoundingClientRect()
+      if (!width) return
+      e.preventDefault()
+      rail.setPointerCapture(e.pointerId)
+      drag = {id:e.pointerId,start:e.clientX,range:Math.min(86,width*.32),amount:0}
+      rail.classList.add('tracking')
+    }
+    rail.onpointermove = e => {
+      if (drag?.id !== e.pointerId) return
+      const dx = e.clientX - drag.start
+      const v = Math.min(1,Math.max(0,(Math.abs(dx)-3)/(drag.range-3)))
+      // Slightly softer at centre; still reaches full lock in one swipe.
+      drag.amount = v*(.52+.48*v)
+      input(e.pointerId, v ? (dx < 0 ? 'left' : 'right') : undefined)
+    }
+    rail.onlostpointercapture = rail.onpointercancel = rail.onpointerup = e => {
+      if (drag?.id !== e.pointerId) return
+      drag = undefined
+      held.delete(e.pointerId)
+      refresh()
+    }
   }
   const doc = hud.ownerDocument
   const win = doc.defaultView
@@ -60,17 +81,9 @@ export function bindControls(hud, active, onPress, onChange) {
       if (!active() || e.button !== 0) return
       e.preventDefault()
       b.setPointerCapture(e.pointerId)
-      if (rail && (b.dataset.btn === 'left' || b.dataset.btn === 'right')) {
-        const {left,width} = rail.getBoundingClientRect()
-        if (!width) return
-        drags.set(e.pointerId,{center:left+width/2,range:width*.32,amount:0})
-        steer(e)
-        return
-      }
       input(e.pointerId, b.dataset.btn)
     }
     b.onpointermove = e => {
-      if (drags.has(e.pointerId)) return steer(e)
       // Capture keeps the hold over the gap. A deliberate slide onto the
       // other pedal/arrow transfers it without also firing boost or drift.
       const other = partner[held.get(e.pointerId)]
@@ -78,12 +91,7 @@ export function bindControls(hud, active, onPress, onChange) {
       const target = doc.elementFromPoint(e.clientX,e.clientY)?.closest('[data-btn]')
       if (target?.dataset.btn === other && buttons.includes(target)) input(e.pointerId, other)
     }
-    b.onlostpointercapture = b.onpointercancel = b.onpointerup = e => {
-      if (drags.delete(e.pointerId)) {
-        held.delete(e.pointerId)
-        refresh()
-      } else input(e.pointerId)
-    }
+    b.onlostpointercapture = b.onpointercancel = b.onpointerup = e => input(e.pointerId)
   }
   win.matchMedia('(orientation: landscape)').addEventListener('change', clear)
   win.addEventListener('orientationchange', clear)

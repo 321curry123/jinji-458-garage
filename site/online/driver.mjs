@@ -1,8 +1,8 @@
-import {linePlan} from '../guide.mjs?v=94'
-import {attackLines, attackTurn, approachBlock} from '../legend.mjs?v=94'
+import {linePlan} from '../guide.mjs?v=107'
+import {attackLines, attackTurn, approachBlock} from '../legend.mjs?v=107'
 import {cornering} from '../handling.mjs?v=67'
 import {settings} from '../drivetrain.mjs?v=67'
-import {layout} from '../challenges.mjs?v=94'
+import {layout} from '../challenges.mjs?v=107'
 import {clamp} from './protocol.mjs?v=69'
 
 const stock=settings(0)

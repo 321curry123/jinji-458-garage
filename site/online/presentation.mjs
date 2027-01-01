@@ -1,7 +1,7 @@
-import {course} from '../course.mjs?v=94'
+import {course} from '../course.mjs?v=107'
 import {Drivetrain} from '../drivetrain.mjs?v=67'
-import {startingGrid} from './match.mjs?v=94'
-import {propose} from './driver.mjs?v=94'
+import {startingGrid} from './match.mjs?v=107'
+import {propose} from './driver.mjs?v=107'
 import {clamp, compare, controls, HZ, STEP, IDS, NAMES, unpack, validFrame} from './protocol.mjs?v=69'
 
 const mix=(a,b,f)=>a+(b-a)*f

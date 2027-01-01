@@ -61,7 +61,7 @@ export function createLobby({now=Date.now,ice=()=>[],direct=false}={}) {
   function available() {
     return [...rooms].filter(r=>r.public && r.hold==null && r.seats[0]?.client && !admission(r))
   }
-  function create(c,rules,approval,open) {
+  function create(c,rules,approval,open,partner) {
     if(!rules)return fail(c,'rules')
     if(rooms.size>=32)return fail(c,'busy')
     if(!opening.take(c.ip))return fail(c,'rate')
@@ -69,8 +69,9 @@ export function createLobby({now=Date.now,ice=()=>[],direct=false}={}) {
       created:now(),hold:null,locked:false,approval,public:open,pending:[]}
     rooms.add(r)
     if(open)r.listing=token()
-    else renew(r)
+    else if(!partner)renew(r)
     attach(r,c,0)
+    if(partner)attach(r,partner,1)
     refresh(r)
   }
   function publish(r,reason) {
@@ -396,5 +397,8 @@ export function createLobby({now=Date.now,ice=()=>[],direct=false}={}) {
       }
     }
   }
-  return {receive,disconnect,expire}
+  // Two already paired channels need neither a room code nor admission.
+  // This is a local entry point only, never a verb accepted from the wire.
+  const pair=(host,partner,rules)=>create(host,cleanRules(rules),false,false,partner)
+  return {receive,disconnect,expire,pair}
 }

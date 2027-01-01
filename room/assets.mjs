@@ -25,6 +25,8 @@ const files=new Set((
   'rosso/cabin.glb rosso/cabin.mjs rosso/lake.png rosso/lake.webp rosso/latches.mjs rosso/night.mjs rosso/paint.mjs rosso/style.css '+
   'online/direct.mjs online/host-core.mjs online/standings.mjs online/limits.mjs online/vendor/peerjs.min.js online/vendor/peerjs.LICENSE '+
   'online/lobby.mjs online/lobby.css online/vendor/uqr.mjs online/vendor/uqr.LICENSE online/protocol.mjs '+
+  'online/pair-code.mjs online/pairing.mjs online/face.mjs online/scanner.mjs online/face-room.mjs online/face-wire.mjs '+
+  'online/vendor/jsQR.js online/vendor/jsQR.LICENSE '+
   'online/recovery.mjs online/transport.mjs online/link.mjs online/presentation.mjs online/match.mjs online/driver.mjs online/worker.mjs'
 ).split(' '))
 const root=realpathSync(fileURLToPath(new URL('../site/',import.meta.url)))

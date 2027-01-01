@@ -13,6 +13,7 @@ import {LAP} from '../site/course.mjs'
 import {nativeChrome} from './native.mjs'
 import {temporaryTLS} from './tls.mjs'
 import {startPages} from './pages.mjs'
+import {drivingTouch} from './touch.mjs'
 
 const what=process.argv[2]||'all'
 assert.ok(['all','duel','three','four','solo','isolation','screens','lifecycle','soak','pages','secure','reload','sharing','series','finish'].includes(what))
@@ -397,22 +398,20 @@ async function finishGrace() {
 }
 async function touchDrive(p) {
   const cdp=await p.context().newCDPSession(p)
-  async function point(name,id) {
-    const b=await p.locator('[data-btn='+name+']').boundingBox()
-    assert.ok(b)
-    return {id,x:b.x+b.width/2,y:b.y+b.height/2}
-  }
-  const gas=await point('gas',1),right=await point('right',2),brake=await point('brake',1),left=await point('left',2)
-  const touch=(type,...touchPoints)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints})
+  const {gas,brake,center,left,right,touch,axis}=await drivingTouch(p,cdp)
   await touch('touchStart',gas)
-  await touch('touchStart',gas,right)
+  await touch('touchStart',gas,center)
+  await touch('touchMove',gas,right)
+  await axis(100)
   await p.waitForFunction(()=>testDriver.metrics.mask===9)
   await wait(360)
   await shot(p,'touch-gas-right')
   await touch('touchMove',brake,left)
+  await axis(-100)
   await p.waitForFunction(()=>testDriver.metrics.mask===6)
   await shot(p,'touch-brake-left')
   await touch('touchEnd')
+  await axis(0)
   await p.waitForFunction(()=>testDriver.metrics.mask===0)
   assert.equal(await p.locator('[data-btn].on').count(),0)
   await cdp.detach()
@@ -727,9 +726,13 @@ async function screens() {
       const r=el.getBoundingClientRect()
       const over=el.scrollWidth>el.clientWidth+1||r.left<0||r.right>innerWidth
       const hit=el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2))
-      return {label:el.innerText,over,hit}
+      const key=el.id||('driver' in el.dataset?'driver:'+el.dataset.driver:'step:'+el.dataset.step)
+      return {key,label:el.getAttribute('aria-label')||el.innerText,over,hit}
     }))
-    assert.equal(buttons.length,6)
+    // The current picker includes two visible arrows in addition to five
+    // cars. Verify every button, including the online launcher, at this size.
+    assert.deepEqual(buttons.map(b=>b.key).sort(),
+      ['driver:0','driver:1','driver:2','driver:3','driver:4','modeOnline','step:-1','step:1'],size)
     assert.ok(buttons.every(b=>!b.over&&b.hit),size+' '+JSON.stringify(buttons))
     await p.tap('#modeOnline')
     await p.tap('#roomClose')
@@ -740,6 +743,7 @@ async function screens() {
   results.scenarios.push({case:'screens',data})
   for(const {size,setup,lobby} of data) {
     assert.ok(setup.x<=1 && lobby.x<=1,size+' clips horizontally')
+    assert.ok(setup.y<=1 && lobby.y<=1,size+' needs vertical scrolling')
     assert.deepEqual([...setup.overflow,...lobby.overflow,...setup.clips,...lobby.clips],[],size)
   }
   // A real desktop scrollbar changes the available width at the showroom's
@@ -799,7 +803,7 @@ async function solo() {
   await p.click('#back')
   assert.ok(!await p.isVisible('#race'))
   const assets=await p.evaluate(()=>performance.getEntriesByType('resource').map(r=>r.name.split('/').at(-1)))
-  for(const key of ['gantry.mjs?v=107','street-reflection.mjs?v=67','race.js?v=107','drive-controls.mjs?v=68'])assert.ok(assets.includes(key),key)
+  for(const key of ['gantry.mjs?v=107','street-reflection.mjs?v=67','race.js?v=114','drive-controls.mjs?v=105'])assert.ok(assets.includes(key),key)
   assert.equal((await telemetry(p)).opens,0)
   assert.equal((await telemetry(p)).workers,0)
   assert.equal(await p.evaluate(k=>localStorage.getItem(k),savedKey),'81.123')
@@ -886,7 +890,14 @@ async function pages() {
   assert.ok(await p.isVisible('#roomCreate'))
   assert.match(await text(p,'roomNote'),/同一 Wi-Fi/)
   assert.ok(!await p.isVisible('#moreRaces'))
+  assert.ok(![...requests].some(path=>/online\/(?:face|direct|vendor\/peerjs)/.test(path)))
   await shot(p,'pages-setup')
+  await p.click('#faceOpen')
+  await visible(p,'faceHome')
+  assert.ok(await p.isVisible('#faceHost')&&await p.isVisible('#faceJoin'))
+  assert.ok(![...requests].some(path=>/online\/(?:direct|vendor\/peerjs)/.test(path)))
+  await p.click('#faceOpen')
+  await visible(p,'roomSetup')
   for(const [width,height] of [[320,568],[390,844],[568,320]]) {
     await p.setViewportSize({width,height})
     const overflow=await p.locator('#onlineRoom').evaluate(el=>el.scrollWidth-el.clientWidth)
@@ -898,8 +909,7 @@ async function pages() {
   }
   await p.setViewportSize({width:1000,height:600})
   await p.click('#roomClose')
-  // A copied invite on a static site must neither open a socket nor
-  // leave a join credential in history.
+  // A malformed link must never open a socket or leave a token in history.
   await p.goto(app.url+'/#join='+'A'.repeat(22))
   await visible(p,'roomSetup')
   assert.equal(new URL(p.url()).hash,'')
@@ -937,24 +947,27 @@ async function pages() {
     drives.push({id,route,model,label,speed})
     log('Pages',label,model,speed)
   }
-  await drive(4,'lake','race','金鸡湖四车竞速','RX-7 FD')
+  await drive(4,'lake','race','金鸡湖 · 四车竞速','RX-7 FD')
   await p.click('#scene-next')
   await p.waitForSelector('#scene-menu[data-scene="1"]')
-  await drive(1,'central','race','中环夜赛四车竞速','SF90 SPIDER')
-  await drive(3,'crossing','time','维港穿越计时挑战','URUS')
-  await drive(2,'pier','drift','中环码头漂移挑战','HURACÁN')
-  await drive(0,'crossing','free','维港穿越自由驾驶','458 ITALIA')
-  await p.click('#scene-prev')
+  await drive(1,'central','race','中环夜赛 · 四车竞速','SF90 SPIDER')
+  await drive(3,'crossing','time','维港穿越 · 计时挑战','URUS SE')
+  await drive(2,'pier','drift','中环码头 · 漂移挑战','HURACÁN')
+  await drive(0,'crossing','free','维港穿越 · 自由驾驶','458 ITALIA')
+  await p.click('#scene-next')
+  await p.waitForSelector('#scene-menu[data-scene="2"]')
+  await drive(0,'xuhui','free','徐汇滨江·滨江蓝调 · 自由驾驶','458 ITALIA')
+  await p.click('#scene-next')
   await p.waitForSelector('#scene-menu[data-scene="0"]')
-  await drive(0,'port','time','星港码头计时挑战','458 ITALIA')
-  for(const path of ['garage31.js?v=107','friends.js?v=113','online/lobby.mjs?v=113','compact.mjs?v=105','hk-city.mjs?v=77','race.js?v=79',
-    'gantry.mjs?v=67','street-reflection.mjs?v=67','vehicle-finish.mjs?v=77','traffic.mjs?v=78',
+  await drive(0,'port','time','星港码头 · 计时挑战','458 ITALIA')
+  for(const path of ['garage31.js?v=114','friends.js?v=114','online/lobby.mjs?v=114','online/face.mjs?v=114',
+    'compact.mjs?v=105','hk-city.mjs?v=77','west-bund.mjs?v=107','race.js?v=114','gantry.mjs?v=107','street-reflection.mjs?v=67','vehicle-finish.mjs?v=77','traffic.mjs?v=78',
     'rx7.glb?v=77','spider.glb?v=77','urus.glb?v=77','huracan.glb','italia30.glb'])assert.ok(requests.has(path),path)
   assert.deepEqual(sockets,[])
   assert.equal((await telemetry(p)).workers,0)
   assert.equal(await p.evaluate(k=>localStorage.getItem(k),savedKey),'81.123')
   results.scenarios.push({case:'pages',drives,requests:[...requests],sockets})
-  log('Pages subpath, five cars, both regions, static guidance and no sockets OK')
+  log('Pages subpath, five cars, three regions, both connection options and no sockets OK')
 }
 // Use two distinct ephemeral HTTPS origins. Give each isolated browser
 // the site's real index with only the deployment meta tag populated.

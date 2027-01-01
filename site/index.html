@@ -6,7 +6,7 @@
 <link rel="apple-touch-icon" href="ctrl-r-180.png">
 <template id="garagePreload">
 <link rel="preload" href="cover30.webp" as="image" fetchpriority="high">
-<link rel="preload" href="garage31.js?v=107" as="script">
+<link rel="preload" href="garage31.js?v=114" as="script">
 <link rel="modulepreload" href="display.mjs?v=67">
 <link rel="preload" href="rosso/lake.webp" as="image">
 <link rel="preload" href="lakeside-30.webp" as="image">
@@ -66,12 +66,17 @@ window.garageModel=async (url,signal)=>{
 ;(()=>{
  let resume=false
  try {resume=performance.getEntriesByType('navigation')[0]?.type==='reload' && !!sessionStorage.getItem('neon.friends.tab.1')}catch{}
- if(location.hash.startsWith('#join=')||resume)document.documentElement.dataset.invited='true'
- else {
+ // An accepted invitation needs the same packed URLs as a normal visit.
+ // Reusing this also prevents preloading the uncompressed models twice.
+ window.preloadGarage=()=>{
   const assets=document.getElementById('garagePreload').content.cloneNode(true)
   document.head.append(assets)
   warmModel('italia30.glb','high')
   warmModel('rosso/cabin.glb','high')
+ }
+ if(/^#(?:join|face)=/.test(location.hash)||resume)document.documentElement.dataset.invited='true'
+ else {
+  window.preloadGarage()
   window.warmDefaultCar=()=>{
    if(location.search.includes('manual')||navigator.connection?.saveData)return
    warmModel('rx7.glb?v=77','low')
@@ -266,7 +271,7 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 <script type="module" src="tuning.js?v=83"></script><link rel="stylesheet" href="rosso/style.css?v=68">
 <link rel="stylesheet" href="quality.css?v=60">
 <link rel="stylesheet" href="compact.css?v=105">
-<link rel="stylesheet" href="online/lobby.css?v=69">
+<link rel="stylesheet" href="online/lobby.css?v=114">
 <meta name="neon-room" content="">
 <meta name="theme-color" content="#061425">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -423,7 +428,8 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 </main>
 <dialog id="onlineRoom" aria-labelledby="roomTitle">
  <div class="roomHead">
-  <div><small>CTRL//R · 失控键　/　2–4 人</small><h2 id="roomTitle">面对面联机</h2></div>
+  <div><small id="roomBrand">CTRL//R · 失控键　/　2–4 人</small><h2 id="roomTitle">面对面联机</h2></div>
+  <button id="faceOpen" hidden>同网互扫　›</button>
   <button id="moreRaces" hidden>公开竞速　›</button>
   <button id="roomScores" hidden>本队积分</button>
   <button id="roomClose" aria-label="关闭面对面联机">×</button>
@@ -435,6 +441,49 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
    <p>如需使用局域网模式，可用电脑运行房间服务。先用手机或 iPad 打开电脑提供的局域网地址，点「面对面联机」→「开好友房」。另一台设备用相机扫房间二维码，点「入座」，或在局域网页面输入六位房号。</p>
   </details>
   <button id="roomOfflineBack" class="roomPrimary">返回游戏</button>
+ </section>
+ <section id="faceRoom" hidden>
+  <div id="faceHome">
+   <div class="faceLead">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8Q12 0 22 8M5 12Q12 6 19 12M8.5 16q3.5-3 7 0M12 20h.1"/></svg>
+    <strong>连上同一 Wi-Fi，每人选一边</strong>
+   </div>
+   <div id="faceRoles">
+    <button id="faceHost"><i aria-hidden="true">01</i><strong>发起比赛</strong><span>给朋友看邀请</span></button>
+    <button id="faceJoin"><i aria-hidden="true">17</i><strong>加入比赛</strong><span>扫邀请，再亮出回码</span></button>
+   </div>
+   <div class="faceRow"><p>一圈休闲 · 自动挡 · 两辆 AI 陪跑</p><button id="faceSolo">返回单机</button></div>
+  </div>
+  <div id="facePair" hidden>
+   <button id="faceVisual" aria-label="放大二维码" hidden>
+    <canvas id="faceQR" width="1" height="1" aria-label="配对二维码"></canvas>
+   </button>
+   <div id="faceTools" class="roomBox">
+    <div class="faceRow"><small id="faceStep"></small><span id="faceTimer"></span></div>
+    <h3 id="faceTitle" tabindex="-1"></h3>
+    <p id="faceHint"></p>
+    <button id="faceAccept" class="roomPrimary" hidden>加入比赛</button>
+    <div id="faceReceive" hidden>
+     <button id="faceScan" class="roomPrimary"></button>
+     <div class="roomActions"><button id="facePaste"></button><button id="faceImport">导入文件</button></div>
+     <input id="faceFile" type="file" accept=".txt,text/plain" hidden>
+     <form id="faceForm" hidden>
+      <textarea id="faceInput" rows="2" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <button id="faceSubmit" type="submit">确认</button>
+     </form>
+    </div>
+    <div id="faceExport" hidden>
+     <div class="roomActions"><button id="faceCopy"></button><button id="faceSave"></button><button id="faceShare" hidden>分享</button></div>
+     <textarea id="faceManual" aria-label="手动复制配对信息" rows="2" readonly autocomplete="off" spellcheck="false" hidden></textarea>
+    </div>
+    <button id="faceBack">换角色</button>
+   </div>
+  </div>
+  <div id="faceLens" hidden>
+   <video id="facePreview" muted playsinline aria-label="扫码取景"></video>
+   <div><h3 id="faceCamTitle"></h3><p>把码和白边对准画面中央。扫不清就点对方的码放大。只在本机识别。</p>
+    <button id="faceStop">关闭相机</button></div>
+  </div>
  </section>
  <div id="roomSetup" hidden>
   <div class="roomColumns">
@@ -733,8 +782,8 @@ nav button[data-car]::after{content:"";position:absolute;bottom:5px;left:38%;wid
 })()
 </script>
 <script src="lobby.js?v=107"></script>
-<template id="garageScript"><script src="garage31.js?v=107"></script></template>
-<script defer src="friends.js?v=113"></script>
+<template id="garageScript"><script src="garage31.js?v=114"></script></template>
+<script defer src="friends.js?v=114"></script>
 <script defer src="interaction.js?v=88"></script>
 </body>
 </html>

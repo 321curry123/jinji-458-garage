@@ -94,7 +94,7 @@ export function createLink(wire,initial,leave,failed,saved=null) {
     const previous=room
     room=m
     suspend(!wire.connected || room.hold || (host && document.hidden))
-    if(needSync)loaded()
+    if(needSync&&wire.connected)loaded()
     if(room.phase==='race') {
       // Only a null seat has been released. A disconnected driver can
       // return during the grace period, even while AI is steering.
@@ -123,7 +123,7 @@ export function createLink(wire,initial,leave,failed,saved=null) {
         worker?.postMessage({type:'run',time:performance.timeOrigin+performance.now()+room.green-wire.serverNow()})
         drive()
       }
-      if(needSync && pendingResult)send('finish',{rows:pendingResult})
+      if(needSync && wire.connected && pendingResult)send('finish',{rows:pendingResult})
       if(!room.players[slot].recovering && room.players[slot].away!==(away||document.hidden))send('away',{away:away||document.hidden})
     }
     if(room.phase==='finished') {
@@ -141,7 +141,7 @@ export function createLink(wire,initial,leave,failed,saved=null) {
       }
       callbacks?.vote(room.players[slot].ready,ready,total)
     }
-    needSync=false
+    if(wire.connected)needSync=false
   }
   function menu(value) {
     if(away===value)return
@@ -178,7 +178,7 @@ export function createLink(wire,initial,leave,failed,saved=null) {
   }
   update(initial)
   return {
-    rules,round,slot,paint,host,label:'#'+NAMES[slot],grid,receive,update,menu,visibility,render,input,
+    rules,round,slot,paint,host,paired:!!wire.paired,label:'#'+NAMES[slot],grid,receive,update,menu,visibility,render,input,
     leave,dispose,connection,again:()=>send('again'),get stopped(){return stopped},
     bind(c){callbacks=c},get checkpoint(){return checkpoint},
     rendered(){if(!rendered){rendered=true;loaded()}}

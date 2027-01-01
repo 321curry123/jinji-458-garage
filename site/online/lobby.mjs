@@ -47,9 +47,11 @@ export function installRoom({direct=false,launch,prepare,returnToGarage}) {
     $('privateLabel').textContent='01　/　手机和平板直连'
     $('codeTip').textContent='输入 6 位房号自动加入，或用相机扫房主的二维码'
   }
-  const panels=['roomSetup','roomPrompt','roomGrid','roomOffline','roomOptions','roomEnlarged','roomExplore','teamBoard']
+  const panels=['roomSetup','roomPrompt','roomGrid','roomOffline','faceRoom','roomOptions','roomEnlarged','roomExplore','teamBoard']
   const endpoint=()=>document.querySelector('meta[name=neon-room]')?.content.trim()
+  const brand=$('roomBrand').textContent
   let wire,state,link,drawn,timer,inviteURL,qrModule
+  let face,connectFace,paired=false,attempt=0
   let loading,prepared=0,changing=0,createLink,previewToken,restoring,parked=false,checkpoint
   function warm() {
     if(!wire?.connected || state?.phase!=='lobby')return
@@ -60,7 +62,7 @@ export function installRoom({direct=false,launch,prepare,returnToGarage}) {
     }
     if(loading?.revision===revision)return
     const task=loading={revision}
-    Promise.all([prepare(rules),import('./link.mjs?v=107')]).then(([,mod])=>{
+    Promise.all([prepare(rules),import('./link.mjs?v=114')]).then(([,mod])=>{
       if(loading!==task)return
       createLink=mod.createLink
       prepared=revision
@@ -71,13 +73,14 @@ export function installRoom({direct=false,launch,prepare,returnToGarage}) {
   let saved={...DEFAULT_RULES},rules
   try {saved=cleanRules(JSON.parse(localStorage.getItem(pref)))||saved}catch {}
   const codeInput=$('roomCode')
+  const entry=direct?$('faceOpen'):$('moreRaces')
   let directEntry=false
   // The native dialog focuses the first button. Leave that focus alone
   // until a desktop user actually types a digit. Never pop up a touch
   // keyboard or redirect keys after the user has navigated elsewhere.
-  $('moreRaces').addEventListener('blur',()=>{directEntry=false})
+  entry.addEventListener('blur',()=>{directEntry=false})
   dialog.addEventListener('pointerdown',()=>{directEntry=false})
-  $('moreRaces').addEventListener('keydown',e=>{
+  entry.addEventListener('keydown',e=>{
     if(!directEntry || !dialog.open || $('roomSetup').hidden || e.defaultPrevented ||
        e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.isComposing || e.repeat ||
        !/^[0-9]$/.test(e.key) || !matchMedia('(pointer: fine) and (hover: hover)').matches)return
@@ -93,7 +96,11 @@ export function installRoom({direct=false,launch,prepare,returnToGarage}) {
   function panel(id,note='') {
     for(const key of panels)$(key).hidden=key!==id
     $('roomTitle').textContent=id==='roomExplore'||state?.public?'公开竞速':'面对面联机'
+    dialog.toggleAttribute('data-face',paired)
+    $('roomBrand').textContent=paired?'CTRL//R　/　同网互扫':brand
     $('moreRaces').hidden=direct||id!=='roomSetup'
+    $('faceOpen').hidden=!direct || !(id==='roomSetup'||(id==='faceRoom'&&!$('faceHome').hidden))
+    $('faceOpen').textContent=paired?'回好友房':'同网互扫　›'
     $('roomScores').hidden=!state?.standings || !(id==='roomGrid'||(id==='roomPrompt' && state.phase==='finished'))
     $('roomNote').textContent=note
     if(!dialog.open)dialog.showModal()
@@ -113,15 +120,43 @@ export function installRoom({direct=false,launch,prepare,returnToGarage}) {
     panel('roomSetup',typeof note==='string'?note:direct?'推荐同一 Wi-Fi · 通过 PeerJS 配对 · 房主请保持游戏在前台':'2 人即可发车 · 原厂 458 · 空位由 AI 补齐')
     $('roomDefault').textContent=description(saved)
     codeInput.value=''
-    directEntry=document.activeElement===$('moreRaces')
+    directEntry=document.activeElement===entry
   }
-  function show() {
+  // The default Pages route still opens PeerJS rooms. Load the manual
+  // exchange and its data-channel adapter only on an explicit choice.
+  async function openFace(invitation=null) {
+    if(!direct||wire)return
+    const current=++attempt
+    if(!face) {
+      prompt('正在打开同网互扫…','两人连上同一 Wi-Fi 即可交换邀请和回码。','取消',()=>{reset();setup()})
+      try {
+        const [ui,transport]=await Promise.all([import('./face.mjs?v=114'),import('./face-wire.mjs?v=114')])
+        if(current!==attempt)return
+        connectFace=transport.connectFace
+        face=ui.installFace({panel,exit,connected})
+      } catch {
+        if(current===attempt)setup('同网互扫载入失败，请刷新重试。')
+        return
+      }
+    }
+    paired=true
+    return face.show(invitation)
+  }
+  $('faceOpen').onclick=()=>{
+    if(!paired)return openFace()
+    reset()
+    paired=false
+    setup()
+    $('faceOpen').focus()
+  }
+  function show(invitation=null) {
     if(dialog.open)return
     const token=location.hash.startsWith('#join=')?location.hash.slice(6):null
     // Drop the fragment before any subsequent navigation. The URL and
     // invitation are neither persisted nor passed to a QR API.
     if(token!==null)history.replaceState(history.state,'',location.pathname+location.search)
     if(!endpoint()&&!direct)return panel('roomOffline')
+    if(invitation!==null)return direct?openFace(invitation):setup('这是同网互扫的邀请，请打开朋友使用的同版静态游戏页。')
     if(direct){
       if(token===null)return setup()
       if(!isToken(token)||!isCode(token.slice(0,6)))return setup(errors.invite)
@@ -265,12 +300,13 @@ export function installRoom({direct=false,launch,prepare,returnToGarage}) {
   function reset() {
     attempt++
     stopRace()
+    if(paired)face.release()
     if(confirm.open)confirm.close()
     wire?.leave()
     wire=state=drawn=loading=previewToken=inviteURL=null
     changing=prepared=0
     checkpoint=restoring=null
-    clearSeat()
+    if(endpoint())clearSeat()
     $('manualCopy').value=''
     $('manualCopy').hidden=true
     $('largeQR').width=1
@@ -281,6 +317,7 @@ export function installRoom({direct=false,launch,prepare,returnToGarage}) {
   }
   function exit() {
     reset()
+    paired=false
     dialog.close()
     returnToGarage()
   }
@@ -292,26 +329,40 @@ export function installRoom({direct=false,launch,prepare,returnToGarage}) {
   }
   $('stayHere').onclick=()=>confirm.close()
   $('leaveNow').onclick=exit
-  $('roomClose').onclick=leave
   $('roomOfflineBack').onclick=exit
-  dialog.addEventListener('cancel',e=>{e.preventDefault();leave()})
+  $('roomClose').onclick=leave
+  dialog.addEventListener('cancel',e=>{
+    e.preventDefault()
+    if(!$('faceRoom').hidden && face?.back())return
+    leave()
+  })
   for(const el of [confirm,dialog])el.addEventListener('keydown',e=>e.stopPropagation())
   function park() {
     if(!wire?.seatKey || !state)return false
     return parkSeat(roomURL(location,endpoint()),wire,state,link?.checkpoint||checkpoint)
   }
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden)park()
-    else clearSeat()
+    if(endpoint()) {
+      if(document.hidden)park()
+      else clearSeat()
+    }
     link?.visibility()
     if(wire?.connected)wire.send({type:'background',hidden:document.hidden})
   })
   window.addEventListener('pagehide',()=>{
+    if(paired) {
+      reset()
+      if(dialog.open)dialog.close()
+      return
+    }
     parked=park()
     if(parked)wire.detach()
     else wire?.leave()
   })
-  window.addEventListener('pageshow',e=>{if(e.persisted && parked)location.reload()})
+  window.addEventListener('pageshow',e=>{
+    if(e.persisted && parked)location.reload()
+    else if(e.persisted && paired){paired=false;returnToGarage()}
+  })
 
   const rows=IDS.map((id,i)=>{
     const el=document.createElement('li')
@@ -351,7 +402,7 @@ export function installRoom({direct=false,launch,prepare,returnToGarage}) {
     const path=[...new Set(list.map(v=>v.mode))].join(' / ')
     const rtt=Math.round(Math.max(0,...list.map(v=>v.rtt)))
     $('roomPing').textContent=!wire.connected?'正在重连…':!peers.length?(state.public?'等待车手匹配':'等待好友加入'):
-      path+' · '+(peers.length>1?'最高 ':'')+rtt+' ms'
+      (wire.paired?'已直连 · ':'')+path+' · '+(peers.length>1?'最高 ':'')+rtt+' ms'
     $('retryPeer').hidden=state.public||!list.some(v=>v.mode!=='WebRTC')
 
   }
@@ -367,7 +418,8 @@ export function installRoom({direct=false,launch,prepare,returnToGarage}) {
     panel('roomGrid',note)
     $('roomTrack').textContent=course(false,r.route).title+' · '+r.laps+' 圈'
     $('raceRules').textContent=n+' 名真人 · '+(4-n)+' 辆 AI（'+LEVELS[r.level]+'） · 原厂 458'
-    $('roomEdit').hidden=$('roomAdmin').hidden=!host
+    $('roomEdit').hidden=!host
+    $('roomAdmin').hidden=!host||!!wire.paired
     $('roomEdit').disabled=!!changing
     $('roomApproval').hidden=state.public
     $('roomApproval').setAttribute('aria-pressed',String(state.approval))
@@ -410,7 +462,8 @@ export function installRoom({direct=false,launch,prepare,returnToGarage}) {
     }
     $('mySeat').textContent='#'+NAMES[slot]
     $('mySeat').style.color=liveries[IDS[slot]]
-    $('seatTip').textContent=locked?'已锁房 · 停止加入':state.public?'公开房 · 仅用服务器转发':CALLSIGNS[slot]+' · 458 Italia'
+    $('seatTip').textContent=wire.paired?(matchMedia('(pointer:coarse)').matches?'左手转向 · 右手踩油门':'W 或 ↑ 加速 · ← → 转向'):
+      locked?'已锁房 · 停止加入':state.public?'公开房 · 仅用服务器转发':CALLSIGNS[slot]+' · 458 Italia'
     players.forEach((p,i)=>{
       const {el,name,ready,remove,disarm}=rows[i]
       if(remove.dataset.armed && remove.dataset.armed!==String(p?.generation))disarm()
@@ -418,7 +471,7 @@ export function installRoom({direct=false,launch,prepare,returnToGarage}) {
       name.textContent=!p?'AI 补位':(i?CALLSIGNS[i]:'房主')+(i===slot?' · 你':'')
       ready.textContent=!p?'自动':!p.connected?'重连中':p.away?'暂离':changing?'同步中':p.ready?'已就绪':'加载中'
       ready.classList.toggle('ready',!!(!changing && p?.connected && p.ready && !p.away))
-      remove.hidden=!host||!p||!i
+      remove.hidden=!!wire.paired||!host||!p||!i
     })
     $('roomStart').disabled=!allowed
     $('roomStart').hidden=!host
@@ -470,6 +523,7 @@ export function installRoom({direct=false,launch,prepare,returnToGarage}) {
   function problem(reason) {
     const joining=!state && !$('roomPrompt').hidden
     reset()
+    if(paired)return face.home(reason)
     if(reason==='unavailable')return explore(null,errors.unavailable)
     if(joining && ['invite','rate','changed','offline','full','started','pending','service','locked','pairing'].includes(reason)) {
       setup(errors[reason])
@@ -505,7 +559,7 @@ export function installRoom({direct=false,launch,prepare,returnToGarage}) {
     if(m.phase==='lobby') {
       stopRace()
       checkpoint=restoring=null
-      if(wire.slot===0&&!m.public)remember(m.rules)
+      if(wire.slot===0&&!m.public&&!wire.paired)remember(m.rules)
       warm()
       if($('roomOptions').hidden && ($('roomEnlarged').hidden || m.pending))drawRoom()
       return
@@ -530,7 +584,7 @@ export function installRoom({direct=false,launch,prepare,returnToGarage}) {
       if(restoring)return
       const task=restoring={round:m.round}
       prompt('正在回到比赛','正在恢复你的赛车和赛道…')
-      Promise.all([prepare(m.rules),import('./link.mjs?v=107')]).then(([,mod])=>{
+      Promise.all([prepare(m.rules),import('./link.mjs?v=114')]).then(([,mod])=>{
         if(task!==restoring || state.round!==task.round)return
         createLink=mod.createLink
         prepared=m.revision
@@ -555,7 +609,6 @@ export function installRoom({direct=false,launch,prepare,returnToGarage}) {
       else enter()
     } catch {failed()}
   }
-  let attempt=0
   async function connect(hello) {
     if(wire)return
     const current=++attempt
@@ -563,19 +616,28 @@ export function installRoom({direct=false,launch,prepare,returnToGarage}) {
     try {
       const url=roomURL(location,endpoint())
       if(!url&&!direct)return panel('roomOffline')
-      const start=direct?(await import('./direct.mjs?v=113')).connectDirect:connectRoom
+      const start=direct?(await import('./direct.mjs?v=114')).connectDirect:connectRoom
       if(current!==attempt)return
-      wire=start({url,hello,onMessage,
-        onData:(i,m)=>link?.receive(i,m),
-        onStatus:connected=>{
-          link?.connection(connected)
-          if(connected && (document.hidden || state?.players[wire.slot]?.away))
-            wire.send({type:'background',hidden:document.hidden})
-          if(!connected){changing=0;$('roomNote').textContent='连接中断，正在重连…';$('roomStart').disabled=true}
-        }
-      })
-      timer=setInterval(stats,500)
+      attach(start,{url,hello})
     } catch {if(current===attempt)problem(direct?'pairing':'service')}
+  }
+  function attach(connect,options) {
+    wire=connect({...options,onMessage,
+      onData:(i,m)=>link?.receive(i,m),
+      onStatus:online=>{
+        link?.connection(online)
+        if(online && (document.hidden || state?.players[wire.slot]?.away))
+          wire.send({type:'background',hidden:document.hidden})
+        if(!online){changing=0;$('roomNote').textContent='连接中断，正在重连…';$('roomStart').disabled=true}
+      }
+    })
+    timer=setInterval(stats,500)
+  }
+  function connected(channels) {
+    // Once the channels open, cancellation must also release the room wire.
+    prompt('正在入座…','两台设备都要留在游戏里。','取消',()=>{reset();face.home()})
+    try {attach(connectFace,channels)}
+    catch {channels.pc.close();problem('network')}
   }
   return show
 }

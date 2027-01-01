@@ -10,7 +10,7 @@
   const boot=()=>{
     if(loading)return loading
     loading=new Promise((resolve,reject)=>{ready=resolve;failed=reject})
-    if(fast)document.head.append($('garagePreload').content.cloneNode(true))
+    if(fast)window.preloadGarage()
     const script=document.createElement('script')
     script.src=$('garageScript').content.querySelector('script').src
     script.onerror=()=>failed(Error('Game assets unavailable'))
@@ -28,12 +28,14 @@
     failed:e=>failed(e)
   }
   async function show(){
-    if(!$('race').hidden || $('onlineRoom').open)return
+    const invitation=location.hash.startsWith('#face=')?location.hash.slice(6):null
+    if(invitation!==null)history.replaceState(history.state,'',location.pathname+location.search)
+    if(opening || !$('race').hidden || $('onlineRoom').open)return
     opening=true
     release?.()
     if(configured||direct)window.neonGarage.cancelDefault?.()
     try{
-      room??=import('./online/lobby.mjs?v=113').then(mod=>mod.installRoom({direct,
+      room??=import('./online/lobby.mjs?v=114').then(mod=>mod.installRoom({direct,
         launch:async link=>{
           const game=await boot()
           if(!link.stopped)await game.enterRace(link)
@@ -45,7 +47,7 @@
         returnToGarage
       }))
       const open=await room
-      if($('race').hidden && !$('onlineRoom').open)open()
+      if($('race').hidden && !$('onlineRoom').open)await open(invitation)
     }catch{
       room=null
       returnToGarage()
@@ -57,7 +59,7 @@
     $(id).disabled=false
     $(id).onclick=show
   }
-  window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#join='))show()})
+  window.addEventListener('hashchange',()=>{if(/^#(?:join|face)=/.test(location.hash))show()})
   if(fast)show()
   else if(configured) {
     // Preload in parallel, postponing only showroom assembly and its first

@@ -651,7 +651,7 @@ export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastban
   if(keys[e.code]&&!e.repeat&&driving()&&!crossed&&(keys[e.code]!=='boost'||tune.nitro)){e.preventDefault();input(e.code,keys[e.code])}
  })
  window.addEventListener('keyup',e=>{if(open)input(e.code)})
- function audio(){if(!muted&&!crossed)sound.start(driverId,!!rivals&&!reel&&reactions.radioOn())}
+ function audio(){if(!muted&&!crossed)sound.start(driverId,!!rivals&&!online?.paired&&!reel&&reactions.radioOn())}
  function quiet(){sound.quiet()}
  $('mute').onclick=()=>{muted=!muted;document.body.dataset.mute=muted?'1':'0';$('mute').textContent=muted?'×':'♫';if(muted)quiet();else audio()}
  const page=$('overlay')
@@ -693,7 +693,8 @@ export async function createRace({s,car,shanghaiViews,harbour,waterfront,eastban
   lastMap=-Infinity
   resetResult()
   recorder=rivals&&!online?createHighlights(L*laps):null
-  reactions.reset(!!rivals)
+  // Direct family races never switch on speech or overwrite solo preferences.
+  reactions.reset(!!rivals&&!online?.paired)
   impactCue.hidden=true
   drive.reset();body.reset();brakes.reset()
   rush=lean=gain=earnedUntil=travelled=0

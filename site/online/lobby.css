@@ -79,7 +79,7 @@ body.stills #stage #onlinePlay,#onlineRoom [hidden] {display:none!important}
   box-shadow:inset 0 0 12px #c1fbe733;font-weight:900
 }
 #onlineRoom #roomClose {padding:0;width:42px;font:400 26px/1 Arial;background:#05192b}
-#onlineRoom :is(#moreRaces,#backToFriends,#roomScores) {margin-left:auto;min-height:34px;font-size:.88em;color:#b4e9fa}
+#onlineRoom :is(#faceOpen,#moreRaces,#backToFriends,#roomScores) {margin-left:auto;min-height:34px;font-size:.88em;color:#b4e9fa}
 #onlineRoom:has(:is(#roomExplore,#teamBoard):not([hidden])) {width:min(580px,94vw)}
 #teamRows {display:grid;list-style:none;gap:7px}
 #teamRows li {display:flex;align-items:center;gap:.7em;background:#10283c;padding:11px;border-left:3px solid var(--paint);border-radius:9px}
@@ -284,4 +284,114 @@ html[data-invited] #onlineRoom::backdrop {background:#04162460}
   #onlineRoom #roomSeats li {min-height:28px}
   #onlineRoom .roomPin {gap:5px}
   #roomQR {width:33dvh}
+}
+
+/* V70 · QR, text and file exchange all stay in the same modal. */
+#onlineRoom :focus-visible {outline:3px solid white;outline-offset:2px}
+#onlineRoom:has(#faceRoom:not([hidden])) {width:min(810px,95vw)}
+#onlineRoom:has(#faceHome:not([hidden])):has(#faceRoom:not([hidden])) {width:min(720px,95vw)}
+#onlineRoom :is(#faceHome,#facePair,#faceLens,#faceReceive,#faceExport) {display:grid;gap:var(--gap)}
+#faceRoom {min-width:0}
+.faceRow {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.faceLead {display:flex;gap:9px;align-items:center;color:#bcf5ef}
+.faceLead svg {width:24px;height:24px;fill:none;stroke:var(--mint);stroke-width:2.2;stroke-linecap:round}
+#faceRoles {display:grid;gap:var(--gap);grid-template-columns:repeat(2,minmax(0,1fr))}
+#onlineRoom #faceRoles button {
+  --paint:var(--mint);position:relative;isolation:isolate;overflow:hidden;flex-direction:column;
+  align-items:flex-start;gap:6px;padding:clamp(15px,3vmin,28px);min-height:clamp(120px,22dvh,190px);
+  border:1px solid var(--paint);border-radius:14px;
+  background:linear-gradient(128deg,#124e54,#051e30 80%);text-align:left
+}
+#onlineRoom #faceRoles #faceJoin {--paint:#ffb46f;background:linear-gradient(128deg,#673921,#221928 82%)}
+#faceRoles button::after {
+  content:"";position:absolute;right:16px;top:14px;transform:skew(-18deg);width:43px;height:21px;
+  background:repeating-conic-gradient(var(--paint) 0 25%,transparent 0 50%) 0 0 / 14px 14px;opacity:.78
+}
+#faceRoles i {color:var(--paint);font:italic 950 clamp(35px,6.6vmin,62px)/.98 Arial;letter-spacing:-.06em;margin-bottom:5px}
+#faceRoles strong {font-size:clamp(20px,3vmin,27px);font-weight:900}
+#faceRoles span {font-size:.91em;color:#edf6ff;font-weight:600;line-height:1.4}
+#onlineRoom #faceSolo {font-size:.9em}
+#onlineRoom #facePair,#onlineRoom #faceLens {align-items:center;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#onlineRoom:has(#faceRoom:not([hidden]) #facePair:not([hidden]) #faceVisual[hidden]) {width:min(465px,95vw)}
+#onlineRoom #facePair:has(#faceVisual[hidden]),#onlineRoom #facePair[data-zoom] {grid-template-columns:minmax(0,1fr)}
+#onlineRoom #facePair[data-zoom] #faceTools {display:none}
+#onlineRoom #faceVisual {
+  justify-self:center;width:100%;height:min(45vw,54dvh,380px);padding:0;background:none;
+  border:none;min-height:0;cursor:zoom-in
+}
+/* Reserve the actual header and status line heights, including the copy hint. */
+#onlineRoom:has(#faceRoom:not([hidden]) #facePair[data-zoom]) {height:min(95vw + 115px,96dvh,830px)}
+#faceRoom:has(#facePair[data-zoom]) {flex:1;min-height:0}
+#onlineRoom #facePair[data-zoom] {height:100%;grid-template-rows:minmax(0,1fr)}
+#onlineRoom #facePair[data-zoom] #faceVisual {height:100%;max-height:690px;cursor:zoom-out}
+#faceQR {background:white;image-rendering:pixelated;border-radius:4px;max-width:100%;max-height:100%}
+#onlineRoom :is(#faceReceive,#faceExport) {gap:8px}
+#onlineRoom #faceTools {gap:12px;padding:clamp(14px,2.2vmin,21px)}
+#onlineRoom #faceStep {font:italic 900 .93em/1.1 Arial,system-ui;color:var(--mint);letter-spacing:.03em}
+#faceTimer {color:#ffcb8e;font-size:.85em;font-variant-numeric:tabular-nums}
+#faceTitle {outline:none!important}
+#onlineRoom #faceTools button {min-width:0;padding-inline:7px;font-size:.94em}
+#onlineRoom #faceTools .roomPrimary {width:100%;font-size:1.1em;min-height:48px}
+#onlineRoom #faceBack {background:none;border-color:transparent;color:#a3d4e4}
+#onlineRoom #faceExport {padding-top:12px;border-top:1px solid var(--edge)}
+#faceForm {display:flex;align-items:stretch;gap:8px}
+#faceRoom textarea {
+  resize:vertical;width:100%;min-width:0;border:1px solid var(--edge);border-radius:7px;
+  background:#010c18;color:#edffff;padding:7px;font:16px/1.25 monospace;user-select:text;-webkit-user-select:text
+}
+#faceManual {user-select:all}
+#onlineRoom #faceLens video {width:100%;height:min(50dvh,365px);background:#00101f;border-radius:14px;object-fit:contain}
+#faceLens>div {display:grid;gap:14px}
+#onlineRoom:has(#faceRoom:not([hidden])) #roomNote {color:#bfefe8;overflow-wrap:anywhere}
+#onlineRoom:has(#faceRoom:not([hidden])) #roomNote[data-error] {color:#ffc794}
+body #onlineRoom[data-face] #roomGrid .roomLine {background:none;border:none}
+body #onlineRoom[data-face] #roomPing {color:var(--mint)}
+@media (orientation:portrait),(max-width:560px) and (min-height:480px) {
+  #onlineRoom:has(#faceRoom:not([hidden])) {max-width:540px}
+  /* Leave room for the next whole QR module size on dense phone displays. */
+  #onlineRoom:has(#faceRoom:not([hidden]) #facePair[data-zoom]) {padding-inline:min(6px,var(--gap));max-width:740px}
+  #onlineRoom :is(#faceRoles,#facePair,#faceLens) {grid-template-columns:minmax(0,1fr)}
+  #onlineRoom #faceRoles button {min-height:100px;padding:18px 14px 18px 88px;justify-content:center}
+  #faceRoles i {position:absolute;left:15px;top:50%;transform:translateY(-48%);font-size:48px}
+  #faceRoles button::after {width:29px;height:14px;right:10px;top:10px}
+  #onlineRoom #faceVisual {height:min(80vw,37dvh,355px)}
+  #onlineRoom #faceLens video {height:min(48dvh,365px)}
+  #onlineRoom #faceLens>div {text-align:center}
+  #onlineRoom #faceTools {padding:12px;gap:9px}
+  #onlineRoom #faceHome .faceRow p {font-size:.85em}
+}
+@media (max-height:560px) and (orientation:landscape),(max-height:715px) and (orientation:portrait) {
+  #onlineRoom #faceTools {gap:6px;padding:8px}
+  #onlineRoom :is(#faceReceive,#faceExport) {gap:6px}
+  #onlineRoom #faceExport {padding-top:6px}
+  #onlineRoom #faceHint {line-height:1.32}
+  #onlineRoom #faceBack {min-height:32px;padding-block:3px}
+  #onlineRoom #faceTools .roomPrimary {min-height:40px}
+}
+@media (max-height:560px) and (orientation:landscape) {
+  #onlineRoom #faceVisual {height:min(42vw,70dvh)}
+  #onlineRoom #faceRoles button {min-height:108px;padding:12px;gap:4px}
+  #onlineRoom #faceTools button {min-height:34px;padding:4px}
+  #onlineRoom #faceLens video {height:65dvh}
+  #faceRoles i {margin-bottom:2px}
+}
+@media (max-height:365px) and (orientation:landscape) {
+  #onlineRoom #facePair {align-items:start}
+  #onlineRoom #faceTools {gap:4px;padding:5px}
+  #onlineRoom #faceTools h3 {font-size:1.18em}
+  #onlineRoom #faceTools button {min-height:30px}
+  #onlineRoom #faceTools .roomPrimary {min-height:35px}
+  #onlineRoom #faceBack {min-height:25px}
+  #onlineRoom #faceVisual {height:67dvh}
+}
+@media (max-height:600px) and (orientation:portrait) {
+  #onlineRoom #faceVisual {height:max(195px,34dvh)}
+}
+@media (max-height:340px) and (orientation:landscape) {
+  /* Leave the service lobby's 42px close target intact on short screens. */
+  body #onlineRoom:not([data-face]):has(#roomGrid:not([hidden])) {--gap:3px;padding-block:3px}
+  body #onlineRoom:not([data-face]) #roomGrid .roomBox {padding-block:2px}
+  body #onlineRoom[data-face] #roomClose {width:36px;height:36px;min-height:36px}
+  body #onlineRoom[data-face] #roomGrid #roomEdit {min-height:28px;padding-block:3px}
+  body #onlineRoom[data-face] #roomGrid .roomRoster {gap:3px}
 }

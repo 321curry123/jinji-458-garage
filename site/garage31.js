@@ -6697,7 +6697,7 @@ launch.onclick=()=>enterRace(null)
 // chooses a course. No scene, vehicles or render targets are built here.
 Ot('challenge').addEventListener('click',()=>{
  if(!navigator.connection?.saveData && Ot('challenge').getAttribute('aria-disabled')!=='true')
-   import('./race.js?v=107').catch(()=>{})
+   import('./race.js?v=114').catch(()=>{})
 },{once:true})
 let preparing
 async function prepareRace(route){
@@ -6714,7 +6714,7 @@ async function prepareRace(route){
  })
  if(!preparing){
   preparing=(async()=>{
-   const {createRace}=await import('./race.js?v=107');
+   const {createRace}=await import('./race.js?v=114');
    raceModule=await createRace({s,car:garageCar,shanghaiViews:async()=>{await loadShanghai();return [eastSky.value.image,westSky.value.image]},harbour:port,waterfront,eastbank,surfaceView,reflectedCoast,shadow:d,phone,quality,target:Mn,scene:Hs,cam:pt,group:bt,mesh:_t,plane:yi,material:Zt,shader:fn,texture:Js,light:bi,hemi:nr,vec:_r,exit(){
     driving458.value=0;surfaceView.value.set(0,0,0);setPaint(choices[activeCar]);racing=null;Di.prepend(s.domElement);n.enabled=true;lastFrame='';quality.enter(false);q();launch.disabled=false;Ot('challenge').focus({preventScroll:true})
    }})

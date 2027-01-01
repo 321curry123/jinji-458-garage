@@ -1,6 +1,6 @@
 // The first device owns the private lobby and referee. PeerServer discovers
 // the other devices; only the WebRTC data channel carries the game protocol.
-import {createLobby} from './host-core.mjs?v=113'
+import {createLobby} from './host-core.mjs?v=114'
 import {VERSION,isCode,isToken,isSlot} from './protocol.mjs?v=69'
 import {limiter} from './limits.mjs?v=113'
 import './vendor/peerjs.min.js?v=155'

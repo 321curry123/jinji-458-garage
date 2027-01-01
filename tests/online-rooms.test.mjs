@@ -57,6 +57,21 @@ function fixture(approval=true,direct=false) {
   return {host,client,accept,start,tick(ms){time+=ms;lobby.expire()}}
 }
 
+test('the two-seat shortcut cannot be requested over PeerJS or the room service',()=>{
+  for(const direct of [false,true]) {
+    const {host,client}=fixture(false,direct)
+    const remote=client()
+    remote.post('pair',{rules})
+    assert.equal(remote.error,'protocol')
+    assert.equal(remote.welcome,undefined)
+    const creator=client()
+    creator.post('create',{rules,partner:true})
+    assert.ok(creator.state.invite)
+    assert.equal(creator.state.players.filter(Boolean).length,1)
+    assert.equal(host.state.players.filter(Boolean).length,1)
+  }
+})
+
 test('random matchmaking requires an opt-in and cannot enter or publish a private room',()=>{
   const {host,client}=fixture(false)
   const silent=client()
@@ -679,13 +694,13 @@ test('allowlist covers shipped game assets, no directories, drafts or repository
   for(const path of ['/README.md','/site/','/..%2froom/server.mjs','/private.js','/secret.json','/online/lobby.mjs.map','/stills/'])assert.equal(publicAsset(path),null)
   const html=readFileSync(new URL('../site/index.html',import.meta.url),'utf8')
   assert.ok(html.includes('<meta name="neon-room" content="">'))
-  assert.equal(html.match(/garage31\.js\?v=107/g)?.length,2)
-  assert.match(html,/friends\.js\?v=113/)
-  assert.match(html,/online\/lobby\.css\?v=69/)
+  assert.equal(html.match(/garage31\.js\?v=114/g)?.length,2)
+  assert.match(html,/friends\.js\?v=114/)
+  assert.match(html,/online\/lobby\.css\?v=114/)
   const code=readFileSync(new URL('../site/garage31.js',import.meta.url),'utf8')
-  assert.match(code,/race\.js\?v=107/)
+  assert.match(code,/race\.js\?v=114/)
   const entry=readFileSync(join(root,'friends.js'),'utf8')
-  assert.match(entry,/online\/lobby\.mjs\?v=113/)
+  assert.match(entry,/online\/lobby\.mjs\?v=114/)
 })
 
 test('Shanghai mode cards serve three local images, including a dedicated drift cover',()=>{
@@ -752,8 +767,11 @@ test('Pages imports, the host worker and dynamic districts stay in one versioned
   assert.equal(versions.get('showroom.css'),'?v=112')
   assert.equal(versions.get('drive-controls.mjs'),'?v=105')
   for(const key of ['cockpit.mjs'])assert.equal(versions.get(key),'?v=103',key)
-  for(const key of ['friends.js','online/lobby.mjs','online/direct.mjs','online/host-core.mjs'])assert.equal(versions.get(key),'?v=113',key)
-  for(const key of ['lobby.js','garage31.js','race.js','landmarks.mjs',
+  for(const key of ['friends.js','garage31.js','race.js','online/lobby.mjs','online/lobby.css','online/link.mjs',
+    'online/direct.mjs','online/host-core.mjs','online/face.mjs','online/face-wire.mjs','online/face-room.mjs',
+    'online/scanner.mjs','online/pairing.mjs','online/pair-code.mjs'])assert.equal(versions.get(key),'?v=114',key)
+  assert.equal(versions.get('online/vendor/jsQR.js'),'?v=1.4.0')
+  for(const key of ['lobby.js','landmarks.mjs',
     'west-bund.mjs','course.mjs','course-props.mjs','challenges.mjs','gantry.mjs','guide.mjs','legend.mjs',
     'rivals.mjs','sh-routes.mjs','shanghai-sky.mjs'])
     assert.equal(versions.get(key),'?v=107',key)
@@ -767,7 +785,7 @@ test('Pages imports, the host worker and dynamic districts stay in one versioned
   assert.equal(versions.get('opponents.mjs'),'?v=79')
   for(const key of ['traffic.mjs'])assert.equal(versions.get(key),'?v=78',key)
   assert.equal(versions.get('street-reflection.mjs'),'?v=67')
-  for(const key of ['worker','link','match','presentation','driver'])
+  for(const key of ['worker','match','presentation','driver'])
     assert.equal(versions.get('online/'+key+'.mjs'),'?v=107',key)
   for(const key of ['protocol','transport','recovery'])
     assert.equal(versions.get('online/'+key+'.mjs'),'?v=69',key)

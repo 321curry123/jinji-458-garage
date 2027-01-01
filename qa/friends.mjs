@@ -1,5 +1,5 @@
 // Browser-level friends flows. All origins and certificates are ephemeral.
-// Only share/clipboard calls are intercepted, never the game or its clock.
+// The static scenario also isolates PeerJS discovery and ICE from the Internet.
 import assert from 'node:assert/strict'
 import {mkdir,writeFile} from 'node:fs/promises'
 import {resolve} from 'node:path'
@@ -12,15 +12,16 @@ import {temporaryTLS} from './tls.mjs'
 import {startServer} from '../room/server.mjs'
 
 const what=process.argv[2]||'party'
-assert.ok(['party','timing','manage','public','cold','timeouts','launch','keyboard'].includes(what))
+assert.ok(['party','timing','manage','public','cold','timeouts','launch','keyboard','static'].includes(what))
+const isolated=what==='static'
 const dir=resolve('.neon/friends-qa',what)
 const tls=temporaryTLS()
 const spki=new X509Certificate(tls.cert).publicKey.export({type:'spki',format:'der'})
 const pin=createHash('sha256').update(spki).digest('base64')
-const app=await startPages(tls)
-const service=await startServer({hosted:true,gameOrigin:app.origin,tls,port:0})
-const endpoint=service.url.replace('https:','wss:')+'/room'
-app.configure(endpoint)
+const app=await startPages(tls,isolated?dir:null)
+const service=isolated?null:await startServer({hosted:true,gameOrigin:app.origin,tls,port:0})
+const endpoint=service?service.url.replace('https:','wss:')+'/room':null
+if(service)app.configure(endpoint)
 const home=app.url+'/'
 const windows='C:/Program Files/Google/Chrome/Application/chrome.exe'
 const results={case:what,errors:[],timings:[],sockets:0}
@@ -46,19 +47,31 @@ async function driver(touch,compact=false) {
   const p=await browser.newPage({viewport,deviceScaleFactor:1,isMobile:touch,hasTouch:touch,locale:'zh-CN'})
   pages.push(p)
   p.setDefaultTimeout(35000)
-  p.on('pageerror',e=>results.errors.push(e.message))
-  p.on('console',m=>{if(m.type()==='error')results.errors.push(m.text().slice(-200))})
+  if(isolated)await localPeerServer(p)
+  p.on('pageerror',e=>results.errors.push(isolated?e.name:e.message))
+  p.on('console',m=>{if(m.type()==='error')results.errors.push(isolated?'console error':m.text().slice(-200))})
   p.on('response',r=>{if(r.status()>=400)results.errors.push([r.status(),new URL(r.url()).pathname])})
   p.on('request',r=>{if(/^https?:/.test(r.url())&&!r.url().startsWith(home))results.errors.push('Off-site request')})
   p.on('websocket',ws=>{
     results.sockets++
     if(ws.url()!==endpoint)results.errors.push('Unexpected WS endpoint')
   })
-  await p.addInitScript(()=>{
+  await p.addInitScript(local=>{
+    if(local){
+      window.RTCPeerConnection=class extends RTCPeerConnection{
+        constructor(config){super({...config,iceServers:[]})}
+      }
+    }
     const Native=window.WebSocket
     window.dialMs=[]
     window.WebSocket=class extends Native {
       constructor(...args) {
+        if(local){
+          // Even if the in-memory fixture is unavailable, fail on loopback.
+          const url=new URL(args[0])
+          url.host=location.host
+          args[0]=url.href
+        }
         super(...args)
         const t=performance.now()
         this.addEventListener('open',()=>window.dialMs.push(Math.round(performance.now()-t)))
@@ -66,7 +79,7 @@ async function driver(touch,compact=false) {
     }
     Object.defineProperty(navigator,'share',{configurable:true,value:async message=>{window.shared=message}})
     Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async text=>{window.copied=text}}})
-  })
+  },isolated)
   return p
 }
 // Byte and network timings cover requests completed by the sample time,
@@ -147,6 +160,74 @@ async function byCode(host,guest,code,source,total=2) {
 async function quit(p) {
   await click(p,'roomClose')
   await p.waitForSelector('#onlineRoom',{state:'hidden'})
+}
+// No public rooms or relay credentials in this test. Only discovery is
+// simulated. The shipped PeerJS client negotiates real data channels.
+const discovery=new Map()
+async function localPeerServer(p) {
+  await p.route('**/*',r=>/^https?:/.test(r.request().url())&&!r.request().url().startsWith(home)
+    ?r.abort():r.continue())
+  await p.routeWebSocket(/.*/,socket=>{
+    const url=new URL(socket.url()),id=url.searchParams.get('id')
+    if(!id||url.host!==new URL(home).host||discovery.has(id)){
+      results.errors.push('Unexpected signaling connection')
+      return socket.close()
+    }
+    discovery.set(id,socket)
+    socket.onClose(()=>discovery.delete(id))
+    socket.onMessage(raw=>{
+      const message=JSON.parse(raw)
+      if(message.type==='HEARTBEAT')return
+      if(!['OFFER','ANSWER','CANDIDATE','LEAVE'].includes(message.type)){
+        results.errors.push('Unexpected signaling message')
+        return
+      }
+      const to=discovery.get(message.dst)
+      if(to)to.send(JSON.stringify({...message,src:id}))
+      else socket.send(JSON.stringify({type:'EXPIRE',src:message.dst}))
+    })
+    socket.send(JSON.stringify({type:'OPEN'}))
+  })
+}
+async function staticRooms(){
+  const a=await driver(true),b=await driver(false),c=await driver(true,true)
+  await Promise.all([garage(a),garage(c)])
+  assert.equal(await a.getAttribute('meta[name=neon-room]','content'),'')
+  await click(a,'onlinePlay')
+  await visible(a,'roomSetup')
+  await click(a,'faceOpen')
+  await visible(a,'faceHome')
+  await click(a,'faceOpen')
+  await visible(a,'roomSetup')
+  assert.equal(discovery.size,0)
+  await click(a,'roomCreate')
+  await visible(a,'roomGrid')
+  const code=await text(a,'inviteCode')
+  assert.ok(/^\d{3} \d{3}$/.test(code))
+  await preview(b,await decode(a))
+  assert.equal(discovery.size,1)
+  await click(b,'promptAction')
+  await Promise.all([seats(a,2),seats(b,2)])
+  await byCode(a,c,code,'keys',3)
+  await allReady(a,3)
+  await seats(b,3)
+  assert.equal(discovery.size,3)
+  for(const p of pages) {
+    assert.match(await text(p,'roomPing'),/WebRTC/)
+    assert.match(await text(p,'raceRules'),/3 名真人 · 1 辆 AI/)
+    assert.ok(await p.evaluate(()=>performance.getEntriesByType('resource')
+      .some(e=>e.name.includes('/online/vendor/peerjs.min.js'))))
+  }
+  await click(a,'roomStart')
+  await Promise.all(pages.map(p=>visible(p,'race')))
+  await Promise.all(pages.map(p=>p.keyboard.down('w')))
+  await Promise.all(pages.map(p=>p.waitForFunction(()=>+document.querySelector('#speed').textContent>35)))
+  await Promise.all(pages.map(p=>p.keyboard.up('w')))
+  await click(a,'hold')
+  await click(a,'back')
+  await click(a,'leaveNow')
+  await Promise.all([b,c].map(p=>visible(p,'roomPrompt')))
+  log('Packed Pages, local PeerServer, QR + code, three WebRTC seats, launch and release OK')
 }
 async function party() {
   const a=await driver(false),b=await driver(true,true),c=await driver(false),d=await driver(true)
@@ -557,15 +638,16 @@ async function timing() {
 }
 try {
   await mkdir(dir,{recursive:true})
-  await ({party,timing,manage,public:publicPlay,cold:coldPlay,timeouts,launch,keyboard})[what]()
+  await ({party,timing,manage,public:publicPlay,cold:coldPlay,timeouts,launch,keyboard,static:staticRooms})[what]()
   assert.deepEqual(results.errors,[])
   results.passed=true
 } catch(e) {
+  if(isolated)throw Error('Static room regression at '+e.stack.split('\n').find(line=>line.includes('friends.mjs')))
   for(const [i,p] of pages.entries())await shot(p,'failure-'+i).catch(()=>{})
   throw e
 } finally {
   results.duration=now()-start
   await writeFile(resolve(dir,'results.json'),JSON.stringify(results,null,2))
   await Promise.all(browsers.map(b=>b.close()))
-  await Promise.all([service.close(),app.close()])
+  await Promise.all([service?.close(),app.close()])
 }
